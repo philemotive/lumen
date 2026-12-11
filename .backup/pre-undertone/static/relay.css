@@ -1,0 +1,130 @@
+.ry {
+  --mint:#70ffda; --lilac:#b8aeff;
+  color:#faf8ff; background:#14152b; border:1px solid #373952; border-radius:20px;
+  overflow:hidden; font:500 15px/1.45 var(--sans); min-width:0;
+  box-shadow:0 16px 55px #04061a30; overflow-wrap:anywhere;
+}
+.ry-game {max-width:860px;margin:auto}
+.ry-row,.ry-meters,.ry-foot {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ry>.ry-row,.ry-pad {padding:16px clamp(14px,4vw,30px)}
+.ry>.ry-row,.ry-meters,.ry-label,.ry-track,.ry-foot {font:600 12px/1.4 var(--mono)}
+.ry-label,.ry .ry-good,.ry summary {color:var(--mint)}
+.ry-label {text-transform:uppercase;letter-spacing:.1em}
+.ry .ry-bad {color:#ff90a4}
+.ry h1,.ry h2,.ry strong {font-family:var(--display);font-weight:850;line-height:1.15;color:inherit}
+.ry h2 {margin:8px 0 16px;font-size:clamp(21px,3vw,27px);letter-spacing:-.02em}
+.ry p {color:#c3c4dd;margin:9px 0 14px;font-size:14px}
+.ry-button,.ry-form input {
+  min-width:0;padding:10px 15px;border:1px solid #464969;border-radius:10px;
+  font:700 14px var(--sans);background:#232540;color:#f8f8ff;cursor:pointer;transition:background .15s,transform .15s
+}
+.ry-button:hover {background:#323558;border-color:var(--lilac);transform:translateY(-2px)}
+.ry :focus-visible {outline:2px solid var(--mint);outline-offset:3px}
+.ry-button.primary {color:#092825;background:var(--mint);border:0;box-shadow:0 4px #278c83;padding:12px 21px;font-size:16px}
+.ry-button.primary:hover {background:#b3ffea}
+.ry-button+.ry-button {margin-left:10px}
+.ry-pad>.ry-button {margin-bottom:6px}
+.ry-cover {position:relative}
+.ry-title {position:absolute;inset:0;padding:0 5%;display:flex;flex-direction:column;justify-content:center;align-items:start;background:linear-gradient(90deg,#0e1028 0%,#10102bea 27%,transparent 68%)}
+.ry-title h1 {margin:0;font-size:clamp(48px,7vw,72px);line-height:1;letter-spacing:-.055em;font-style:italic}
+.ry-title p {margin:6px 0 18px;font-size:16px;color:#fff}
+.ry-title .primary {min-width:160px}
+.ry-lobby .ry-pad>.ry-row .ry-button {flex:none}
+.ry-track {display:flex;gap:5px;margin:6px 0 14px;text-align:center}
+.ry-track b {flex:1;padding:7px 0;background:#232540;border-radius:5px;color:#b9b8d5}
+.ry-track .on {color:#092825;background:var(--mint)}
+.ry-track .past {color:var(--mint);background:#18333e}
+.ry summary {cursor:pointer;font-weight:700}
+.ry-rules,.ry-foot {border-top:1px solid #33334d;padding-top:12px}
+.ry-scene {position:relative;overflow:hidden;height:clamp(165px,25vw,230px);background:linear-gradient(#10183e,#5f58ac 50%,#fa86ac 82%)}
+.ry-s1 {background:linear-gradient(#151438,#4475ab 55%,#7ef4dc)}
+.ry-s2 {background:linear-gradient(#221446,#904baf 50%,#ff816e 85%)}
+.ry-scene canvas {position:absolute;image-rendering:pixelated;pointer-events:none}
+.ry-scene canvas:first-child {inset:0;width:100%;height:100%}
+.ry-pilot,.ry-foe {bottom:19%;left:22.5%;width:clamp(42px,8%,68px);translate:-50% 0;filter:drop-shadow(0 5px 0 #11132c);animation:ry-idle 2s ease-in-out infinite alternate}
+.ry-foe {left:77.5%;bottom:26%;width:clamp(62px,12%,102px);animation-duration:1.4s;animation-direction:alternate-reverse;filter:drop-shadow(0 0 10px #fd587c80)}
+.ry-cover .ry-pilot {display:none}
+.ry-cover .ry-scene {height:234px}
+.ry-meters {position:absolute;inset:0 0 auto;padding:14px 5% 28px;background:linear-gradient(#101029ea,transparent)}
+.ry-meters>div {width:39%}
+.ry-meters>div+div {text-align:right}
+.ry-bar {margin-top:5px;border-radius:6px;background:#100e26;overflow:hidden;padding:2px}
+.ry-bar i {display:block;background:var(--mint);height:7px;border-radius:5px}
+.ry-meters>div+div i {background:#ff718f;margin-left:auto}
+.ry-bolt {position:absolute;top:58%;left:23%;width:9%;height:5px;background:white;box-shadow:0 0 9px 3px var(--mint);animation:ry-bolt .32s ease-in forwards}
+.ry-hurt .ry-bolt {animation-direction:reverse;box-shadow:0 0 12px 4px #ff5e86}
+.ry-hit .ry-foe,.ry-hurt .ry-pilot {animation:ry-knock .4s .23s both}
+@keyframes ry-idle {to {transform:translateY(-7px)}}
+@keyframes ry-bolt {0% {opacity:0} 10%,90% {opacity:1} 100% {left:70%;opacity:0}}
+@keyframes ry-knock {40% {filter:brightness(3);transform:translateX(9px) rotate(8deg)}}
+.ry-form,.ry-options,.ry-mods {display:grid;grid-template-columns:1fr auto;gap:10px;margin-bottom:12px}
+.ry-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+.ry-mods {grid-template-columns:repeat(3,minmax(0,1fr))}
+.ry-form input {font:600 18px var(--mono);cursor:text;background:#0e1020}
+.ry-options button,.ry-mods button {text-align:left;display:flex;gap:12px;align-items:center;min-height:60px;margin:0}
+.ry-options small {font:600 14px var(--mono);color:var(--lilac)}
+.ry code {font:600 15px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;background:none;padding:0}
+.ry code.ry-answer {display:block;margin:10px 0 14px;color:var(--mint);font-size:20px}
+.ry-mods button {flex-direction:column;align-items:start;padding:22px 16px;background:linear-gradient(140deg,#393264,#21233f);font-weight:500}
+.ry-mods strong {font-size:22px}
+.ry-foot {justify-content:start;flex-wrap:wrap;margin-top:16px;color:#b9b8d5}
+.ry-foot b {color:#ffd58b}
+@media (max-width:600px) {
+  .ry-track {font-size:10px;gap:2px}
+  .ry-row {gap:6px}
+  .ry>.ry-row,.ry-meters {font-size:10px}
+  .ry-button {padding:10px}
+  .ry-meters>div {width:46%}
+  .ry-title p {max-width:53%;font-size:14px}
+  .ry-title .primary {min-width:0;font-size:14px}
+  .ry-options,.ry-mods {grid-template-columns:1fr}
+  .ry-options button {min-height:46px}
+  .ry-mods button {gap:5px;padding:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ry * {animation:none!important;transition:none!important}
+  .ry-bolt {display:none}
+}
+
+.ry-button.repair {color:var(--mint)}
+.ry-prize {position:absolute;bottom:3%;left:50%;transform:translateX(-50%);background:#201c37;color:#ffdf89;border:1px solid #827253;border-radius:20px;padding:4px 12px;font:700 12px var(--mono);text-transform:uppercase;white-space:nowrap}
+.ry-ko .ry-foe {opacity:.42;filter:grayscale(1)}
+.ry-game .ry-button.primary {margin-bottom:4px}
+.ry-game .ry-options code {min-width:0}
+.ry-game .ry-button.repair {margin:4px 0 4px 8px}
+.ry-game .ry-options+.repair {margin-left:0}
+.ry-button:active {transform:translateY(2px)}
+.ry .ry-button {touch-action:manipulation}
+.ry-game .ry-track {margin-top:0}
+@media (max-height:800px) {
+  body:has(.ry-game) header.top {margin-bottom:12px}
+  .ry-game .ry-scene {height:clamp(135px,22vh,176px)}
+  .ry-game .ry-pad,.ry-game>.ry-row {padding-block:10px}
+  .ry-game .ry-track {margin-bottom:10px}
+  .ry-game .ry-meters {padding-top:8px}
+  .ry-game .ry-foe {width:min(12%,12vh);bottom:19%}
+  .ry-game .ry-pilot {width:min(9%,9vh)}
+  .ry-game .ry-foot {margin-top:8px;padding-top:8px}
+}
+body:has(.ry) .gm-map-wrap {grid-template-columns:minmax(0,1fr)}
+body:has(.ry) header.top {gap:12px}
+body:has(.ry) #nav .nav-btn {padding-inline:7px}
+@media (min-width:921px) and (max-width:1179px) {
+  body:has(.ry) header.top {height:auto;flex-wrap:wrap;padding:10px 0}
+  body:has(.ry) nav#nav {width:100%;order:3;height:38px;overflow-x:auto}
+}
+@media (max-width:600px) {
+  body:has(.ry) .shell {padding-inline:10px}
+  body:has(.ry) #skill-chip,body:has(.ry) #streak-chip {display:none}
+  body:has(.ry) header.top {justify-content:space-between}
+  .ry-game .ry-track b {font-size:clamp(8px,2.4vw,11px)}
+  .ry-game .ry-prize {font-size:10px}
+  .ry-game .ry-form {gap:6px}
+  .ry-game .ry-form .primary {padding-inline:10px}
+  .ry-game .ry-button.repair {margin-left:0}
+}
+
+.ry-button.rhythm {padding:8px 12px;font-size:13px}
+.ry-button.rhythm[aria-pressed=true] {border-color:var(--mint);color:var(--mint)}
+.ry-game .rhythm {float:right}
+.ry-rules {margin-top:12px}

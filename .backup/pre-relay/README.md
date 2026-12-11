@@ -1,0 +1,65 @@
+# typeahead
+
+A local trainer for fast typing, fast code, nvim, the Linux shell and C. One Python file, no installs,
+nothing loaded from the internet, your data stays on your machine.
+
+## Start
+
+```
+python3 server.py
+```
+
+Opens http://localhost:7878. Stop with Ctrl+C. Options: `--port 9000`, `--no-browser`.
+Needs Python 3.8 or newer.
+
+**Updating:** replace every file, but keep the `data` folder. It holds all your results
+(`data/typing-data.json`). Copy that file to back up.
+
+Turn off the Vimium C extension for localhost before you use the nvim and linux parts.
+
+## What is where
+
+| page | what it is for |
+| --- | --- |
+| home | The coach: what your results say, why it matters and what to do, with a button for the matching drill. Your road to 120 wpm, today's session (10, 20 or 30 minutes, once a day), ranks, three daily quests, the skill in training, your lab card, tonight's city contracts and your streak. |
+| nvim, linux, tmux, git, C, typing | One page per subject: a coach that says where you are, a difficulty switch (easy, medium, hard) and a session built for today with one click; then lessons and the path, quick practice, boss tasks and the lab. git goes from the first commit through branches, remotes, rebase and the reflog to the objects inside .git. |
+| lean back | Learning without typing, for the couch or the bed: mouse, touchpad or four keys. Guess first, think before the choices show, say how sure you are, build commands from pieces, spot the mistake, run it in your head. Ends with how well you knew what you knew and the cards to take to sleep; the misses open the next round as a morning check. |
+| levels | root, a level game from 1 to forever with linux, git and C, no keyboard and no quiz screens: collectible command cards whose text fades once you know them, card packs, duels against monsters, a shell dungeon, a git branch puzzle, a pipeline where data flows, a pointer lab; bosses, stars, boosters, a slot machine, crowns. Its own progress and its own schedule counted in levels. |
+| practice | time, words, programming, n-grams, read ahead, training, and the nvim, linux, git and C card decks. |
+| skills | Seven skills from 1 to 50 (speed, accuracy, symbols, code, C, shell, vim). You train one at a time; only results that meet the rules of its level count, and the rules get stricter every level. A full xp bar opens a trial that decides the level. Plus the ranked ladders: prose toward 120 wpm, code toward 100. |
+| learn | The typing path in four stages, the nvim, linux and C paths with every command and its state, details per command (example, parts, commands it is easily mixed up with), and a form to add your own commands. |
+| story | The night shift: a story in 28 episodes, one a night, that you type instead of read. An episode only opens once you have practised today (the signal). Each one is the transmission plus two tasks: a recall of the cards you miss most and three new commands. Clean transmissions find lore logs, choices earn the crew's trust, each act ends in a getaway at your own speed. A daily cache, backup generators for the streak, and colour plates from Sanzo Wada's A Dictionary of Color Combinations as themes. |
+| lab | The assignment of the day: school style practical work for the C or the linux route (61 in all), picked from what you learned, with hints, a model solution and "how did it go" to set the level. Plus 169 shorter cards (nvim, linux, bash, C, git, accuracy, speed): done, or ask for a hint; then read how it is done right and take the next card. |
+| coach | The coaching report: key numbers, your three priorities in depth (what the data shows, what is going on, why it matters, the training plan, how you know it works), your trends against the goal, where your mistakes come from, how far you have come, and the principles behind the training. |
+| world | City, base and arcade, with their own row under the top bar. |
+| city | Night shift: twelve districts and about a hundred jobs on an isometric map whose buildings rise with your stars. Districts open with stars and skill levels; three contracts a day pay extra; jobs with three stars leave the board. |
+| base | Buildings made of blocks, built from the materials your skill in training and the city drop. They make skills train faster. |
+| arcade | Ascent (climb away from the lava: a word is one row, a learned command on a spring is two), sudden death (one run a day), cursor chase (vim motions), missions (a small shell). |
+| stats | Speed and accuracy per day, keyboard heat map, slow pairs, missed keys, slow words, commands to review, level and achievements. |
+| info | Every rule in detail: how cards are scheduled, how xp is counted, what unlocks when. |
+
+Today also shows the difficulty of the daily session, a medal for each of the last seven days and the xp goal of the day. In lessons clean answers build a combo, big tasks and checkpoints are boss fights, and every session ends with a chest.
+
+The round button at the top right opens the appearance menu: the default display aurora (dark) and mist (light), colour plates (Sanzo Wada, found in the story), displays and carets (unlock with levels).
+
+## Keys
+
+- `Tab`: new test, next session step, new round or game
+- `Esc`: restart a typing test
+- `Enter` on a result: continue
+- `Ctrl+Backspace` (Option+Backspace on a Mac): delete the word
+- `+` / `-` after a card: "I know this well" / "show it again tomorrow"
+
+The nvim decks cannot ask for `Ctrl-W` window commands, because the browser closes the tab on Ctrl+W.
+
+## Own texts
+
+Text files in the `custom` folder become the language "custom" in programming mode.
+
+## Code
+
+The app is plain scripts in `static/js`, loaded in order, sharing one scope: `01-core` (helpers, state), `02-typing` (the test engine),
+`03-results`, `04-decks` (cards and spaced repetition), `05-games`, `06-learn`, `07-progress` (xp, ranks, quests), `08-coach` (findings,
+session plan), `09-home`, `10-save` (the save: gold, city, base, skills, lab), `11-ascent`, `13-report`, `14-story` (the city), `19-lesson` (lessons: theory, your turn, practice, the real world, big tasks), `20-subjects` (one page per subject: coach, one-click session, learn, practise), `21-play` (difficulty, combo, boss fights, chest, week and goal), `22-lean` (lean back: learning without typing), `23-levels` (root, the level climb: map, cards, packs, duels, boosters, slot machine), `24-puzzles` (shell dungeon, branch puzzle, pipeline, pointer lab), `25-groove` (the band: music that grows with your streak), `26-packs` (packs and walkouts, finishes, power, collection, skills, rank), `27-cardinfo` (the card page: how to try a card in a real terminal), `28-daily` (daily reward, quests, quick duel), `29-variety` (biomes, rules, goals, the VS screen, packs from typing),
+`15-skills` (skills, trials, base), `16-lab`, `18-saga` (the night shift), `17-main` (views, keys, boot). The data files (`data.js`, `vim.js`, `linux.js`, `tmux.js`, `git.js`, `c.js`, `path.js`,
+`lab.js`, `lab2.js`, `projects.js`, `saga.js`, `concepts.js`, `world.js`, `diffs.js`, `missions.js`) stay separate.

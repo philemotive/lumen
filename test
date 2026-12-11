@@ -1,0 +1,41 @@
+PING 1.1.1.1 (1.1.1.1): 56 data bytes
+64 bytes from 1.1.1.1: icmp_seq=0 ttl=58 time=16.053 ms
+64 bytes from 1.1.1.1: icmp_seq=1 ttl=58 time=13.449 ms
+64 bytes from 1.1.1.1: icmp_seq=2 ttl=58 time=11.291 ms
+64 bytes from 1.1.1.1: icmp_seq=3 ttl=58 time=15.738 ms
+64 bytes from 1.1.1.1: icmp_seq=4 ttl=58 time=10.786 ms
+64 bytes from 1.1.1.1: icmp_seq=5 ttl=58 time=10.687 ms
+64 bytes from 1.1.1.1: icmp_seq=6 ttl=58 time=11.912 ms
+64 bytes from 1.1.1.1: icmp_seq=7 ttl=58 time=11.619 ms
+64 bytes from 1.1.1.1: icmp_seq=8 ttl=58 time=10.374 ms
+64 bytes from 1.1.1.1: icmp_seq=9 ttl=58 time=14.762 ms
+64 bytes from 1.1.1.1: icmp_seq=10 ttl=58 time=14.018 ms
+64 bytes from 1.1.1.1: icmp_seq=11 ttl=58 time=12.991 ms
+64 bytes from 1.1.1.1: icmp_seq=12 ttl=58 time=15.798 ms
+64 bytes from 1.1.1.1: icmp_seq=13 ttl=58 time=15.445 ms
+64 bytes from 1.1.1.1: icmp_seq=14 ttl=58 time=11.999 ms
+64 bytes from 1.1.1.1: icmp_seq=15 ttl=58 time=14.769 ms
+64 bytes from 1.1.1.1: icmp_seq=16 ttl=58 time=10.366 ms
+64 bytes from 1.1.1.1: icmp_seq=17 ttl=58 time=15.625 ms
+64 bytes from 1.1.1.1: icmp_seq=18 ttl=58 time=11.337 ms
+64 bytes from 1.1.1.1: icmp_seq=19 ttl=58 time=14.081 ms
+64 bytes from 1.1.1.1: icmp_seq=20 ttl=58 time=11.211 ms
+64 bytes from 1.1.1.1: icmp_seq=21 ttl=58 time=11.789 ms
+64 bytes from 1.1.1.1: icmp_seq=22 ttl=58 time=15.564 ms
+64 bytes from 1.1.1.1: icmp_seq=23 ttl=58 time=15.693 ms
+64 bytes from 1.1.1.1: icmp_seq=24 ttl=58 time=15.348 ms
+64 bytes from 1.1.1.1: icmp_seq=25 ttl=58 time=15.077 ms
+64 bytes from 1.1.1.1: icmp_seq=26 ttl=58 time=15.337 ms
+64 bytes from 1.1.1.1: icmp_seq=27 ttl=58 time=11.762 ms
+64 bytes from 1.1.1.1: icmp_seq=28 ttl=58 time=15.046 ms
+64 bytes from 1.1.1.1: icmp_seq=29 ttl=58 time=14.788 ms
+64 bytes from 1.1.1.1: icmp_seq=30 ttl=58 time=15.326 ms
+64 bytes from 1.1.1.1: icmp_seq=31 ttl=58 time=12.857 ms
+64 bytes from 1.1.1.1: icmp_seq=32 ttl=58 time=15.721 ms
+64 bytes from 1.1.1.1: icmp_seq=33 ttl=58 time=16.163 ms
+64 bytes from 1.1.1.1: icmp_seq=34 ttl=58 time=12.948 ms
+64 bytes from 1.1.1.1: icmp_seq=35 ttl=58 time=16.226 ms
+
+--- 1.1.1.1 ping statistics ---
+36 packets transmitted, 36 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 10.366/13.721/16.226/1.953 ms

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>typeahead</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1315'/%3E%3Crect x='7' y='7' width='4' height='18' rx='2' fill='%235cf0d3'/%3E%3Crect x='15' y='14' width='10' height='4' rx='2' fill='%235f797e'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/red-hat-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <a class="logo" href="#" id="logo"><span class="logo-caret"></span>typeahead</a>
+    <nav id="nav">
+      <button class="nav-btn" data-view="home">today</button>
+      <span class="nav-sep"></span>
+      <button class="nav-btn nav-subj" data-view="nvim">nvim</button>
+      <button class="nav-btn nav-subj" data-view="linux">linux</button>
+      <button class="nav-btn nav-subj" data-view="tmux">tmux</button>
+      <button class="nav-btn nav-subj" data-view="net">network</button>
+      <button class="nav-btn nav-subj" data-view="git">git</button>
+      <button class="nav-btn nav-subj" data-view="c">C</button>
+      <button class="nav-btn nav-subj" data-view="typing">typing</button>
+      <span class="nav-sep"></span>
+      <button class="nav-btn nav-plan" data-view="plan">coach</button>
+      <button class="nav-btn nav-game" data-view="levels">levels</button>
+      <button class="nav-btn nav-saga" data-view="saga">story</button>
+      <button class="nav-btn" data-view="more" id="nav-world">more</button>
+    </nav>
+    <div class="top-right">
+      <button class="chip-btn" id="skill-chip"></button>
+      <button class="chip-btn" id="streak-chip" title="days in a row with practice"></button>
+      <button class="chip-btn" id="lvl">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-bg" cx="12" cy="12" r="9"/><circle class="ring-fg" id="lvl-fill" cx="12" cy="12" r="9" stroke-dasharray="56.55" stroke-dashoffset="56.55"/></svg>
+        <span id="lvl-text"></span>
+      </button>
+      <button class="icon-btn" id="settings-btn" aria-label="appearance" title="appearance">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 1.8a6.2 6.2 0 0 0 0 12.4z" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav id="subnav" hidden>
+    <span class="lbl">more</span>
+    <button class="nav-btn sub" data-view="lab">lab</button>
+    <button class="nav-btn sub" data-view="learn">all paths</button>
+    <button class="nav-btn sub" data-view="skills">skills</button>
+    <button class="nav-btn sub" data-view="story">city</button>
+    <button class="nav-btn sub" data-view="base">base</button>
+    <button class="nav-btn sub" data-view="arcade">arcade</button>
+    <button class="nav-btn sub" data-view="coach">coaching report</button>
+    <button class="nav-btn sub" data-view="stats">stats</button>
+    <button class="nav-btn sub" data-view="info">info</button>
+  </nav>
+  <div id="settings" hidden></div>
+
+  <main>
+    <div id="session-bar" hidden><span id="session-text"></span><span id="session-dots"></span><button class="btn small" id="session-quit">quit session</button></div>
+    <div id="mission-bar" hidden><span id="mission-who"></span><span id="mission-text"></span><span id="mission-stars"></span><button class="btn small" id="mission-quit">leave the job</button></div>
+
+    <!-- home: coach, session, ranks, quests -->
+    <section id="view-home" hidden><div id="home-body"></div></section>
+
+    <!-- practice view -->
+    <section id="view-test" hidden>
+      <div id="config">
+        <div class="cfg-row" id="cfg-modes"></div>
+        <div class="cfg-row" id="cfg-opts"></div>
+        <p id="cfg-hint"></p>
+      </div>
+      <div id="arcade-bar" hidden><button class="btn small quiet" id="arcade-back">back to arcade</button><b id="arcade-name"></b><span id="arcade-hint"></span></div>
+
+      <div id="chase" hidden><canvas id="chase-canvas"></canvas></div>
+      <div id="live">
+        <span id="live-count"></span>
+        <span id="live-wpm"></span>
+        <span id="live-acc"></span>
+        <span id="live-flow"></span>
+      </div>
+
+      <div id="stage">
+        <div id="viewport"><div id="text"></div></div>
+        <div id="focus-hint">click here or press any key to focus</div>
+      </div>
+      <div id="locked" hidden></div>
+      <div id="game" hidden>
+        <div id="game-top"></div>
+        <div id="game-task"></div>
+        <pre id="game-screen"></pre>
+        <div id="game-help"></div>
+      </div>
+      <div id="ascent" hidden>
+        <div id="asc-hud"></div>
+        <div id="asc-wrap" class="vfd"><canvas id="asc-canvas"></canvas></div>
+        <div id="asc-help"></div>
+      </div>
+      <div id="lesson" hidden></div>
+      <div id="vim" hidden>
+        <div id="vim-top"><span id="vim-count"></span><span id="vim-cat"></span><span id="vim-pips" title="how well you know this card"></span><span id="vim-prog"></span></div>
+        <div id="vim-hes" hidden><i></i><span></span></div>
+        <div id="vim-task"><span id="vim-arrow"></span><span id="vim-desc"></span></div>
+        <div id="vim-snips"><pre id="vim-snip"></pre><span id="vim-to" hidden>goal &rarr;</span><pre id="vim-goal" hidden></pre></div>
+        <div id="vim-keys"></div>
+        <div id="vim-fb"></div>
+        <div id="vim-parts"></div>
+        <pre id="vim-msg"></pre>
+        <div id="vim-note"></div>
+        <div id="vim-rel"></div>
+      </div>
+      <textarea id="input" autocomplete="off" autocapitalize="off" autocorrect="off"
+        spellcheck="false" aria-label="typing input"></textarea>
+
+      <p class="keys"><kbd>tab</kbd> new test &nbsp;&nbsp; <kbd>ctrl</kbd> + <kbd>backspace</kbd> delete word</p>
+    </section>
+
+    <!-- result view -->
+    <section id="view-result" hidden>
+      <div class="res-head">
+        <div class="res-main vfd">
+          <div class="res-big"><span class="lbl" id="r-wpm-lbl">wpm</span><span id="r-wpm" class="seg-host"></span></div>
+          <div class="res-big"><span class="lbl" id="r-acc-lbl">accuracy</span><span id="r-acc" class="seg-host"></span></div>
+        </div>
+        <div class="res-side">
+          <div id="r-badge"></div>
+          <div class="res-grid">
+            <div><span class="lbl">test</span><b id="r-mode"></b></div>
+            <div><span class="lbl">raw wpm</span><b id="r-raw"></b></div>
+            <div><span class="lbl">time</span><b id="r-time"></b></div>
+            <div title="correct / incorrect / extra / missed"><span class="lbl" id="r-chars-lbl">characters</span><b id="r-chars"></b></div>
+          </div>
+        </div>
+      </div>
+      <div id="r-extra"></div>
+      <div class="chart-card" id="r-chart-card">
+        <div class="chart-title">speed during this test
+          <span class="legend"><i class="sw s1"></i>wpm <i class="sw s2"></i>raw <i class="sw s3"></i>errors</span>
+        </div>
+        <div class="chart" id="r-chart"></div>
+      </div>
+      <div class="res-actions">
+        <button class="btn primary" id="r-next">next test <kbd>tab</kbd></button>
+        <button class="btn" id="r-stats">see progress</button>
+        <button class="btn" id="r-home">home</button>
+      </div>
+    </section>
+
+    <!-- stats view -->
+    <section id="view-stats" hidden>
+      <div class="filters">
+        <div class="chips" id="f-mode"></div>
+        <div class="chips" id="f-range"></div>
+      </div>
+      <div id="stats-body"></div>
+    </section>
+
+    <!-- learn view -->
+    <section id="view-learn" hidden><div id="learn-body"></div></section>
+    <section id="view-subject" hidden><div id="subject-body"></div></section>
+    <section id="view-lean" hidden><div id="lean-body"></div></section>
+    <section id="view-levels" hidden><div id="levels-body"></div></section>
+
+    <section id="view-lab" hidden><div id="lab-body"></div></section>
+
+    <!-- the night shift: the story -->
+    <section id="view-saga" hidden><div id="saga-body"></div></section>
+
+    <!-- the city -->
+    <section id="view-story" hidden><div id="story-body"></div></section>
+
+    <section id="view-coach" hidden><div id="coach-body"></div></section>
+    <section id="view-plan" hidden><div id="plan-body"></div></section>
+
+    <section id="view-skills" hidden><div id="skills-body"></div></section>
+    <section id="view-base" hidden><div id="base-body"></div></section>
+
+    <section id="view-arcade" hidden><div id="arcade-body"></div></section>
+
+    <!-- info view -->
+    <section id="view-info" hidden><div class="info" id="info-body"></div></section>
+  </main>
+</div>
+
+<div id="notice" hidden><div class="notice-box">
+  <h3>Before you start</h3>
+  <p>Turn off the <b>Vimium C</b> extension for this page. It catches keys like <kbd>j</kbd> <kbd>k</kbd> <kbd>f</kbd> <kbd>d</kbd> <kbd>g</kbd> before this page sees them, so the nvim and linux steps would not work.</p>
+  <p>Click the Vimium C icon in the browser toolbar and disable it for this site (exclude <code>localhost</code>), then start.</p>
+  <button class="btn primary" id="notice-ok">it is off, start <kbd>enter</kbd></button>
+</div></div>
+<div id="brief" hidden></div>
+<div id="celebrate" hidden></div>
+<div id="toast"></div>
+<div id="tip"></div>
+<script src="data.js"></script>
+<script src="vim.js"></script>
+<script src="linux.js"></script>
+<script src="c.js"></script>
+<script src="git.js"></script>
+<script src="tmux.js"></script>
+<script src="net.js"></script>
+<script src="path.js"></script>
+<script src="info.js"></script>
+<script src="lab.js"></script>
+<script src="lab2.js"></script>
+<script src="projects.js"></script>
+<script src="saga.js"></script>
+<script src="concepts.js"></script>
+<script src="world.js"></script>
+<script src="diffs.js"></script>
+<script src="missions.js"></script>
+<script src="js/01-core.js"></script>
+<script src="js/02-typing.js"></script>
+<script src="js/03-results.js"></script>
+<script src="js/04-decks.js"></script>
+<script src="js/05-games.js"></script>
+<script src="js/06-learn.js"></script>
+<script src="js/07-progress.js"></script>
+<script src="js/08-coach.js"></script>
+<script src="js/09-home.js"></script>
+<script src="js/10-save.js"></script>
+<script src="js/11-ascent.js"></script>
+<script src="js/13-report.js"></script>
+<script src="js/14-story.js"></script>
+<script src="js/15-skills.js"></script>
+<script src="js/16-lab.js"></script>
+<script src="js/18-saga.js"></script>
+<script src="js/19-lesson.js"></script>
+<script src="js/20-subjects.js"></script>
+<script src="js/21-play.js"></script>
+<script src="js/22-lean.js"></script>
+<script src="js/23-levels.js"></script>
+<script src="js/24-puzzles.js"></script>
+<script src="js/25-groove.js"></script>
+<script src="js/26-packs.js"></script>
+<script src="js/27-cardinfo.js"></script>
+<script src="js/28-daily.js"></script>
+<script src="js/29-variety.js"></script>
+<script src="js/30-insight.js"></script>
+<script src="js/31-confuse.js"></script>
+<script src="js/32-trophies.js"></script>
+<script src="js/33-versus.js"></script>
+<script src="js/34-juice.js"></script>
+<script src="js/35-run.js"></script>
+<script src="js/36-shop.js"></script>
+<script src="js/37-miss.js"></script>
+<script src="js/38-exam.js"></script>
+<script src="js/39-vimsim.js"></script>
+<script src="js/40-scene.js"></script>
+<script src="js/41-variety.js"></script>
+<script src="js/42-learn.js"></script>
+<script src="js/43-flow.js"></script>
+<script src="js/44-map.js"></script>
+<script src="js/45-time.js"></script>
+<script src="js/46-xp.js"></script>
+<script src="js/47-plan.js"></script>
+<script src="js/48-lobby.js"></script>
+<script src="js/49-moments.js"></script>
+<script src="js/50-hero.js"></script>
+<script src="js/51-terminal.js"></script>
+<script src="js/52-oracle.js"></script>
+<script src="js/53-duck.js"></script>
+<script src="js/55-glossary.js"></script>
+<script src="js/56-reallife.js"></script>
+<script src="js/54-dossier.js"></script>
+<script src="js/17-main.js"></script>
+</body>
+</html>

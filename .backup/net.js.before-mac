@@ -1,0 +1,156 @@
+// networking cards: from "am I online?" to reading packets. for someone who starts at zero.
+// every command runs on macOS (the Terminal app). a few tools come with Homebrew: the card says so.
+// n(command, task, use case, example output, parts, extra)
+// the units are the sets, in the order they are taught. the ideas and the story scenarios of every
+// unit are at the end (merged into TA_CONCEPTS and TA_WORLD by the deck code).
+(() => {
+const n = (k, d, w, m, parts, x) => Object.assign({ k, d, w, m, parts }, x);
+
+window.TA_NET = {
+  'am I online': [
+    n('hostname', 'print the name of this machine', 'the first thing to know: which machine am I on? important when you have several ssh sessions open.',
+      'laptop-ada', [['hostname', 'the name of this machine on the network']]),
+    n('ipconfig getifaddr en0', 'print the IP address of en0, the wifi of a Mac', 'what is my address in this network? en0 is the wifi on most Macs.',
+      '192.168.1.23', [['ipconfig', 'the network settings tool of macOS'], ['getifaddr', 'get the interface address'], ['en0', 'the interface: wifi on most Macs']]),
+    n('ifconfig en0', 'show everything about the interface en0: its addresses and whether it is up', 'is the wifi interface active, and which addresses does it have (IPv4 inet, IPv6 inet6)?',
+      'en0: flags=8863<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n\tinet 192.168.1.23 netmask 0xffffff00 broadcast 192.168.1.255\n\tstatus: active', [['ifconfig', 'interface configuration: show the network interfaces'], ['en0', 'only this interface']]),
+    n('ping -c 3 1.1.1.1', 'send 3 pings to the address 1.1.1.1', 'is the internet reachable at all? an address needs no DNS, so this tests only the connection.',
+      '64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=12.4 ms\n3 packets transmitted, 3 received, 0% packet loss', [['ping', 'send echo requests and wait for answers'], ['-c 3', 'count: stop after 3'], ['1.1.1.1', 'the address to ask']]),
+    n('ping -c 3 example.org', 'send 3 pings to the name example.org', 'works with the address but not with the name? then DNS is the problem, not the connection.',
+      'PING example.org (93.184.215.14): 56 data bytes\n3 packets transmitted, 3 received, 0% packet loss', [['ping', 'send echo requests'], ['-c 3', 'stop after 3'], ['example.org', 'a name: it is looked up first']]),
+    n('netstat -rn', 'show the routing table, with the default gateway', 'where do packets go that are not for the local network? the default line points to your router.',
+      'Destination        Gateway            Flags   Netif\ndefault            192.168.1.1        UGScg     en0\n192.168.1          link#11            UCS       en0', [['netstat', 'network statistics'], ['-r', 'the routing table'], ['-n', 'numbers, no names']], { alt: ['netstat -nr'] }),
+    n('curl ifconfig.me', 'print your public IP address, the one the internet sees', 'your laptop has 192.168.x.x, but servers see the address of your router. this asks a server what it sees.',
+      '85.195.204.17', [['curl', 'fetch a URL'], ['ifconfig.me', 'a service that answers with your public address']]),
+    n('networksetup -getdnsservers Wi-Fi', 'print the DNS servers that are set for the Wi-Fi of this Mac', 'names do not resolve? check which DNS server your Mac asks. "There aren\'t any" means: the one the router gives you.',
+      '1.1.1.1\n8.8.8.8', [['networksetup', 'the network settings of macOS from the terminal'], ['-getdnsservers', 'which DNS servers are set'], ['Wi-Fi', 'for this network service']]),
+    n('cat /etc/hosts', 'print the local table of names and addresses, checked before DNS', 'a name points somewhere strange? an entry here wins over DNS.',
+      '127.0.0.1   localhost\n192.168.1.50  nas', [['cat', 'print a file'], ['/etc/hosts', 'names and addresses on this machine']]),
+  ],
+  'names & DNS': [
+    n('dig example.org', 'look up the DNS records of example.org, with all the details', 'the standard tool to debug DNS: which server answered, how long the answer is valid (TTL), what it says.',
+      ';; ANSWER SECTION:\nexample.org.  3600  IN  A  93.184.215.14\n;; SERVER: 192.168.1.1#53', [['dig', 'domain information groper: ask DNS'], ['example.org', 'the name to look up']]),
+    n('dig +short example.org', 'print only the IP addresses of example.org', 'in a script you want the address, not the report.',
+      '93.184.215.14', [['dig', 'ask DNS'], ['+short', 'only the answer']]),
+    n('dig example.org MX', 'look up the mail servers (MX records) of example.org', 'where does mail for this domain go?',
+      'example.org.  3600  IN  MX  10 mail.example.org.', [['dig', 'ask DNS'], ['MX', 'the record type: mail exchanger']]),
+    n('dig @1.1.1.1 example.org', 'ask the DNS server 1.1.1.1 directly about example.org', 'is your own DNS server wrong, or the whole internet? ask another server and compare.',
+      ';; SERVER: 1.1.1.1#53(1.1.1.1)\nexample.org.  3600  IN  A  93.184.215.14', [['dig', 'ask DNS'], ['@1.1.1.1', 'the server to ask']]),
+    n('dig -x 93.184.215.14', 'find the name that belongs to the address 93.184.215.14 (reverse lookup)', 'an unknown address in a log: who is that?',
+      '14.215.184.93.in-addr.arpa. 3600 IN PTR example.org.', [['dig', 'ask DNS'], ['-x', 'reverse: from address to name']]),
+    n('host example.org', 'print the addresses and mail servers of example.org in short sentences', 'a quick look, easier to read than dig.',
+      'example.org has address 93.184.215.14\nexample.org mail is handled by 10 mail.example.org.', [['host', 'a simple DNS lookup']]),
+    n('nslookup example.org', 'look up example.org with the classic tool that every system has', 'on Windows and old machines there is often no dig, but nslookup is always there.',
+      'Name:\texample.org\nAddress: 93.184.215.14', [['nslookup', 'name server lookup, the old tool']]),
+    n('dscacheutil -q host -a name example.org', 'resolve example.org the way the programs on this Mac do, /etc/hosts included', 'dig only asks DNS; programs also read /etc/hosts and the cache. this shows what a program would really get.',
+      'name: example.org\nip_address: 93.184.215.14', [['dscacheutil', 'the directory service cache of macOS'], ['-q host', 'query a host'], ['-a name example.org', 'by this name']]),
+  ],
+  'ports & connections': [
+    n('lsof -iTCP -sTCP:LISTEN -n -P', 'list every TCP port this Mac listens on, with the program behind it', 'is my server really listening, and which program holds which port?',
+      'COMMAND   PID USER  NAME\nnode     4242 ada   *:8080 (LISTEN)\npostgres  612 ada   127.0.0.1:5432 (LISTEN)', [['lsof', 'list open files (network sockets too)'], ['-iTCP', 'only TCP sockets'], ['-sTCP:LISTEN', 'only the ones that listen'], ['-n -P', 'numbers: no names for hosts and ports']]),
+    n('netstat -an -p tcp', 'list all TCP connections of this Mac, the open ones and the listening ones, as numbers', 'who is connected right now, and to what?',
+      'Proto Local Address          Foreign Address        (state)\ntcp4  192.168.1.23.52344     140.82.121.4.443       ESTABLISHED\ntcp4  *.8080                 *.*                    LISTEN', [['netstat', 'network statistics'], ['-a', 'all, listening ones too'], ['-n', 'numbers'], ['-p tcp', 'only TCP']]),
+    n('nc -zv example.org 80', 'check whether port 80 on example.org is open', 'a service does not answer: is the port closed or is it the program?',
+      'Connection to example.org port 80 [tcp/http] succeeded!', [['nc', 'netcat: raw TCP and UDP'], ['-z', 'only check, send nothing'], ['-v', 'say what happened'], ['80', 'the port']]),
+    n('nc -l 9000', 'listen on port 9000 and print whatever arrives', 'the smallest possible server: see exactly what a client sends.',
+      '(waits)   hello from the other side', [['nc', 'netcat'], ['-l', 'listen instead of connecting'], ['9000', 'the port']]),
+    n('nc localhost 9000', 'connect to port 9000 on this machine and send what you type', 'the other half of nc -l: type a line, it appears in the other terminal.',
+      '(what you type is sent)', [['nc', 'netcat'], ['localhost', 'this machine'], ['9000', 'the port']]),
+    n('lsof -i :8080', 'find out which process uses port 8080', '"address already in use": find the program that holds the port.',
+      'COMMAND  PID  USER  FD  TYPE  NODE NAME\nnode    4242  ada  19u  IPv4  TCP *:8080 (LISTEN)', [['lsof', 'list open files (sockets are files too)'], ['-i :8080', 'network files on port 8080']]),
+    n('curl localhost:8080', 'fetch what the local server on port 8080 answers', 'you started a server: does it answer at all?',
+      '<h1>it works</h1>', [['curl', 'fetch a URL'], ['localhost:8080', 'this machine, port 8080']]),
+  ],
+  'HTTP from the terminal': [
+    n('curl https://example.org', 'fetch the page https://example.org and print it', 'the browser of the terminal: see exactly what a server sends.',
+      '<!doctype html>\n<html>\n<head>\n    <title>Example Domain</title>', [['curl', 'client for URLs'], ['https://example.org', 'the URL']]),
+    n('curl -i https://example.org', 'print the response headers and the body of https://example.org', 'see the status line and the headers together with the content.',
+      'HTTP/2 200\ncontent-type: text/html; charset=UTF-8\n\n<!doctype html>', [['curl', 'client for URLs'], ['-i', 'include the response headers']]),
+    n('curl -v https://example.org', 'show the whole conversation: the request, the TLS handshake and the response headers', 'something goes wrong between client and server: this shows every step.',
+      '* Connected to example.org (93.184.215.14) port 443\n> GET / HTTP/2\n< HTTP/2 200', [['curl', 'client for URLs'], ['-v', 'verbose: > is sent, < is received, * is info']]),
+    n('curl -L http://example.org', 'fetch http://example.org and follow the redirects to the final page', 'without -L you only get "301 moved"; with it you land where the browser would.',
+      '<!doctype html>\n<html>', [['curl', 'client for URLs'], ['-L', 'location: follow redirects']]),
+    n('curl -o page.html https://example.org', 'save the page https://example.org into the file page.html', 'keep a copy, or download something under a name you choose.',
+      '  % Total    % Received\n100  1256  100  1256', [['curl', 'client for URLs'], ['-o page.html', 'output: write into this file']]),
+    n("curl -X POST -d 'name=ada' https://example.org/form", 'send the form field name=ada to https://example.org/form with a POST request', 'test a form or an API without a browser.',
+      '{"ok": true}', [['-X POST', 'the HTTP method'], ["-d 'name=ada'", 'data: the body of the request']]),
+    n("curl -H 'Accept: application/json' https://api.example.org", 'send the header Accept: application/json to https://api.example.org', 'many APIs answer in the format you ask for in a header.',
+      '{"version": "2.1"}', [['-H', 'header: add a request header'], ["'Accept: application/json'", 'the header line']]),
+    n('wget https://example.org/file.zip', 'download file.zip from example.org with wget', 'wget saves under the remote name by itself and can resume broken downloads with -c. on a Mac: brew install wget.',
+      "Saving to: 'file.zip'\nfile.zip  100%[=====>]  1.2M  4.1MB/s  in 0.3s", [['wget', 'web get: download files'], ['https://example.org/file.zip', 'what to download']]),
+    n("curl -s -o /dev/null -w '%{http_code}' https://example.org", 'print only the HTTP status code of https://example.org', 'a health check in a script: is it 200?',
+      '200', [['-s', 'silent: no progress'], ['-o /dev/null', 'throw the body away'], ["-w '%{http_code}'", 'write out: only the status code']]),
+  ],
+  'remote machines': [
+    n('ssh you@server uptime', 'run uptime on server as you and come back', 'one command on another machine, without an interactive shell.',
+      ' 10:41:07 up 21 days,  3:02,  1 user,  load average: 0.08', [['ssh you@server', 'connect'], ['uptime', 'the command to run there']]),
+    n('ssh -v you@server', 'log in to server as you and show every step of the connection', 'the login fails: verbose output says which key was tried and where it stops.',
+      'debug1: Connecting to server [10.0.0.5] port 22.\ndebug1: Offering public key: /home/you/.ssh/id_ed25519', [['ssh', 'secure shell'], ['-v', 'verbose: debug output']]),
+    n('ssh -i ~/.ssh/work_key you@server', 'log in to server as you with the key file ~/.ssh/work_key', 'a second key just for work machines.',
+      'Welcome to Ubuntu 24.04 LTS', [['ssh', 'secure shell'], ['-i ~/.ssh/work_key', 'identity: the key file to use']]),
+    n('scp you@server:/var/log/app.log .', 'copy /var/log/app.log from server into the current directory', 'get a log file home to read it with your own tools.',
+      'app.log      100%  84KB   1.2MB/s   00:00', [['scp', 'secure copy'], ['you@server:/var/log/app.log', 'the remote file'], ['.', 'here']]),
+    n('ssh -J you@bastion you@server', 'log in to server as you, jumping through the host bastion', 'the server is only reachable from inside the network: hop over the jump host.',
+      'Welcome to Ubuntu 24.04 LTS', [['ssh', 'secure shell'], ['-J you@bastion', 'jump: go through this host first']]),
+    n('ssh -D 1080 you@server', 'open a SOCKS proxy on your local port 1080 that goes out through server', 'browse as if you were on the server: point the browser at localhost:1080.',
+      '(you are logged in; the proxy runs while ssh runs)', [['ssh', 'secure shell'], ['-D 1080', 'dynamic forward: a SOCKS proxy on this port']]),
+    n('ssh -R 9000:localhost:3000 you@server', 'make port 9000 on server reach port 3000 on your machine', 'show your local app to someone who can reach the server.',
+      '(port 9000 on server now leads to your port 3000)', [['ssh', 'secure shell'], ['-R', 'remote forward: open the port on the server'], ['9000:localhost:3000', 'server port : where it goes : your port']]),
+  ],
+  'trouble & inside the packets': [
+    n('traceroute example.org', 'show every router (hop) on the way to example.org', 'the connection is slow or breaks: where on the way?',
+      ' 1  192.168.1.1  1.2 ms\n 2  10.12.0.1  8.9 ms\n 3  * * *', [['traceroute', 'trace the route hop by hop']]),
+    n('sudo mtr example.org', 'trace the route to example.org live, with the packet loss per hop', 'traceroute that keeps running: you see which hop loses packets. on a Mac: brew install mtr, it needs sudo.',
+      'Host            Loss%  Avg\n1. 192.168.1.1   0.0%  1.3\n2. 10.12.0.1    12.0%  9.1', [['sudo', 'as root: mtr needs raw packets'], ['mtr', 'my traceroute: ping and traceroute together']]),
+    n('arp -a', 'show the IP and hardware (MAC) addresses of the devices on your local network that this Mac knows', 'which devices has this Mac talked to in the wifi?',
+      '? (192.168.1.1) at a4:91:b1:c:22:7e on en0 ifscope [ethernet]\n? (192.168.1.40) at 3c:22:fb:1:9a:10 on en0 ifscope [ethernet]', [['arp', 'address resolution: IP to hardware address'], ['-a', 'all entries']]),
+    n('sudo tcpdump -i en0 port 53', 'capture the DNS packets (port 53) on the wifi interface en0', 'see the DNS questions and answers really go over the wire. ctrl+c stops it.',
+      '10:44:01 IP 192.168.1.23.51234 > 192.168.1.1.53: A? example.org.', [['sudo', 'as root: capturing needs it'], ['tcpdump', 'capture packets'], ['-i en0', 'on this interface'], ['port 53', 'only DNS']]),
+    n('sudo tcpdump -n host 1.1.1.1', 'capture the traffic to and from 1.1.1.1, without looking up names', 'follow one conversation; -n keeps tcpdump from causing extra DNS traffic.',
+      '10:45:12 IP 192.168.1.23 > 1.1.1.1: ICMP echo request', [['tcpdump', 'capture packets'], ['-n', 'numbers, no name lookups'], ['host 1.1.1.1', 'only this address']]),
+    n('nmap -p 1-1000 192.168.1.10', 'scan the ports 1 to 1000 of 192.168.1.10', 'which services does a machine offer? only scan machines that are yours. on a Mac: brew install nmap.',
+      'PORT   STATE SERVICE\n22/tcp open  ssh\n80/tcp open  http', [['nmap', 'network mapper'], ['-p 1-1000', 'these ports']]),
+    n('openssl s_client -connect example.org:443', 'open a TLS connection to example.org on port 443 and show its certificate', 'the browser says "certificate error": see what the server really sends.',
+      'subject=CN = www.example.org\nissuer=C = US, O = DigiCert Inc\nVerify return code: 0 (ok)', [['openssl s_client', 'a TLS client'], ['-connect example.org:443', 'host and port']]),
+    n('networksetup -listallhardwareports', 'list the network hardware of this Mac and the device name of each (en0, en1 ...)', 'which one is the wifi and which the cable? the device names are what the other tools want.',
+      'Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: 3c:22:fb:01:9a:10', [['networksetup', 'the network settings of macOS'], ['-listallhardwareports', 'every port with its device name']]),
+    n('route -n get default', 'show the default gateway of this Mac and the interface it goes through', 'which router do my packets leave through? the first thing to ping when nothing works.',
+      '   route to: default\n    gateway: 192.168.1.1\n  interface: en0', [['route', 'the routing table'], ['-n', 'numbers'], ['get default', 'show the default route']]),
+    n('iperf3 -c server', 'measure the bandwidth between this machine and server', 'is the network as fast as promised? iperf3 -s must run on server. on a Mac: brew install iperf3.',
+      '[ ID] Interval     Transfer     Bitrate\n[  5] 0.00-10.00 sec  1.09 GBytes  938 Mbits/sec', [['iperf3', 'network speed test'], ['-c server', 'client: test against this host']]),
+    n('sudo dscacheutil -flushcache', 'empty the DNS cache of this Mac', 'you changed a DNS record or /etc/hosts and the Mac still uses the old address. (newer macOS: add sudo killall -HUP mDNSResponder)',
+      '(no output)   the next lookup asks the DNS server again', [['sudo', 'as root'], ['dscacheutil', 'the directory service cache'], ['-flushcache', 'throw the cached answers away']]),
+  ],
+};
+
+// the idea of every unit: the rule in one line, the explanation in a few
+window.TA_NET_CONCEPTS = {
+  'am I online': { idea: 'Every machine on a network has an IP address (like 192.168.1.23 at home); on a Mac the wifi is usually called en0. Packets for other networks go to the default gateway, your router. Names like example.org are turned into addresses by DNS. To find a problem, go step by step: my address, the router, an address on the internet, then a name.',
+    rule: 'Address first, then name: ping 1.1.1.1, then ping a name.' },
+  'names & DNS': { idea: 'DNS is the phone book of the internet: it turns names into addresses (A records), tells where mail goes (MX) and can go back from an address to a name (PTR). Every answer has a TTL: how long it may be cached. /etc/hosts is checked before DNS.',
+    rule: 'dig for details, dig +short for scripts, @server to ask someone else.' },
+  'ports & connections': { idea: 'An address finds the machine, a port finds the program on it: 22 is ssh, 80 http, 443 https, 53 DNS. A server listens on a port; a client connects to it. TCP is a connection with order and resends; UDP just sends.',
+    rule: 'Listening? lsof -iTCP -sTCP:LISTEN. Who holds a port? lsof -i :8080. Open from outside? nc -zv.' },
+  'HTTP from the terminal': { idea: 'The web is text over TCP: a request (method, path, headers, maybe a body) and a response (status code, headers, body). 200 is ok, 301/302 a redirect, 404 not found, 500 a server error. curl speaks HTTP for you and shows as much as you want.',
+    rule: '-i headers, -v everything, -L follow, -o save, -X and -d to send.' },
+  'remote machines': { idea: 'ssh gives you a shell on another machine, encrypted. Keys are better than passwords. ssh can also carry other connections: a local port to the server (-L), a server port to you (-R), a whole proxy (-D), or hop over a jump host (-J).',
+    rule: 'ssh runs a command, a shell, or a tunnel.' },
+  'trouble & inside the packets': { idea: 'When it does not work, look closer: traceroute and mtr show the way, tcpdump the real packets, nmap which ports are open, openssl the certificate. On a Mac, networksetup and route show which interface and which router are used. Only scan and capture on networks that are yours.',
+    rule: 'Find the hop, then the port, then the packet.' },
+};
+// little stories: two or more steps that belong together
+window.TA_NET_WORLD = {
+  'am I online': { title: 'No internet in the café', setting: 'The browser shows nothing. Step by step.', steps: [
+    ['Do I have an address at all?', 'ipconfig getifaddr en0'], ['Is the internet reachable without names?', 'ping -c 3 1.1.1.1'], ['And with a name?', 'ping -c 3 example.org'], ['Which DNS server do I ask?', 'networksetup -getdnsservers Wi-Fi']] },
+  'names & DNS': { title: 'The new domain does not work', setting: 'You changed the DNS record an hour ago.', steps: [
+    ['What does your DNS server say?', 'dig example.org'], ['And a public one?', 'dig @1.1.1.1 example.org'], ['Just the address for the script.', 'dig +short example.org']] },
+  'ports & connections': { title: 'Address already in use', setting: 'Your server will not start on port 8080.', steps: [
+    ['Who holds the port?', 'lsof -i :8080'], ['Which ports listen at all?', 'lsof -iTCP -sTCP:LISTEN -n -P'], ['It runs: does it answer?', 'curl localhost:8080']] },
+  'HTTP from the terminal': { title: 'The API acts strange', setting: 'The app says "error", the browser shows nothing useful.', steps: [
+    ['Look at the headers and the body.', 'curl -i https://example.org'], ['See every step of the conversation.', 'curl -v https://example.org'], ['Only the status code, for the health check.', "curl -s -o /dev/null -w '%{http_code}' https://example.org"]] },
+  'remote machines': { title: 'A log on a hidden server', setting: 'The server is only reachable through the bastion.', steps: [
+    ['Jump in.', 'ssh -J you@bastion you@server'], ['Just check how long it runs.', 'ssh you@server uptime'], ['Bring the log home.', 'scp you@server:/var/log/app.log .']] },
+  'trouble & inside the packets': { title: 'Slow and sometimes broken', setting: 'Some requests take seconds, some fail.', steps: [
+    ['Where on the way?', 'traceroute example.org'], ['Watch the loss per hop.', 'sudo mtr example.org'], ['Are the DNS questions answered?', 'sudo tcpdump -i en0 port 53']] },
+};
+})();
