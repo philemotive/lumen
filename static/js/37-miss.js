@@ -162,7 +162,7 @@ function gmMissEl(D) {
     x.appendChild(el('small', '', label));
     const shown = c.deck === 'tmux' && !c.raw ? String(c.keys).replace(/<C-(.)>/g, 'C-$1 ').replace('<Space>', 'Space') : c.keys;
     x.appendChild(cmdWords(el('code'), shown, c.raw && !c.vs && !c.written ? namesOf(c) : []));
-    const does = c.written ? 'what you wrote: not a command that does this' : c.trap && c.why ? c.why : c.desc ? sent(c.desc) : 'one piece of it is wrong';
+    const does = c.quiz ? (c === want ? c.desc : c.quiz.code) : c.written ? 'what you wrote: not a command that does this' : c.trap && c.why ? c.why : c.desc ? sent(c.desc) : 'one piece of it is wrong';
     x.appendChild(el('span', '', does));
     return x;
   };
@@ -171,7 +171,7 @@ function gmMissEl(D) {
   box.appendChild(vs);
   const sec = (ico, title, cls) => { const s = el('section', 'in-sec ' + (cls || '')); s.appendChild(el('h4', '', ico + ' ' + title)); box.appendChild(s); return s; };
   // the difference: the versus rule, else piece by piece
-  const vsr = gmMissVs(want, played), diff = gmMissDiff(want, played);
+  const vsr = !want.quiz && gmMissVs(want, played), diff = want.quiz ? [] : gmMissDiff(want, played);
   if (vsr || diff.length) {
     const s = sec('🔍', 'the difference', 'diff');
     if (vsr) s.appendChild(el('p', 'miss-rule', vsr.rule));
@@ -183,13 +183,13 @@ function gmMissEl(D) {
       s.appendChild(r);
     }
   }
-  const mn = GM_MNEMO[want.keys];
-  const idea = typeof conceptOf === 'function' ? conceptOf(want) : null;
+  const mn = want.quiz ? { hook: want.quiz.hint } : GM_MNEMO[want.keys];
+  const idea = !want.quiz && typeof conceptOf === 'function' ? conceptOf(want) : null;
   const think = mn ? mn.think : null;
   if (think) sec('🤔', 'ask yourself next time', 'think').appendChild(el('p', '', think));
   const hook = mn ? mn.hook : vsr ? vsr.keep : idea && idea.rule ? idea.rule : null;
   if (hook) sec('🧠', 'remember it', 'hook').appendChild(el('p', '', hook));
-  if (want.w) sec('🛠', 'when you need the right one', 'practice').appendChild(el('p', '', sent(want.w)));
+  if (want.w) sec('🛠', want.quiz ? 'why' : 'when you need the right one', 'practice').appendChild(el('p', '', sent(want.w)));
   // cover, copy, compare: look at the right one, then write it with the answer covered. producing it yourself right
   // after the feedback is what fixes the error (errorful learning works when the correction is produced, not only read)
   if (want.raw && !want.vs && !want.stmt && !want.trap && typeof gmWrittenOk === 'function') {

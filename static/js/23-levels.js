@@ -87,6 +87,20 @@ function gmState() {
 }
 const gmSave = () => saveHero();
 const gmCard = id => { for (const d of GM_DECKS) { const c = DECKS[d].cards.find(x => x.id === id); if (c) return c; } return null; };
+// Project a collectible into a question only when a dive presents it. The original
+// id still owns the schedule, unlocks and rewards, including on a resumed turn.
+const gmDiveQuiz = c => c?.deck === 'c' && c.own == null && window.TA_C_DIVE?.[c.keys];
+function gmDiveCard(c) {
+  const quiz = gmDiveQuiz(c);
+  if (!quiz) return c;
+  return { ...c, base: c, quiz, keys: quiz.answer, altKeys: quiz.alt, desc: quiz.prompt,
+    tokens: rawTokens(quiz.answer), alts: quiz.alt.map(rawTokens), w: quiz.why, m: '', parts: null };
+}
+function gmDiveOptions(c) {
+  const traps = c.quiz.wrong.map((keys, i) => ({ ...c, id: c.id + '#choice' + i,
+    trap: true, keys, desc: '', why: c.w }));
+  return shuffle([c, ...traps]);
+}
 const gmPool = () => GM_DECKS.flatMap(d => DECKS[d].cards.filter(c => !c.own && !(typeof GM_NOT_A_QUESTION === 'object' && GM_NOT_A_QUESTION.has(c.keys))));
 const gmCrowned = () => Object.values(gmState().cards).filter(v => v[0] >= 4).length;
 const gmChapter = L => Math.ceil(L / 10);
@@ -376,12 +390,17 @@ function duelChain(D) {
   const W = window.TA_WORLD || {}, known = new Set(gmLevelPool(D.maxL === Infinity ? null : D.maxL).filter(c => (!D.focus || c.deck === D.focus) && !asked(c.id)).map(c => c.id)), out = [];
   for (const d of GM_DECKS) for (const sc of Object.values(W[d] || {})) for (let i = 0; i + 1 < sc.steps.length; i++) {
     const a = DECKS[d].cards.find(c => c.keys === sc.steps[i][1]), b = DECKS[d].cards.find(c => c.keys === sc.steps[i + 1][1]);
+    if (GM?.run && (gmDiveQuiz(a) || gmDiveQuiz(b))) continue;
     if (a && b && a !== b && known.has(a.id) && known.has(b.id)) out.push({ sc, a, b, sa: sc.steps[i][0], sb: sc.steps[i + 1][0] });
   }
   return out.length ? pick(out) : null;
 }
 // what the monster wants: the task, the situation, what you would see, a before and after, or a chain
 function duelIntent(c, spec, D) {
+  if (GM?.run) {
+    const question = gmDiveCard(c);
+    if (question.quiz) return { k: 'desc', c: question, text: question.desc };
+  }
   const cursed = duelHas(D, 'cursed') || D.phase >= 2;
   // a card that has to come now (new, trophy, revenge, wanted, or in its learning steps) is never pushed aside by a chain or a versus
   const must = !!c && ((D.freshLive && D.freshLive.has(c.id)) || (D.revengeLive && D.revengeLive.has(c.id)) || c.id === D.wanted || (typeof gmLrnIs === 'function' && gmLrnIs(c.id)));
@@ -503,6 +522,7 @@ function duelReveal(D, conf) {
 // the hand, new for every attack: the answer, fakes of it, and at least three other cards of the same
 // subject (so the subject alone never gives it away); then look-alikes and the rest of your deck
 function duelFillHand(D, spec) {
+  if (D.intent.c.quiz) { D.hand = gmDiveOptions(D.intent.c); D.played = null; return; }
   if (D.intent.k === 'back') { D.hand = D.intent.opts.slice(); D.played = null; return; }
   if (D.intent.k === 'vs') {
     // "which one": the group members plus other cards of the subject, so it is never a coin flip
@@ -667,6 +687,12 @@ function duelSetWrite(D, on) {
 }
 function gmWrittenOk(c, typed) {
   const ok = [c.keys].concat(c.altKeys || []);
+  if (c.quiz) {
+    // Keep case and quote marks significant in C. For example, 'q' and "q" differ.
+    const normalize = s => s.trim().replace(/\s+/g, ' ').replace(/\s*(==|\+\+|[()*.,\[\]])\s*/g, '$1');
+    const answer = normalize(typed);
+    return ok.some(k => normalize(k) === answer);
+  }
   if (typeof gmSameKeys === 'function') for (const k of [c.keys].concat(c.altKeys || [])) for (const s of gmSameKeys(k)) if (!ok.includes(s)) ok.push(s);
   if (!c.raw) { const a = typed.join(''); return ok.some(k => k === a || k === a + '<CR>'); }
   // the same command in another spelling: checkout -b for switch -c, -al for -la, and so on
@@ -707,7 +733,7 @@ function duelWriteKey(D, e) {
 }
 function duelWriteEl(D) {
   const want = duelWant(D), box = el('div', 'du-write' + (want.raw ? '' : ' keys'));
-  const how = want.raw ? (want.deck === 'c' && !/^(gcc|\.\/|gdb|make)/.test(want.keys) ? 'write the line of C' : 'write the command') : want.deck === 'tmux' ? 'press the keys (ctrl+b, let go, then the key)' : want.deck === 'linux' ? 'press the keys' : 'press the keys in normal mode';
+  const how = want.quiz ? 'type the answer' : want.raw ? (want.deck === 'c' && !/^(gcc|\.\/|gdb|make)/.test(want.keys) ? 'write the line of C' : 'write the command') : want.deck === 'tmux' ? 'press the keys (ctrl+b, let go, then the key)' : want.deck === 'linux' ? 'press the keys' : 'press the keys in normal mode';
   box.appendChild(el('div', 'du-write-l', '⌨️ ' + how + ' · enter plays it' + (D.intent.forceType ? ' · full damage' : '')));
   // training, a card you have never had: you get to see it and type it once (copying builds the memory)
   if (duelTeach(D, want)) {
@@ -723,7 +749,8 @@ function duelWriteEl(D) {
     inp.value = D.wtext || '';
     inp.disabled = !!D.anim;
     for (const [a, v] of [['spellcheck', 'false'], ['autocomplete', 'off'], ['autocapitalize', 'off'], ['autocorrect', 'off']]) inp.setAttribute(a, v);
-    inp.placeholder = D.intent && D.intent.fmt === 'gap' ? 'only the missing word ⏎' : D.hinted ? want.keys.split(' ')[0] + ' …' : '$';
+    inp.placeholder = want.quiz ? 'your answer' : D.intent && D.intent.fmt === 'gap' ? 'only the missing word ⏎' : D.hinted ? want.keys.split(' ')[0] + ' …' : '$';
+    if (want.quiz && D.hinted) box.appendChild(el('div', 'du-write-s', want.quiz.hint));
     inp.oninput = () => { D.wtext = inp.value; };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); duelWriteSubmit(D, e.shiftKey); } else if (e.key === 'Escape') { e.preventDefault(); inp.value = D.wtext = ''; } };
     box.appendChild(inp);
@@ -1059,7 +1086,8 @@ function duelEl(stage, g) {
     } }
   box.appendChild(el('span', 'du-subj sj-' + sd, SUBJ_ICO[sd] + ' ' + SUBJ_NAME[sd]));
   box.appendChild(el('span', 'du-who', e.ico + ' ' + e.name));
-  box.appendChild(el('span', 'du-lbl', { desc: 'attacks! stop it with the card that does this:', when: 'the situation', output: 'it shows you this. which card made it?', back: 'it runs this. what does it do?', example: 'it did this to your text. which card?', chain: 'chain attack! two cards, in this order:', vs: it.ask === 'diff' ? '⚖️ versus: play the right difference' : '⚖️ versus: which one is it?' }[it.k]));
+  box.appendChild(el('span', 'du-lbl', { desc: it.c.quiz ? 'read the C code' : 'attacks! stop it with the card that does this:', when: 'the situation', output: 'it shows you this. which card made it?', back: 'it runs this. what does it do?', example: 'it did this to your text. which card?', chain: 'chain attack! two cards, in this order:', vs: it.ask === 'diff' ? '⚖️ versus: play the right difference' : '⚖️ versus: which one is it?' }[it.k]));
+  if (it.c.quiz) box.appendChild(el('pre', 'du-out', it.c.quiz.code));
   if (it.k === 'output') box.appendChild(el('pre', 'du-out', it.text.split('\n').slice(0, 5).join('\n')));
   else if (it.k === 'example') box.appendChild(exampleEl(it.c, true));
   else if (it.k === 'chain') {

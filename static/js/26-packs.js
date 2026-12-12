@@ -100,7 +100,8 @@ function gmSecState(deck) {
   const C = gmState(), have = new Set(C.intro.concat(C.pending)), path = gmPath(deck);
   const miss = path.filter(x => !have.has(x.id));
   if (!miss.length) return { done: true };
-  const sec = Math.min(...miss.map(gmSecOf)), before = path.filter(x => gmSecOf(x) < sec), todo = before.filter(x => !gmCardFix(x));
+  // Skipped cards cannot be reviewed, so they cannot be prerequisites either.
+  const sec = Math.min(...miss.map(gmSecOf)), before = path.filter(x => gmSecOf(x) < sec), todo = before.filter(x => !C.noask?.[x.id] && !gmCardFix(x));
   return { sec, before: before.length, todo, open: !todo.length };
 }
 function gmOpenCards(deck) {

@@ -147,6 +147,7 @@ function gmDepthAllowed(R, all) {
   return ok;
 }
 function gmRunFresh(R, not) {
+  if (not?.quiz) not = not.base;
   // the spacing decides (gmCardWeight): a card you just had is out, a card you know well comes rarely
   const all = gmLevelPool(null), C = gmState(), depth = gmDepthAllowed(R, all);
   // the whole deck takes turns: a card you had this run waits (a quarter of the deck), and every time it was asked
@@ -1219,7 +1220,7 @@ function gmRunLibrary(R, n, then) {
 // first asks: how would you do this? then shows the answer next to your guess. a wrong guess costs nothing
 function gmPretest(cs, done) {
   if (!cs.length) { done(); return; }
-  const c = cs[0], rest = cs.slice(1);
+  const c = gmDiveCard(cs[0]), rest = cs.slice(1);
   const old = document.querySelector('.pt-ov'); if (old) old.remove();
   const ov = el('div', 'gm-ov pt-ov'), card = el('div', 'gm-ov-card pt');
   if (typeof GM_DECK_HUE !== 'undefined') card.style.setProperty('--h', GM_DECK_HUE[c.deck] != null ? GM_DECK_HUE[c.deck] : 200);
@@ -1228,10 +1229,11 @@ function gmPretest(cs, done) {
   card.appendChild(el('div', 'pt-k', 'guess first' + (cs.length > 1 ? ' · 1 of ' + cs.length : '')));
   card.appendChild(el('span', 'du-subj sj-' + c.deck, SUBJ_ICO[c.deck] + ' ' + SUBJ_NAME[c.deck]));
   card.appendChild(el('h3', '', sent(c.desc)));
-  card.appendChild(el('p', 'muted small', 'How would you do this? Guess. Being wrong is fine: trying first makes the answer stick better.'));
+  if (c.quiz) card.appendChild(el('pre', 'du-out', c.quiz.code));
+  else card.appendChild(el('p', 'muted small', 'How would you do this? Guess. Being wrong is fine: trying first makes the answer stick better.'));
   const inp = el('input', 'ex-in');
   for (const [a, v] of [['spellcheck', 'false'], ['autocomplete', 'off'], ['autocapitalize', 'off']]) inp.setAttribute(a, v);
-  inp.placeholder = c.raw ? '$ your guess' : 'your guess (the keys, like dw or :wq)';
+  inp.placeholder = c.quiz ? 'your answer' : c.raw ? '$ your guess' : 'your guess (the keys, like dw or :wq)';
   card.appendChild(inp);
   const row = el('div', 'ex-row'), go = el('button', 'btn primary', 'show me ⏎'), skip = el('button', 'btn', 'no idea');
   const reveal = () => {
@@ -1244,7 +1246,7 @@ function gmPretest(cs, done) {
     if (typeof sfx === 'function') sfx(ok ? 'star' : 'pop');
     if (g && !ok) { const y = el('div', 'ex-you'); y.appendChild(el('small', '', 'you')); y.appendChild(el('code', '', g)); card.appendChild(y); }
     const a = el('div', 'ex-ans'); a.appendChild(el('small', '', 'answer')); a.appendChild(el('code', '', c.raw ? c.keys : vimTokens(c.keys).map(tokenLabel).join(' '))); card.appendChild(a);
-    card.appendChild(el('p', 'ex-why', '→ ' + sent(c.desc)));
+    card.appendChild(el('p', 'ex-why', c.quiz ? c.w : '→ ' + sent(c.desc)));
     const nx = el('button', 'btn primary', 'read the card ⏎');
     nx.onclick = () => { ov.remove(); gmPretest(rest, done); };
     card.appendChild(nx);

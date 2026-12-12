@@ -64,7 +64,7 @@ function gmLrnDue(D) {
   let best = null, bw = 1;
   for (const c of gmLevelPool(null)) {
     const m = gmLrnOf(c.id);
-    if (!m || c === cur) continue;
+    if (!m || c.id === cur?.id) continue;
     const r = gmLrnReady(m, (C.lastQ || {})[c.id], qn);
     if (r >= bw) { best = c; bw = r; }
   }
@@ -102,7 +102,7 @@ function gmLrnIntent(D) {
   // the final check is written where writing makes sense (unless typing is switched off)
   it.forceType = ok >= GM_LRN_NEED - 1 && typable && typeOn ? true : typeof gmRunForceType === 'function' ? gmRunForceType(D, it) : false;
   if (it.forceType) { D.wbuf = []; D.wtext = ''; }
-  D.banner = '✨ LEARNING ' + c.keys.slice(0, 24) + ' · step ' + (ok + 1) + ' of ' + GM_LRN_NEED + ': ' + how;
+  D.banner = '✨ LEARNING ' + (c.quiz ? c.cat : c.keys.slice(0, 24)) + ' · step ' + (ok + 1) + ' of ' + GM_LRN_NEED + ': ' + how;
 }
 function gmLrnEl(it) {
   if (!it || !it.learn) return null;

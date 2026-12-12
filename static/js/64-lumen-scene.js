@@ -29,7 +29,9 @@ const LumenScene = (() => {
       hit = 0,
       diveFx = 0,
       lightShown = 1,
-      foeShown = 0;
+      foeShown = 0,
+      bloomOn = false,
+      bloomK = 0;
     const motes = [],
       rings = [],
       sparks = [],
@@ -91,6 +93,7 @@ const LumenScene = (() => {
       // the beat of the groove makes the water breathe a little
       const beat = typeof GR !== 'undefined' && GR.on && GR.lastBeat ? max(0, 1 - (performance.now() - GR.lastBeat) / 260) : 0;
       lightShown += ((S.light ?? 1) - lightShown) * 0.06;
+      bloomK += ((bloomOn || S.bloom ? 1 : 0) - bloomK) * 0.05;
       c.save();
       if (shake > 0.01 && !still) c.translate((Math.random() - 0.5) * shake * 18 * u, (Math.random() - 0.5) * shake * 14 * u);
       const zoom = diveFx > 0 ? 1 + diveFx * 0.18 : 1;
@@ -122,7 +125,9 @@ const LumenScene = (() => {
         const tense = foe.charge != null ? pow(1 - foe.charge, 2) : 0;
         c.save();
         c.globalAlpha = min(1, foeShown * 1.2);
-        O.halo(c, fx, fy, 260 * base, foe.color + Math.round(34 + tense * 60 + hit * 80).toString(16).padStart(2, '0'));
+        O.halo(c, fx, fy, 260 * base * (foe.warn ? 1.25 : 1), (foe.warn ? '#ffd36e' : foe.color) + Math.round(34 + tense * 60 + hit * 80).toString(16).padStart(2, '0'));
+        // a luminous variant: its glow drifts through the colours
+        if (foe.lum) O.halo(c, fx, fy, 200 * base, 'hsla(' + ((t * 40) % 360).toFixed(0) + ',90%,70%,0.25)');
         O.animal(c, foe.v, fx + tense * 16 * u * sin(t * 18), fy, base * (1 + hit * 0.06) * (0.9 + 0.1 * foeShown), t * (1 + tense), hit + tense * 0.6, false);
         c.restore();
         foePos = [fx, fy];
@@ -149,10 +154,10 @@ const LumenScene = (() => {
       m.setTransform(1, 0, 0, 1, 0, 0);
       m.globalCompositeOperation = 'source-over';
       m.clearRect(0, 0, w, h);
-      m.fillStyle = 'rgba(1,4,12,' + (0.22 + dark * 0.68 + hurtFx * 0.15).toFixed(3) + ')';
+      m.fillStyle = 'rgba(1,4,12,' + ((0.22 + dark * 0.68) * (1 - 0.6 * bloomK) + hurtFx * 0.15).toFixed(3) + ')';
       m.fillRect(0, 0, w, h);
       m.globalCompositeOperation = 'destination-out';
-      const lampR = (0.1 + 0.42 * max(0, lightShown)) * max(w, h) * (1 - dark * 0.42) * (1 + beat * 0.03) * (1 + 0.02 * sin(t * 2.2));
+      const lampR = (0.1 + 0.42 * max(0, lightShown)) * max(w, h) * (1 - dark * 0.42) * (1 + beat * 0.03) * (1 + 0.02 * sin(t * 2.2)) * (1 + 0.25 * bloomK);
       const g = m.createRadialGradient(sx, sy, lampR * 0.08, sx, sy, lampR);
       g.addColorStop(0, 'rgba(0,0,0,1)');
       g.addColorStop(0.55, 'rgba(0,0,0,0.75)');
@@ -204,7 +209,7 @@ const LumenScene = (() => {
           y = ((b - t * 0.016 * (0.22 + z) + 500) % 1) * h;
         const sz = u * (0.6 + 2 * z);
         c.globalAlpha = (0.4 + 0.35 * sin(t * 1.21 + f * 10)) * (1 - dark * 0.5);
-        O.oval(c, x, y, sz, sz, f < 2 ? '#ffbe84b0' : '#baffffa0');
+        O.oval(c, x, y, sz, sz, bloomK > 0.3 && f < 3.8 ? '#ffe7a8c0' : f < 2 ? '#ffbe84b0' : '#baffffa0');
       }
       c.globalAlpha = 1;
       // rings
@@ -338,6 +343,14 @@ const LumenScene = (() => {
             c.stroke();
             c.setLineDash([]);
           }
+          // bloom: soft petals turning around the orb
+          if (bloomK > 0.05)
+            for (let i = 0; i < 6; i++) {
+              const a = t * 5.2 + (i / 6) * TAU;
+              c.globalAlpha = 0.35 * bloomK;
+              O.oval(c, ox + cos(a) * r * 1.6, oy + sin(a) * r * 1.6, 9 * u, 4 * u, '#ffd36e', a);
+            }
+          c.globalAlpha = 1;
           // the combo circles the orb
           const n = min(P.combo || 0, 8);
           for (let i = 0; i < n; i++) {
@@ -457,6 +470,10 @@ const LumenScene = (() => {
       },
       dive() {
         diveFx = 1;
+      },
+      bloom(on) {
+        bloomOn = on;
+        if (on) [1, 1.3, 1.6].forEach((st, i) => setTimeout(() => ring(selfPos[0], selfPos[1], st, '#ffd36e'), i * 200));
       },
       stop() {
         observer.disconnect();

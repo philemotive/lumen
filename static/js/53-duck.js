@@ -5,8 +5,8 @@
 // "no idea" brings the card back as revenge. three cards, the young ones and the ones you missed in this run first
 const GM_DUCK_N = 3;
 function gmDuckPick(R) {
-  const C = gmState(), miss = new Set((R.rep && R.rep.miss) || []);
-  const cs = C.intro.map(id => gmCard(id)).filter(c => c && c.w && !c.trap && !c.vs && !c.stmt && !(C.noask || {})[c.id]);
+  const miss = new Set((R.rep && R.rep.miss) || []);
+  const cs = gmLevelPool(null).filter(c => c.w && !c.trap && !c.vs && !c.stmt);
   if (cs.length < 8) return [];
   const score = c => (miss.has(c.id) ? 3 : 0) + (gmBox(c) <= 2 ? 2 : 0) + Math.random() * 2;
   return cs.sort((a, b) => score(b) - score(a)).slice(0, GM_DUCK_N).map(c => c.id);
@@ -34,13 +34,13 @@ function gmDuckOpen(R, r) {
     const duck = el('div', 'dk-duck', '🦆');
     card.appendChild(duck);
     if (K.i >= r.q.length) { finish(); return; }
-    const c = gmCard(r.q[K.i]);
+    const c = gmDiveCard(gmCard(r.q[K.i]));
     card.appendChild(el('small', 'dk-k', 'card ' + (K.i + 1) + ' of ' + r.q.length + ' · explain it to the duck, out loud'));
     const shownK = c.deck === 'tmux' && !c.raw ? c.keys.replace(/<C-(.)>/g, 'C-$1 ').replace('<Space>', 'Space') : c.keys;
-    card.appendChild(cmdWords(el('div', 'dk-cmd'), shownK, c.raw ? namesOf(c) : []));
+    card.appendChild(c.quiz ? el('pre', 'du-out', c.quiz.code) : cmdWords(el('div', 'dk-cmd'), shownK, c.raw ? namesOf(c) : []));
     const qs = el('ol', 'dk-qs');
-    qs.appendChild(el('li', '', 'What does it do, exactly?'));
-    qs.appendChild(el('li', '', 'When would you reach for it at work?'));
+    qs.appendChild(el('li', '', c.quiz ? c.desc : 'What does it do, exactly?'));
+    qs.appendChild(el('li', '', c.quiz ? 'Which rule in C explains your answer?' : 'When would you reach for it at work?'));
     card.appendChild(qs);
     const b = el('button', 'btn primary dk-go', 'I said it · show me ⏎');
     b.onclick = reveal;
@@ -49,11 +49,11 @@ function gmDuckOpen(R, r) {
   function reveal() {
     if (shown) return;
     shown = true;
-    const c = gmCard(r.q[K.i]);
+    const c = gmDiveCard(gmCard(r.q[K.i]));
     card.querySelector('.dk-go').remove();
     const ans = el('div', 'dk-ans');
-    const a1 = el('div'); a1.appendChild(el('small', '', 'what it does')); a1.appendChild(el('p', '', sent(c.desc))); ans.appendChild(a1);
-    const a2 = el('div'); a2.appendChild(el('small', '', 'when you use it')); a2.appendChild(el('p', '', sent(c.w))); ans.appendChild(a2);
+    const a1 = el('div'); a1.appendChild(el('small', '', c.quiz ? 'answer' : 'what it does')); a1.appendChild(el('p', '', c.quiz ? c.keys : sent(c.desc))); ans.appendChild(a1);
+    const a2 = el('div'); a2.appendChild(el('small', '', c.quiz ? 'why' : 'when you use it')); a2.appendChild(el('p', '', sent(c.w))); ans.appendChild(a2);
     card.appendChild(ans);
     const row = el('div', 'dk-rate');
     const opts = [['🎯', 'nailed it', 'both, in my words'], ['🤏', 'partly', 'one of the two'], ['🫥', 'no idea', 'it comes back soon']];

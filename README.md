@@ -22,15 +22,26 @@ Turn off the Vimium C extension for localhost before you use the nvim and linux 
 The app opens on the dashboard. **levels** (or **Dive into Lumen** on the dashboard) opens Lumen, the one game: an endless dive. Add `?play` to the address to open it directly.
 
 - **Light is life.** Your lamp is your health. Every bite dims it and the water gets darker. Each floor is deeper than the last, forever. The zones change their colour and music every three floors.
-- **Recall, no hints.** A creature shows a task. Type the command from memory. Nothing on screen shows its letters or its length: every key only charges the orb between you and the creature, and Enter fires it as a comet. A wrong answer shatters the orb, the creature bites, and you see the answer and what was off. Press Enter and recall it once more from memory to strike back (a wrong key shows only that letter).
+- **Recall.** A creature shows a task. Type your answer from memory. Each key charges the orb between you and the creature, and Enter fires it as a comet. On a miss, you see the answer and what was off. Press Enter to try again from memory. A wrong key shows just that letter.
+- **Study notes** show a practical use and a common pitfall, related command or example while a card is new. They disappear after three graded attempts. Copying an answer during study or correction does not count.
+- **Reset input** clears the current entry and puts the keyboard back in the game. You keep the same question, progress, timer and any lantern hint. In a discovery room, only the current lap starts over.
 - **Bet on yourself.** Shift+Enter means "sure": +2 damage, but a miss bites twice and resets the card. Being sure and wrong is the mistake you remember best.
 - **The lantern** (Tab, 1 light) shows what the parts of the command mean, never a letter. The card then counts as helped.
+- **C questions** give you the code. Read the snippet and type just the answer, such as a value, a type, or a library function. For example, a loop that reads input asks which macro signals end of input. The original lines are still available in C practice and your collection. Both Lumen and the Descent use the same questions and keep your existing card progress.
 - **Chords are real keys.** Ctrl+b, Ctrl+r, Esc: press them (or type `C-b`, `Esc`). Esc on an empty line pauses, Shift+Esc always pauses.
 - **Read the creature.** The dots over it count the turns until it strikes. On the first three floors a clean recall delays it, deeper only a surge (recalled and typed fast). Guardians enrage at half health.
 - **The map** is a floor of rooms in the style of Isaac (hjkl or arrows, Enter). Creatures, the guardian (crown), wrecks, the hermit crab, air pockets, new species, echoes and a hidden grotto that a sonar ping finds (P, then the number of the wall).
 - **Echoes.** A command you miss returns a few turns later, then as a ghost room on a deeper floor. Recall it clean for +2 light. Echoes you never laid to rest haunt your next dive.
 - **Bestiary.** Every command is a species that grows with your memory of it: new, young, grown, elder, ancient, mythic. A command you have never answered is first shown and typed once, then asked from memory.
 - **Learning first.** Every answer goes into the same spaced repetition schedule as the rest of typeahead and is saved at once. Due and learning cards always come first, the current card survives a reload, new species respect the daily limit. The end of a dive shows the species that grew, your bets and the commands the dark took.
+- **Bloom** (the down arrow): ten clean answers charge it; then the next three answers strike twice as hard and each clean one dazzles. A miss ends it.
+- **Guardians** announce a signature move two turns ahead: Tidal crush (two clean answers stagger it), Ink veil (lantern sealed, clean answers pay a pearl), Mimic (your own miss comes back; recall it clean to parry). On every third floor the guardian can be a real workflow in phases (ship a feature, resolve a merge, a tmux session, read the logs ...): each step recalled clean breaks a segment.
+- **Shoals** (from floor 4): two or three creatures back to back. Kindred shoals ask look-alike commands of one family, haunted ones lead with your misses. Broken clean: an adaptation.
+- **Skills 1–99** per subject. XP is the growth of your memory (FSRS stability) on unaided recalls of due cards, so cramming earns nothing. Levels show on the subject tiles; a level up rings at the end of a room.
+- **Rest.** After 6 hours away your rest fills (up to 8). Each clean recall of a due card spends one for a pearl.
+- **The week.** One gentle current changes the dive (mixed shoal, undertow, phosphor tide, low tide). The tidepool fills three slots: dive on 3 days, attempt 30 due cards, save 8 fading or missed ones. On Monday it opens: one gift per slot.
+- **Divers** (←/→ in the lobby): Pilot, Archivist (overdue cards hit harder), Echo-walker (misses become strength), Free-diver (no lantern, bigger bets). They wake through learning, not through grinding.
+- **Luminous species:** a rare glow on a clean recall of a due card you know well.
 - **Build and gear.** Adaptations bend the rules; pick one after every guardian. Pearls left at the end of a dive buy gear for every dive.
 
 Undertone, Relay, the Descent and the classic levels are still in the code, but the navigation leads only to Lumen.

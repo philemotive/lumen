@@ -151,6 +151,10 @@ function gmInsightEl(c, o) {
   head.appendChild(cmd);
   head.appendChild(namedEl('div', 'in-desc', c, sent(c.desc)));
   box.appendChild(head);
+  if (c.quiz) {
+    box.append(el('pre', 'du-out', c.quiz.code), el('p', '', c.w));
+    return box;
+  }
   const sec = (ico, title, cls) => { const s = el('section', 'in-sec ' + (cls || '')); s.appendChild(el('h4', '', ico + ' ' + title)); box.appendChild(s); return s; };
   const parts = typeof cardParts === 'function' ? cardParts(c) : (c.parts || []);
   if (parts.length) {

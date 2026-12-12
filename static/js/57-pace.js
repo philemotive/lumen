@@ -54,7 +54,7 @@ function gmMeanCard(c, right, i) {
 }
 function gmFreshIntent(D) {
   const it = D.intent, c = it && it.c;
-  if (!c || it.k !== 'desc' || it.learn || it.revenge || c.vs || c.trap || D.training) return;
+  if (!c || c.quiz || it.k !== 'desc' || it.learn || it.revenge || c.vs || c.trap || D.training) return;
   if ((D.freshLive && D.freshLive.has(c.id)) || (D.revengeLive && D.revengeLive.has(c.id)) || D.wanted === c.id) return;
   const C = gmState(), s = (C.sure3 || {})[c.id], v = C.cards[c.id] || [0, 0, 0, 0], sure = s ? s.r >= 2 : v[3] >= 6 && v[2] / v[3] >= 0.85;
   if (!sure) return;

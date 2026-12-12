@@ -43,12 +43,12 @@ const GM_VS = [
   ['f-t', 'nvim', [['fx', 'jumps ONTO the next x'], ['tx', 'jumps to just BEFORE the next x']], 'f lands on it, t stops in front.', 'dt) deletes up to the bracket and keeps it; df) takes the bracket too.'],
   ['p-P', 'nvim', [['p', 'puts after the cursor (below for lines)'], ['P', 'puts before the cursor (above for lines)']], 'small p after, big P before.', 'ddp swaps a line with the one below.'],
   ['q-wq', 'nvim', [[':q', 'quits, refuses with unsaved changes'], [':q!', 'quits and throws the changes away'], [':wq', 'saves, then quits']], ':q asks, :q! forces, :wq saves first.', 'ZZ is :wq without the command line; ZQ is :q!.'],
-  ['eq-eqeq', 'c', [['=', 'assigns a value'], ['==', 'compares two values']], 'one = sets, two == ask.', 'if (x = 0) compiles and is always false: -Wall warns you.'],
+  ['eq-eqeq', 'c', [['=', 'stores the result of getchar() in c for the EOF check'], ['==', 'tests whether strcmp(a, b) returned zero']], 'An assignment produces the value stored. An equality test produces 0 or 1.', 'In (c = getchar()) != EOF the parentheses make the assignment happen before the comparison.'],
   ['amp-star', 'c', [['&x', 'the address of x'], ['*p', 'the value p points to']], '& takes the address, * follows it.', 'In a declaration int *p the * says "pointer"; in an expression *p reads through it.'],
   ['arrow-dot', 'c', [['p->x', 'a field through a pointer to a struct'], ['s.x', 'a field of the struct itself']], '-> for pointers, . for the struct.', 'p->x is the same as (*p).x.'],
   ['malloc-calloc', 'c', [['malloc', 'n bytes, the content is garbage'], ['calloc', 'count times size bytes, all set to zero']], 'calloc = malloc + zeroing.', 'Both can return NULL; both need one free.'],
-  ['strlen-sizeof', 'c', [['strlen(s)', 'the characters before the \\0'], ['sizeof s', 'the bytes of the array (or of the pointer!)']], 'strlen counts text, sizeof measures memory.', 'On a char * sizeof gives 8, not the length.'],
-  ['break-continue', 'c', [['break', 'leaves the loop (or switch)'], ['continue', 'skips to the next round of the loop'], ['return', 'leaves the whole function']], 'break out, continue on, return home.', 'In a switch inside a loop, break only leaves the switch.'],
+  ['strlen-sizeof', 'c', [['strlen(s)', 'the characters before the \\0'], ['sizeof s', 'the bytes of the array (or of the pointer!)']], 'strlen counts text, sizeof measures memory.', 'For a char * parameter, sizeof gives the size of the pointer.'],
+  ['break-continue', 'c', [['break', 'leaves a switch inside a for loop and resumes after the switch'], ['continue', 'jumps from a switch to the enclosing for loop’s update expression'], ['return', 'exits both the switch and its enclosing loop by leaving the function']], 'A switch can take a break. A continue targets the nearest loop.', 'In a switch nested inside a loop, break still runs the code after the switch.'],
 ];
 const gmVsCard = v => ({ id: 'vs:' + v[0], deck: v[1], items: v[2], rule: v[3], keep: v[4] });
 const gmVsAll = () => GM_VS.map(gmVsCard);

@@ -5,8 +5,7 @@
 // no damage here: it is a place to think. 5 of 5: healed a little and the oracle pays
 const GM_ORACLE_N = 5;
 function gmOraclePick() {
-  const C = gmState();
-  const cs = C.intro.map(id => gmCard(id)).filter(c => c && c.desc && !c.trap && !c.vs && !c.stmt && !(C.noask || {})[c.id]);
+  const cs = gmLevelPool(null).filter(c => c.desc && !c.trap && !c.vs && !c.stmt);
   if (cs.length < 12) return [];
   // the ones about to fade first, then a few at random
   cs.sort((a, b) => gmReady(b) - gmReady(a));
@@ -15,8 +14,8 @@ function gmOraclePick() {
 // a piece of a command: what does -z do in tar -xzf? (the parts that carry meaning, not "git" or "the file")
 const gmPartOk = (c, p, i) => p && p[0] && p[1] && p[1].length >= 6 && !/^(the file|the folder|a file|the name|version control)$/i.test(p[1]) && !/^(<C-b>|C-b|tmux|git|sudo)$/.test(p[0]) && !/^the prefix/i.test(p[1]) && !(i === 0 && c.raw && !/^-/.test(p[0])) && !(namesOf(c) || []).map(String).includes(p[0]);
 function gmOraclePartPick(not) {
-  const C = gmState(), out = [];
-  const cs = shuffle(C.intro.map(id => gmCard(id)).filter(c => c && !c.trap && !c.vs && !not.includes(c.id) && typeof cardParts === 'function'));
+  const out = [];
+  const cs = shuffle(gmLevelPool(null).filter(c => !gmDiveQuiz(c) && !c.trap && !c.vs && !not.includes(c.id) && typeof cardParts === 'function'));
   for (const c of cs) {
     const ps = cardParts(c).map((p, i) => [p, i]).filter(([p, i]) => gmPartOk(c, p, i));
     if (!ps.length) continue;
@@ -77,14 +76,14 @@ function gmOracleOpen(R, r) {
     r.q.forEach((_, j) => dots.appendChild(el('i', j < O.i ? (O.res && O.res[j] ? 'ok' : 'bad') : j === O.i ? 'now' : '')));
     card.appendChild(dots);
     if (O.i >= r.q.length) { finish(); return; }
-    const q = gmOracleQ(r.q[O.i]), c = q.c;
-    card.appendChild(el('small', 'or-k', q.part ? 'the oracle asks: in this command, what does the marked piece do?' : 'the oracle asks: what does this do?'));
+    const q = gmOracleQ(r.q[O.i]), c = gmDiveCard(q.c);
+    card.appendChild(el('small', 'or-k', c.quiz ? c.desc : q.part ? 'the oracle asks: in this command, what does the marked piece do?' : 'the oracle asks: what does this do?'));
     const shown = c.deck === 'tmux' && !c.raw ? c.keys.replace(/<C-(.)>/g, 'C-$1 ').replace('<Space>', 'Space') : c.keys;
     const cmdEl = cmdWords(el('div', 'or-cmd'), shown, c.raw && !q.part ? namesOf(c) : []);
     if (q.part) { cmdEl.textContent = ''; const at = shown.indexOf(q.part[0]); if (at >= 0) { cmdEl.appendChild(document.createTextNode(shown.slice(0, at))); cmdEl.appendChild(el('mark', 'or-mark', q.part[0])); cmdEl.appendChild(document.createTextNode(shown.slice(at + q.part[0].length))); } else { cmdEl.textContent = shown; cmdEl.appendChild(el('mark', 'or-mark', ' ' + q.part[0])); } }
-    card.appendChild(cmdEl);
+    card.appendChild(c.quiz ? el('pre', 'du-out', c.quiz.code) : cmdEl);
     card.appendChild(el('span', 'du-subj sj-' + c.deck, SUBJ_ICO[c.deck] + ' ' + SUBJ_NAME[c.deck]));
-    opts = q.part ? gmOraclePartOpts(c, q.i) : gmOracleOptions(c);
+    opts = c.quiz ? gmDiveOptions(c).map(o => ({ t: o.keys, ok: o === c })) : q.part ? gmOraclePartOpts(c, q.i) : gmOracleOptions(c);
     const list = el('div', 'or-opts');
     opts.forEach((o, j) => {
       const b = el('button', 'or-o');
