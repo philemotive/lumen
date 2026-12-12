@@ -73,6 +73,7 @@ function grStep(a, s, t) {
   if (st % 4 === 0) setTimeout(grBeat, Math.max(0, (t - a.currentTime) * 1000));
 }
 function grBeat() {
+  GR.lastBeat = performance.now();
   const v = document.getElementById('view-levels');
   if (!v || !GR.on || GR.level < 1) return;
   v.classList.add('beat');

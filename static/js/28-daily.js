@@ -9,8 +9,8 @@ const GM_LOGIN = [['🪙', '100 coins', C => { C.coins += 100; }], ['🎁', 'bro
   ['🎁', 'silver pack', C => { C.packs.silver++; return 'silver'; }], ['🪙', '250 coins', C => { C.coins += 250; }], ['🎁', '300 coins + bronze', C => { C.coins += 300; C.packs.bronze++; return 'bronze'; }],
   ['🏆', 'gold pack', C => { C.packs.gold++; return 'gold'; }]];
 // the quests point at what makes memory last: saving fading cards, fixing mistakes, writing from memory
-const GM_QUESTS = [['saved', 'save 3 fading cards 🛟', 3], ['fixed', 'fix 2 revenge cards ↻', 2], ['written', 'write 20 answers from memory', 20], ['lvup', 'level up 3 cards', 3],
-  ['floor', 'clear 3 floors of the descent', 3], ['room', 'finish a terminal, oracle or duck room', 1], ['combo', 'reach a combo of 8', 8], ['elite', 'beat an elite or a boss', 1], ['right', 'play 40 right cards', 40]];
+const GM_QUESTS = [['saved', 'save 3 fading cards 🛟', 3], ['fixed', 'fix 2 commands you missed, in the same dive ↻', 2], ['written', 'write 20 answers from memory', 20], ['lvup', 'level up 3 cards', 3],
+  ['floor', 'clear 3 floors in Lumen', 3], ['room', 'finish an air pocket or a new species room', 1], ['combo', 'reach a combo of 8', 8], ['elite', 'beat a guardian in Lumen', 1], ['right', 'play 40 right cards', 40]];
 
 /* ------------------------------------------------------------------ quests */
 function gmQuests() {

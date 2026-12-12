@@ -40,6 +40,7 @@ function gmXpAdd(n, why) {
 // every level a new form. in a fight only a short note (no interruption), outside a fight the big moment
 function gmXpLevelUp(from, to) {
   if (view === 'ocean') return;
+  if (view === 'lumen') { if (typeof sfx === 'function') sfx('level'); if (typeof toast === 'function') toast('level ' + to + '!'); return; }
   const e0 = gmEvoOf(from), e1 = gmEvoOf(to);
   if (typeof sfx === 'function') sfx('level');
   if (gmScreen === 'relay') return;  // Relay displays levels inline.

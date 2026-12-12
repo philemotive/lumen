@@ -169,7 +169,7 @@ function gmMemReview(id, g) {
   if (m.sp != null && g >= 2 && t >= 0.5) {
     m.sp++;
     // the first check after a night: show it. this is the moment a card really sticks (consolidation in sleep)
-    if (m.sp === 1 && typeof gmCardLvFx === 'function') { const c = gmCard(id); if (c && view !== 'ocean' && gmScreen !== 'relay') setTimeout(() => gmCardLvFx(c, 0, 0, 'stuck'), 250); if (typeof gmXpAdd === 'function') gmXpAdd(5); if (typeof gmTrophy === 'function') setTimeout(() => gmTrophy('stuck'), 0); }
+    if (m.sp === 1 && typeof gmCardLvFx === 'function') { const c = gmCard(id); if (c && view !== 'ocean' && view !== 'lumen' && gmScreen !== 'relay') setTimeout(() => gmCardLvFx(c, 0, 0, 'stuck'), 250); if (typeof gmXpAdd === 'function') gmXpAdd(5); if (typeof gmTrophy === 'function') setTimeout(() => gmTrophy('stuck'), 0); }
   }
   m.t = now; m.n++; if (g === 1) m.l++;
   return m;

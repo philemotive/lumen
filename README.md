@@ -17,20 +17,23 @@ Needs Python 3.8 or newer.
 
 Turn off the Vimium C extension for localhost before you use the nvim and linux parts.
 
-## Undertone
+## Lumen
 
-The game opens in Opal Shallows. **Start dive** begins a simulated Linux session. Type `ls`, press Enter and follow the recording into the lagoon. **Guide** lets you try example commands. **Reset** restarts the current puzzle. Every tool runs in a small simulation with a limited vocabulary. Commands never reach your terminal, network, files or compiler.
+The app opens on the dashboard. **levels** (or **Dive into Lumen** on the dashboard) opens Lumen, the one game: an endless dive. Add `?play` to the address to open it directly.
 
-Choose any of the six subjects along the bottom. Find the bells with Linux, edit the melody with Neovim, split the chord into tmux panes, trace an echo with networking, merge the bass line with Git and program the drum loop in C. The music holds at 92 BPM. Take as long as you like on each move.
+- **Light is life.** Your lamp is your health. Every bite dims it and the water gets darker. Each floor is deeper than the last, forever. The zones change their colour and music every three floors.
+- **Recall, no hints.** A creature shows a task. Type the command from memory. Nothing on screen shows its letters or its length: every key only charges the orb between you and the creature, and Enter fires it as a comet. A wrong answer shatters the orb, the creature bites, and you see the answer and what was off. Press Enter and recall it once more from memory to strike back (a wrong key shows only that letter).
+- **Bet on yourself.** Shift+Enter means "sure": +2 damage, but a miss bites twice and resets the card. Being sure and wrong is the mistake you remember best.
+- **The lantern** (Tab, 1 light) shows what the parts of the command mean, never a letter. The card then counts as helped.
+- **Chords are real keys.** Ctrl+b, Ctrl+r, Esc: press them (or type `C-b`, `Esc`). Esc on an empty line pauses, Shift+Esc always pauses.
+- **Read the creature.** The dots over it count the turns until it strikes. On the first three floors a clean recall delays it, deeper only a surge (recalled and typed fast). Guardians enrage at half health.
+- **The map** is a floor of rooms in the style of Isaac (hjkl or arrows, Enter). Creatures, the guardian (crown), wrecks, the hermit crab, air pockets, new species, echoes and a hidden grotto that a sonar ping finds (P, then the number of the wall).
+- **Echoes.** A command you miss returns a few turns later, then as a ghost room on a deeper floor. Recall it clean for +2 light. Echoes you never laid to rest haunt your next dive.
+- **Bestiary.** Every command is a species that grows with your memory of it: new, young, grown, elder, ancient, mythic. A command you have never answered is first shown and typed once, then asked from memory.
+- **Learning first.** Every answer goes into the same spaced repetition schedule as the rest of typeahead and is saved at once. Due and learning cards always come first, the current card survives a reload, new species respect the daily limit. The end of a dive shows the species that grew, your bets and the commands the dark took.
+- **Build and gear.** Adaptations bend the rules; pick one after every guardian. Pearls left at the end of a dive buy gear for every dive.
 
-- **Atlas** connects seven reefs. Restore four voices at one site to open a route. Buy the dive bell to reach the three sites below 300 m.
-- **Upgrades** cost pearls. Each newly restored voice and its optional card echo give one pearl each. Sonar suggests commands. Use **Hide tips** in Upgrades when you are ready for unaided recall. The loop pedal unlocks beat editing. Lantern school rewards every third subsequent echo with bronze. Harmonics add new sounds, halos and playable swimmers.
-- **Studio** lets you mute individual tracks, edit a pattern with the loop pedal, and export the mix as a stereo WAV.
-- **Drift** is a repeatable typing swim. Follow six commands out and recall them on the way back. A miss reveals the rest of the command. Reveal lets you practice without grading. Finish for a pearl and recall at least four without help for bronze.
-- **Packs** uses the same inventory as Levels. All six voices on a reef earn silver. All six echoes earn gold. Restoring all 42 voices earns an icon pack. These campaign rewards pay once. Open packs whenever you like. The screen shows when only copies are available.
-- Each new Drift or first visit to an echo can introduce one eligible card. Waiting cards have priority. Preview cards keep all six subjects playable while new cards are paused. Guided answers and previews stay out of memory grading. A due card can be reviewed by recalling it in Drift or an echo, or by writing the matching command unaided during a dive.
-
-**Trainer** returns to the usual routines, Relay and Descent. To start on the trainer every time, bookmark [the trainer](http://localhost:7878/?trainer). The ocean, your swimmers and any unfinished Drift are saved alongside the other games.
+Undertone, Relay, the Descent and the classic levels are still in the code, but the navigation leads only to Lumen.
 
 ## What is where
 
@@ -39,7 +42,7 @@ Choose any of the six subjects along the bottom. Find the bells with Linux, edit
 | home | The coach: what your results say, why it matters and what to do, with a button for the matching drill. Your road to 120 wpm, today's session (10, 20 or 30 minutes, once a day), ranks, three daily quests, the skill in training, your lab card, tonight's city contracts and your streak. |
 | nvim, linux, tmux, git, C, typing | One page per subject: a coach that says where you are, a difficulty switch (easy, medium, hard) and a session built for today with one click; then lessons and the path, quick practice, boss tasks and the lab. git goes from the first commit through branches, remotes, rebase and the reflog to the objects inside .git. |
 | lean back | Learning without typing, for the couch or the bed: mouse, touchpad or four keys. Guess first, think before the choices show, say how sure you are, build commands from pieces, spot the mistake, run it in your head. Ends with how well you knew what you knew and the cards to take to sleep; the misses open the next round as a morning check. |
-| levels | Relay, Descent and classic levels share a collection, daily quests, packs and spaced reviews across six subjects. |
+| levels | Lumen, the endless dive: recall commands as light, an Isaac-style map per floor, spaced reviews across six subjects. |
 | practice | time, words, programming, n-grams, read ahead, training, and the nvim, linux, git and C card decks. |
 | skills | Seven skills from 1 to 50 (speed, accuracy, symbols, code, C, shell, vim). You train one at a time; only results that meet the rules of its level count, and the rules get stricter every level. A full xp bar opens a trial that decides the level. Plus the ranked ladders: prose toward 120 wpm, code toward 100. |
 | learn | The typing path in four stages, the nvim, linux and C paths with every command and its state, details per command (example, parts, commands it is easily mixed up with), and a form to add your own commands. |
@@ -56,21 +59,6 @@ Choose any of the six subjects along the bottom. Find the bells with Linux, edit
 Today also shows the difficulty of the daily session, a medal for each of the last seven days and the xp goal of the day. In lessons clean answers build a combo, big tasks and checkpoints are boss fights, and every session ends with a chest.
 
 The round button at the top right opens the appearance menu: the default display aurora (dark) and mist (light), colour plates (Sanzo Wada, found in the story), displays and carets (unlock with levels).
-
-## Relay
-
-Choose **Levels → Start run**. Each of three waves gives you six turns, one each for Linux, Neovim, tmux, networking, Git and C. Type a command and press Enter, or choose with 1–4. Press Enter to advance and Esc to save and leave. Relay and Descent have separate run saves.
-
-A written hit deals 3 damage and a pick deals 2. A miss costs 1 HP and a foe still standing at the end of a wave costs 2. Spend a combo of three to repair 1 HP or keep it for score. Choose a mod between waves. Guided first looks are ungraded. Misses return in the next wave. There is no answer timer. The optional Auto setting advances correct reviews after 1.5 seconds. New cards and misses always wait.
-
-### When packs and cards arrive
-
-- Survive all three Relay waves for silver. Land all 18 hits for gold instead.
-- Typing tests with 50+ correct characters at 95% up to but excluding 100% earn a step. Three steps give bronze. Perfect tests instead pay immediately with better pack odds at 40, 60, 80 and 100 wpm. Perfect command lessons of eight or more answers per subject give bronze.
-- Descent pays at run end. Reaching floors 5, 10 and 20 gives cumulative silver, gold and icon packs. Heat 5 adds silver at floor 5 and heat 10 adds gold at floor 8. The end-of-run coin flip offers a 50% chance of an additional bronze pack when a new card is available.
-- Classic wins, quick wins and claimed quests fill a separate three-step bronze meter. Three-star wins count twice. Hard, boss and legendary first clears pay silver, gold and icon respectively. All three quests give an extra silver. The login calendar awards bronze on days 2 and 6, silver on day 4 and gold on day 7. Trophies, sets, spins and purchases also give packs.
-- A standard pack guarantees one new pull if a section is open and there is room. Each further pull rolls 30% (bronze), 40% (silver), 50% (gold) or 80% (icon) while room lasts. Otherwise you get copies and shards. Check the shelf before opening.
-- Cards wait for training. Relay introduces one per wave, plus starters for missing subjects. Descent introduces one on entry and every two floors. The daily budget is six starts, with six learning slots including pending cards and at most 24 unsettled cards. At 25 due, review first. Speed and hints never change the cadence. Three unaided recalls graduate a card to spaced review.
 
 ## Keys
 

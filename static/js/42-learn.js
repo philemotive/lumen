@@ -41,10 +41,11 @@ function gmLrnGrade(id, g, assisted) {
 function gmLrnDone(id) {
   if (typeof gmXpAdd === 'function') gmXpAdd(25);
   if (typeof gmDayRec === 'function') { const T = gmDayRec(); T.grad = (T.grad || 0) + 1; }
-  const c = gmCard(id), D = view !== 'ocean' && GM && GM.D;
+  const c = gmCard(id), D = view !== 'ocean' && view !== 'lumen' && GM && GM.D;
   if (D) { D.luck = (D.luck || 0) + 2; D.banner = '🎓 LEARNED: ' + (c ? c.keys : '') + ' · tomorrow it comes back once more, to check it stuck'; }
-  if (view !== 'ocean' && gmScreen !== 'relay' && typeof gmRunPay === 'function') gmRunPay(10); else gmState().coins += 10;
-  if (view === 'ocean' || gmScreen === 'relay') return;  // The result shows the graduation.
+  if (view !== 'ocean' && view !== 'lumen' && gmScreen !== 'relay' && typeof gmRunPay === 'function') gmRunPay(10); else gmState().coins += 10;
+  if (view === 'lumen' && typeof Lumen !== 'undefined') Lumen.learned(c);
+  if (view === 'ocean' || view === 'lumen' || gmScreen === 'relay') return;  // The result shows the graduation.
   if (c && typeof gmCardLvFx === 'function') gmCardLvFx(c, 0, 0, 'learned');
   else if (typeof toast === 'function') toast('🎓 ' + (c ? c.keys : 'a card') + ' learned: +10 🪙 +2 🍀. see you tomorrow');
   if (typeof sfx === 'function') sfx('star');

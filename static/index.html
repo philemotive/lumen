@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="relay.css">
 <link rel="stylesheet" href="undertone.css">
+<link rel="stylesheet" href="lumen.css">
 </head>
 <body>
 <div class="shell">
@@ -16,7 +17,6 @@
     <a class="logo" href="#" id="logo"><span class="logo-caret"></span>typeahead</a>
     <nav id="nav">
       <button class="nav-btn" data-view="home">today</button>
-      <button class="nav-btn" data-view="ocean">ocean</button>
       <span class="nav-sep"></span>
       <button class="nav-btn nav-subj" data-view="nvim">nvim</button>
       <button class="nav-btn nav-subj" data-view="linux">linux</button>
@@ -27,7 +27,7 @@
       <button class="nav-btn nav-subj" data-view="typing">typing</button>
       <span class="nav-sep"></span>
       <button class="nav-btn nav-plan" data-view="plan">coach</button>
-      <button class="nav-btn nav-game" data-view="levels">levels</button>
+      <button class="nav-btn nav-game" data-view="lumen">levels</button>
       <button class="nav-btn nav-saga" data-view="saga">story</button>
       <button class="nav-btn" data-view="more" id="nav-world">more</button>
     </nav>
@@ -62,6 +62,7 @@
     <div id="mission-bar" hidden><span id="mission-who"></span><span id="mission-text"></span><span id="mission-stars"></span><button class="btn small" id="mission-quit">leave the job</button></div>
 
     <section id="view-ocean" aria-label="Undertone" hidden></section>
+    <section id="view-lumen" aria-label="Lumen" hidden></section>
     <!-- home: coach, session, ranks, quests -->
     <section id="view-home" hidden><div id="home-body"></div></section>
 
@@ -272,6 +273,8 @@
 <script src="js/61-music.js"></script>
 <script src="js/63-drift.js"></script>
 <script src="js/62-undertone.js"></script>
+<script src="js/64-lumen-scene.js"></script>
+<script src="js/65-lumen.js"></script>
 <script src="js/17-main.js"></script>
 </body>
 </html>

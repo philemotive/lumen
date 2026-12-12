@@ -69,7 +69,7 @@ function gmDayAnswer(right) {
   else if (typeof toast === 'function') toast('🔥 day ' + S.n + ' done: ' + GM_DAY_GOAL + ' answers today');
   C.coins += 5 * Math.min(10, S.n);
   // in a fight: the moment shows on the stage (no interruption)
-  if (view !== 'ocean' && GM && GM.D && typeof gmStreakFx === 'function') gmStreakFx(S.n);
+  if (view !== 'ocean' && view !== 'lumen' && GM && GM.D && typeof gmStreakFx === 'function') gmStreakFx(S.n);
   if (typeof sfx === 'function') sfx('star');
 }
 function gmDayStreak() {

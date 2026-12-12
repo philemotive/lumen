@@ -101,8 +101,8 @@ function renderHome() {
     ctl.appendChild(b);
   }
   cta.appendChild(ctl);
-  const play = el('button', 'btn', 'Play Undertone ↗');
-  play.onclick = () => showView('ocean');
+  const play = el('button', 'btn', 'Dive into Lumen ↗');
+  play.onclick = () => showView('lumen');
   cta.appendChild(play);
   left.appendChild(cta);
   left.appendChild(diffPicker('today', () => renderHome()));

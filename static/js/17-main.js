@@ -2,17 +2,21 @@
 'use strict';
 
 /* ------------------------------------------------------------------ views + input */
-const VIEWS = ['ocean', 'home', 'test', 'result', 'stats', 'learn', 'lab', 'coach', 'plan', 'story', 'arcade', 'info', 'skills', 'base', 'saga', 'subject', 'lean', 'levels'];
+const VIEWS = ['ocean', 'lumen', 'home', 'test', 'result', 'stats', 'learn', 'lab', 'coach', 'plan', 'story', 'arcade', 'info', 'skills', 'base', 'saga', 'subject', 'lean', 'levels'];
 // everything that is not a subject or the story sits under "more"
 const MORE = ['lab', 'learn', 'skills', 'story', 'base', 'arcade', 'coach', 'stats', 'info'];
 const WORLD = MORE;
 function showView(v) {
   if (v === 'world' || v === 'more') v = MORE.includes(lsGet('more', '')) ? lsGet('more', '') : 'lab';
   if (SUBJECTS.includes(v)) { SUBJ = v; v = 'subject'; }
+  // one game: the old game screens (Undertone, Relay, the Descent, classic levels) all lead to Lumen
+  if (v === 'levels' || v === 'ocean') v = 'lumen';
   // leaving a sudden death run ends it (and saves it)
   if (v !== 'test' && view === 'test' && T && T.death && T.started && !T.finished) { finish(performance.now()); return; }
   if (view === 'ocean') Tide.leave();
+  if (view === 'lumen' && v !== 'lumen') Lumen.leave();
   document.body.classList.toggle('in-ocean',v === 'ocean');
+  document.body.classList.toggle('in-lumen', v === 'lumen');
   view = v;
   if (v !== 'test') {
     stopTimers();
@@ -55,6 +59,7 @@ function showView(v) {
   if (v !== 'levels' && typeof grooveStop === 'function') grooveStop();
   if (v !== 'levels') document.body.classList.remove('gm-fs');
   if (v === 'ocean') Tide.enter();
+  if (v === 'lumen') Lumen.enter();
   hideTip();
   renderSessionBar();
   renderMissionBar();
@@ -112,6 +117,7 @@ document.addEventListener('keydown', e => {
   if (e.target !== input && e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;   // typing in a form field
   if (!$('#settings').hidden && e.key === 'Escape') { e.preventDefault(); toggleSettings(false); return; }
   if (view === 'ocean') { Tide.key(e); return; }
+  if (view === 'lumen') { Lumen.key(e); return; }
   if (sagaKey(e)) return;
   if (view === 'lean') { leanKey(e); return; }
   if (view === 'levels') { levelsKey(e); return; }
@@ -228,7 +234,8 @@ async function boot() {
   renderConfig();
   renderLevel();
   $('#info-body').innerHTML = window.TA_INFO || '';
-  showView(/[?&](test|trainer)\b/.test(location.search) ? 'home' : 'ocean');
+  // the dashboard first. ?play opens the game directly
+  showView(/[?&](play|lumen)\b/.test(location.search) ? 'lumen' : 'home');
   // the caret is placed by measuring letters, so measure again once the fonts are in
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (view === 'test' && T && !T.finished) place(); });
 }

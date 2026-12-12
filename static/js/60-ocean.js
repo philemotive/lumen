@@ -61,14 +61,14 @@ const TideOcean = (() => {
     fan(c, X, Y, b - sign * 0.52, len * (0.5 + r() * 0.46), w * 0.66, depth - 1, r, ink);
   }
 
-  function sea(w, h, j) {
+  function sea(w, h, j, hueOverride) {
     const cv = document.createElement('canvas');
     cv.width = w;
     cv.height = h;
     const c = cv.getContext('2d'),
       r = rng(391 + j * 129),
       scale = min(w / 1300, h / 740);
-    const hue = TideLab.regions[j].hue;
+    const hue = hueOverride ?? TideLab.regions[j].hue;
     const blue = (offset, l, a = 1) => 'hsla(' + (hue + offset) + ',86%,' + l + '%,' + a + ')';
     const X = w * (w < h ? 0.58 : 0.76),
       sun = c.createRadialGradient(X, -h * 0.1, 0, X, 0, max(h, w * 0.78));
@@ -862,5 +862,6 @@ const TideOcean = (() => {
       },
     };
   }
-  return { mount };
+  // Lumen draws its own stage with the same water and animals.
+  return { mount, sea, animal, fish, halo, oval, rng };
 })();

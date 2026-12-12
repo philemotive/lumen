@@ -133,18 +133,18 @@ function renderPlan() {
   const go = {
     // today's typing session, or (when it is done) free typing practice
     typing: () => { lsSet('session.min', mins[0] <= 10 ? 10 : mins[0] <= 20 ? 20 : 30); if (typeof sessionDoneToday === 'function' && sessionDoneToday()) { showView('typing'); return; } showView('home'); if (typeof startSession === 'function') startSession(); },
-    descent: () => { showView('levels'); if (gmRunState()) gmRunContinue(); else gmRunStart(); },
+    descent: () => showView('lumen'),
     project: () => { const p = document.querySelector('.pl-proj'); if (p) p.scrollIntoView({ behavior: 'smooth' }); },
     // the practical test needs cards at level 4; until then the C / linux assignment of the lab
     test: () => { showView('levels'); if (typeof exStart === 'function') exStart(); if (typeof EX === 'undefined' || !EX) { showView('lab'); if (typeof toast === 'function') toast('the practical test opens with cards at level 4: today the lab assignment instead'); } },
   };
   const blocks = [
     ['warm', '⌨️', 'Typing warm-up', mins[0], 'Short and every day: speed grows with daily practice, not long sessions. Accuracy first (97%+), speed follows.', 'start typing', go.typing],
-    ['d1', '⛏️', 'Descent: retrieval', mins[1], 'Due cards first, and today\'s new card. Write your answers: recall builds memory, picking does not.' + (gmState().lastRun && gmState().lastRun.weak ? ' Tip: pick 🎯 focus ' + SUBJ_NAME[gmState().lastRun.weak] + ' in the hero pick, your weakest subject last run.' : ''), R ? 'continue the descent' : 'start a descent', go.descent],
+    ['d1', '🌊', 'Lumen: retrieval', mins[1], 'Due cards first, and today\'s new species. Write your answers from memory: recall builds memory, picking does not.', 'dive into Lumen', go.descent],
     ['proj', '🛠️', 'Mini project: use it for real', mins[2], 'In a real terminal: every subject, with your hot cards. Doing it is what makes it stick and makes you fast.', 'to the project', go.project],
     ['break', '☕', 'Break', mins[3], 'Stand up, look away from the screen. A break helps what you just did settle.', null, null],
     ['test', '🧪', 'Practical test', mins[4], 'A mixed task that fits your level: everything at once, like real work (until your cards reach level 4: the lab assignment).', 'start the test', go.test],
-    ['d2', '⛏️', 'Descent: second round', mins[5], 'Later in the day, again: cards in their learning steps finish them here, and spacing inside the day helps.', R ? 'continue the descent' : 'start a descent', go.descent],
+    ['d2', '🌊', 'Lumen: second dive', mins[5], 'Later in the day, again: cards in their learning steps finish them here, and spacing inside the day helps.', 'dive into Lumen', go.descent],
   ];
   const doneN = blocks.filter(b => rec.done[b[0]]).length;
   const prog = el('div', 'pl-prog'), pf = el('i'); pf.style.width = Math.round(doneN / blocks.length * 100) + '%'; prog.appendChild(pf);
