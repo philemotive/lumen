@@ -238,7 +238,7 @@ function renderCoach() {
   a('time practised', Math.round(secs / 60) + ' min', 'in ' + d.real.length + ' finished rounds');
   a('words typed', String(Math.round(typed / 5)), 'correct words in typing tests');
   a('best streak', bestStreak() + (bestStreak() === 1 ? ' day' : ' days'), 'days in a row with practice');
-  a('total skill level', String(totalLevel()), 'of ' + SKILLS.length * SK_MAX + ', every level earned with a trial');
+  a('total skill level', String(totalLevel()), 'of ' + SKILLS.length * SK_MAX + ', every level earned by its rules');
   a('city', totalStars() + ' stars', DISTRICTS.filter(districtOpen).length + ' of ' + DISTRICTS.length + ' districts open');
   body.appendChild(ach);
 

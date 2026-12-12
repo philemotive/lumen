@@ -126,6 +126,7 @@ function rankEmblem(r, cls) {
 // colour plates (the sixth field) come from Sanzo Wada's A Dictionary of Color Combinations and are found in the story.
 // No. 166 is the default and everyone has it; the old displays still unlock with levels.
 const THEMES = [
+  ['lumen', 'lumen', 0, '#031426', '#89f4ea'],
   ['aurora', 'aurora', 0, '#0b0e14', '#8b9cff'], ['mist', 'mist', 0, '#f5f7fb', '#4f5bd5'],
   ['w166', 'No. 166', 0, '#112f2c', '#f48067', 1], ['w284', 'No. 284', 0, '#062d28', '#19c9ad', 1],
   ['w314', 'No. 314', 0, '#261326', '#f37f94', 1], ['w155', 'No. 155', 0, '#0b1733', '#ff6a3a', 1],
@@ -151,13 +152,16 @@ function nextUnlock(lvl) {
 function applyLook(check) {
   if (lsGet('look2', '') !== '1') { lsSet('look2', '1'); lsSet('theme', 'w166'); }   // the new colours, once
   if (lsGet('look3', '') !== '1') { lsSet('look3', '1'); lsSet('theme', 'aurora'); }   // the modern look, once
-  let theme = lsGet('theme', 'aurora'), caret = lsGet('caret', 'line');
+  if (lsGet('look4', '') !== '1') { lsSet('look4', '1'); lsSet('theme', 'lumen'); }   // the Lumen look everywhere, once
+  let theme = lsGet('theme', 'lumen'), caret = lsGet('caret', 'line');
   const t = THEMES.find(x => x[0] === theme), c = CARETS.find(x => x[0] === caret);
   const lvl = check ? unlockLvl() : 99;
-  if (!t || t[2] > lvl || (check && t[5] && !hasPlate(t[0]))) theme = 'aurora';
+  if (!t || t[2] > lvl || (check && t[5] && !hasPlate(t[0]))) theme = 'lumen';
   if (!c || c[2] > lvl) caret = 'line';
   document.body.dataset.theme = theme;
-  document.body.classList.toggle('look-modern', theme === 'aurora' || theme === 'mist');
+  document.body.classList.toggle('look-modern', theme === 'aurora' || theme === 'mist' || theme === 'lumen');
+  document.body.classList.toggle('look-lumen', theme === 'lumen');
+  if (typeof lumenSkin === 'function') lumenSkin();
   document.body.dataset.caret = caret;
 }
 function useUnlock(u) {
@@ -224,6 +228,13 @@ function toggleSettings(force) {
   const box = $('#settings'), open = force != null ? force : box.hidden;
   box.hidden = !open;
   if (open) renderSettings();
+  if (open) {
+    // under its button, wherever the header puts it
+    const b = $('#settings-btn').getBoundingClientRect(), sh = $('.shell').getBoundingClientRect(), w = box.offsetWidth || 330;
+    box.style.right = 'auto';
+    box.style.left = Math.max(8, Math.min(b.right - sh.left - w, sh.width - w - 8)) + 'px';
+    box.style.top = (b.bottom - sh.top + 10) + 'px';
+  }
 }
 
 /* ------------------------------------------------------------------ daily quests */
@@ -438,7 +449,7 @@ function achievements() {
     ['vim fluent', '50 nvim commands known', knownCount('nvim') >= 50],
     ['shell fluent', '50 linux commands known', knownCount('linux') >= 50],
     ['C fluent', '50 lines of C known', knownCount('c') >= 50],
-    ['first trial', 'pass a skill trial', totalLevel() > SKILLS.length],
+    ['first trial', 'level up a skill', totalLevel() > SKILLS.length],
     ['specialist', 'any skill at 20', Object.values(skillLevels()).some(v => v >= 20)],
     ['master', 'any skill at 50', Object.values(skillLevels()).some(v => v >= 50)],
     ['all-rounder', 'total level 100', totalLevel() >= 100],

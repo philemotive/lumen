@@ -75,6 +75,7 @@ function gmState() {
   if (!Array.isArray(C.pending)) C.pending = [];
   if (!C.tierFix && typeof gmTierFix === 'function') gmTierFix(C);
   if (!C.halved && typeof gmHalveDeck === 'function') gmHalveDeck(C);
+  if (!C.ladderFix && typeof gmLadderTrim === 'function') gmLadderTrim(C);
   // cards you have not opened the page of yet wear a NEW badge (the ones from before this count as seen)
   if (!C.viewed || typeof C.viewed !== 'object') { C.viewed = {}; for (const id of C.intro) C.viewed[id] = 1; }
   // the level each card came in: an early level only uses the cards you had by then

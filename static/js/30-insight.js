@@ -155,6 +155,8 @@ function gmInsightEl(c, o) {
     box.append(el('pre', 'du-out', c.quiz.code), el('p', '', c.w));
     return box;
   }
+  const why = typeof nameEl === 'function' ? nameEl(c) : null;
+  if (why) box.appendChild(why);
   const sec = (ico, title, cls) => { const s = el('section', 'in-sec ' + (cls || '')); s.appendChild(el('h4', '', ico + ' ' + title)); box.appendChild(s); return s; };
   const parts = typeof cardParts === 'function' ? cardParts(c) : (c.parts || []);
   if (parts.length) {

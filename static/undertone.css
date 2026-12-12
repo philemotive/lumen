@@ -1578,41 +1578,7 @@ body.in-ocean #mission-bar {
   }
 }
 
-/* The trainer has an extra link for returning to the ocean. */
-header.top {
-  flex-wrap: wrap;
-  height: auto;
-  min-height: 64px;
-  gap: 12px;
-  padding: 12px 0 0;
-}
-header.top .top-right {
-  order: 2;
-  margin-left: auto;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-header.top nav#nav {
-  order: 3;
-  min-width: 0;
-  width: 100%;
-  overflow-x: auto;
-  height: 43px;
-  justify-content: space-between;
-}
-header.top #nav .nav-btn {
-  padding-inline: 10px;
-}
-@media (max-width: 480px) {
-  header.top .top-right {
-    gap: 4px;
-    margin: 0;
-  }
-  header.top .chip-btn {
-    padding: 0 7px;
-    gap: 4px;
-  }
-}
+/* (the header rules for the old fourteen-button nav lived here; the nav is five places now, see skin.css) */
 body.in-ocean #toast {
   bottom: auto;
   top: 10%;

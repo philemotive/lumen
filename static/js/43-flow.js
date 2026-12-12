@@ -21,7 +21,7 @@ function gmDayRec() {
     // the day that ended goes into the history (the week in review on the welcome reads it)
     if (C.today && C.today.d != null && C.today.d < d) {
       C.hist = C.hist || {};
-      const T = C.today; C.hist[T.d] = { q: T.q || 0, ok: T.ok || 0, grad: T.grad || 0, saved: T.saved || 0, newN: T.newN || 0, runs: T.runs || 0 };
+      const T = C.today; C.hist[T.d] = { q: T.q || 0, ok: T.ok || 0, grad: T.grad || 0, saved: T.saved || 0, newN: T.newN || 0, runs: T.runs || 0, by: T.by || {} };
       for (const k of Object.keys(C.hist)) if (+k < d - 60) delete C.hist[k];
     }
     C.today = { d, newN: 0, back: 0, q: 0, runs: 0 };
@@ -29,7 +29,15 @@ function gmDayRec() {
   return C.today;
 }
 // how many new cards may still start today, and why not
-const gmDayMax = () => GM_NEW_DAY;
+// the daily cap grows with a good day: +1 for every 25 right answers today while 90% or more are right,
+// up to GM_NEW_DAY_TOP. a long, clean session earns more new cards; the learning steps (at most 6 at once)
+// and the due pause still keep half learned cards from piling up
+const GM_NEW_DAY_TOP = 15;
+function gmDayMax() {
+  const T = gmDayRec(), q = T.q || 0, ok = T.ok || 0;
+  const extra = q >= 20 && ok / q >= 0.9 ? Math.floor(ok / 25) : 0;
+  return Math.min(GM_NEW_DAY_TOP, GM_NEW_DAY + extra);
+}
 function gmDayStartLeft() { return Math.max(0, gmDayMax() - gmDayRec().newN); }
 function gmDayBlock() {
   const due = typeof gmDueCount === 'function' ? gmDueCount() : 0;
@@ -42,7 +50,22 @@ function gmDayRoom() { const C = gmState(); return gmDayBlock() ? 0 : Math.max(0
 // a card that starts today: counts only if it is really new (no history, not back from the pack)
 function gmDayNoteNew(cs) {
   const C = gmState(), T = gmDayRec();
-  for (const c of cs) { const id = c.id || c; if (!(C.cards[id] && C.cards[id][3]) && !(C.mem && C.mem[id])) T.newN++; }
+  for (const c of cs) {
+    const id = c.id || c;
+    if (!(C.cards[id] && C.cards[id][3]) && !(C.mem && C.mem[id])) {
+      T.newN++;
+      const card = c.deck ? c : gmCard(id);
+      if (card) { T.by = T.by || {}; T.by[card.deck] = (T.by[card.deck] || 0) + 1; }
+    }
+  }
+}
+// new cards per subject over the last days (today included): the pace of each subject
+function gmNewByDeck(days) {
+  const C = gmState(), d = gmDayNow(), by = {};
+  const add = o => { for (const k in o || {}) by[k] = (by[k] || 0) + o[k]; };
+  for (const k in C.hist || {}) if (+k > d - (days || 14)) add(C.hist[k].by);
+  add(gmDayRec().by);
+  return by;
 }
 const gmDayBackLeft = () => Math.max(0, GM_BACK_DAY - gmDayRec().back);
 function gmDayWhy(b) {

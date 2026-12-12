@@ -109,8 +109,9 @@ function renderHome() {
   left.appendChild(weekEl());
   hero.appendChild(left);
   hero.appendChild(roadCard(d));
-  body.appendChild(sagaBanner());
+  // today's session first: it is the one thing to do; the story waits right below it
   body.appendChild(hero);
+  body.appendChild(sagaBanner());
   if (typeof gmTimeEl === 'function' && DB.hero) { try { body.appendChild(gmTimeEl()); } catch (e) { /* the levels may not be set up yet */ } }
   // the subjects at a glance: each opens its page with its own coach and one-click session
   const sh = el('div', 'subj-sec');
@@ -129,6 +130,14 @@ function renderHome() {
   lb.onclick = () => openLean('all');
   tiles.appendChild(lb);
   body.appendChild(tiles);
+  // every other place, one click from here: inside a place the way back is the Dashboard button
+  if (typeof sectHub === 'function') {
+    const hh = el('div', 'subj-sec');
+    hh.appendChild(el('h2', '', 'everything else'));
+    hh.appendChild(el('p', '', 'Each place has its own water and its own light, so you always see where you are.'));
+    body.appendChild(hh);
+    body.appendChild(sectHub());
+  }
 
   const grid = el('div', 'home-grid');
   const main = el('div'), side = el('div', 'side');
@@ -156,13 +165,19 @@ function renderHome() {
   }
   main.appendChild(ol);
   if (rest.length) {
-    const h = el('h2', '', 'Everything else the coach sees');
-    h.style.marginTop = '34px';
-    main.appendChild(h);
-    main.appendChild(el('p', 'sub', 'Smaller findings and what is going well.'));
+    // folded: three things to work on beat twenty-five; the rest is there when you want it
+    const more = el('details', 'home-more');
+    if (lsGet('home.more', '') === '1') more.open = true;
+    more.ontoggle = () => lsSet('home.more', more.open ? '1' : '');
+    const sum = el('summary');
+    sum.appendChild(el('h2', '', 'Everything else the coach sees'));
+    sum.appendChild(el('span', 'home-more-n', rest.length + (rest.length === 1 ? ' finding' : ' findings')));
+    more.appendChild(sum);
+    more.appendChild(el('p', 'sub', 'Smaller findings and what is going well. Today’s focus above comes first.'));
     const box = el('div', 'findings');
     rest.forEach(f => box.appendChild(findingEl(f, false)));
-    main.appendChild(box);
+    more.appendChild(box);
+    main.appendChild(more);
   }
 
   // side column: ranks, quests, streak, next unlock
@@ -216,13 +231,13 @@ function renderHome() {
   sl0.appendChild(skillIcon(sid));
   const st0 = el('div');
   st0.appendChild(el('b', '', SKILL[sid].name + ' ' + sx.lvl));
-  st0.appendChild(el('span', '', skReady(sid) ? 'xp bar full: the trial is open' : sx.xp + ' / ' + skNeed(sx.lvl) + ' xp to the trial'));
+  st0.appendChild(el('span', '', sx.xp + ' / ' + skNeed(sx.lvl) + ' xp to level ' + (sx.lvl + 1)));
   sl0.appendChild(st0);
   ssec.appendChild(sl0);
   ssec.appendChild(xpTrack(sid));
-  const sb = el('button', 'btn small' + (skReady(sid) ? ' primary' : ''), skReady(sid) ? 'take the trial' : 'see the rules');
+  const sb = el('button', 'btn small', 'see the rules');
   sb.style.marginTop = '10px';
-  sb.onclick = () => (skReady(sid) ? showTrialBrief(sid) : showView('skills'));
+  sb.onclick = () => showView('skills');
   ssec.appendChild(sb);
   // the lab card and the city contracts
   const lsec = sec('Lab', 'Today\'s assignment, and a card when you want a break from tests.');

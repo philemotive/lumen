@@ -630,7 +630,7 @@ code.chip { font-family: var(--mono); }
 @media (max-width: 920px) {
   .shell { padding: 0 18px 60px; }
   .top { flex-wrap: wrap; height: auto; padding: 10px 0; gap: 10px; }
-  nav#nav { order: 3; width: 100%; overflow-x: auto; height: 38px; }
+  nav#nav { order: 3; width: 100%; flex-wrap: wrap; height: auto; overflow: visible; }
   .home-hero, .home-grid, .games { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .home-hero h1 { font-size: 30px; }
   .finding { grid-template-columns: 28px minmax(0, 1fr); }
@@ -4462,3 +4462,25 @@ body.gm-fs #view-levels .gm-end .run-pick.reels .ico { font-size: 28px; white-sp
 body.gm-fs #view-levels .gm-stage:has(.du-hand) .bs.has-scene { height: clamp(170px, calc(100vh - 645px), 420px); }
 body.gm-fs #view-levels .du-hand .gc { min-height: 150px; }
 @media (max-height: 960px) { body.gm-fs .bs-hero-ico { font-size: 70px; } body.gm-fs .bs .bs-foe .du-ico { font-size: 80px; } body.gm-fs .bs .bs-foe .du-taunt { top: 0; } }
+
+/* ---------- home: the folded list of smaller findings ---------- */
+.home-more { margin-top: 34px; }
+.home-more > summary { display: flex; align-items: baseline; gap: 12px; cursor: pointer; list-style: none; }
+.home-more > summary::-webkit-details-marker { display: none; }
+.home-more > summary::before { content: ""; align-self: center; width: 7px; height: 7px; border-right: 2px solid var(--mid); border-bottom: 2px solid var(--mid); transform: rotate(-45deg); transition: transform .15s; }
+.home-more[open] > summary::before { transform: rotate(45deg); }
+.home-more > summary h2 { margin: 0; }
+.home-more-n { color: var(--dim); font-size: 13px; }
+.home-more > summary:hover h2 { color: var(--accent); }
+/* the skip row sits above the lesson plan line: never let the line slide under the buttons */
+.ls-skip + .ls-plan { margin-top: 2px; }
+/* the yellow command highlight (.nm) is for names inside text, not for the labels of tiles and rows */
+:is(.skill, .rank, .unit-head, .stage) .nm { background: none; box-shadow: none; padding: 0; font-family: inherit; }
+.skill .nm { color: var(--text); font-weight: 400; }
+
+/* ---------- why the name: the letters a command is made of ---------- */
+.why-name { display: grid; gap: 5px; margin: 12px 0; padding: 10px 14px 11px; border-radius: 12px; border: 1px dashed var(--line2); background: color-mix(in srgb, var(--accent) 6%, transparent); text-align: left; }
+.why-name-h { font: 700 10.5px/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.why-name > div:not(.why-name-h) { display: grid; grid-template-columns: minmax(48px, max-content) 1fr; gap: 12px; align-items: baseline; font-size: 14px; color: var(--mid); }
+.why-name code { font-family: var(--mono); font-size: 13.5px; color: var(--text); white-space: nowrap; }
+.why-name b { color: var(--accent); font-weight: 800; text-decoration: underline 2px color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; }

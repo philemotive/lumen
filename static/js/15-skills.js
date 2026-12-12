@@ -4,8 +4,8 @@
 /* ------------------------------------------------------------------ skills */
 // you train one skill at a time: only the active skill gains xp, and only from results that meet
 // its rules. the rules get stricter with every level (cleaner, faster, longer), so a level is not
-// something you grind but something you earn. when the xp bar is full the skill waits for its trial:
-// one test set a little ahead of where you are. pass it and you are a level up.
+// something you grind but something you earn. when the xp bar is full the skill levels up at once:
+// the rules already made sure every xp point was earned at that level.
 const SKILLS = [
   { id: 'speed', name: 'Speed', color: '#5cf0d3', icon: 'M13 2L4 14h6l-1 8 9-12h-6z',
     what: 'Prose typing: time, words, read ahead, training, n-grams, chases, getaways and sudden death.',
@@ -196,7 +196,7 @@ function skillAward(r) {
       if (raw > ev.xp) ev.cut = raw - ev.xp;
       if (why.length) ev.why = why;
       x.xp += ev.xp;
-      if (x.xp >= need) { ev.ready = 1; skReadyNote = id; }
+      if (x.xp >= need) { ev.up = x.lvl + 1; skLevelUp(id); }
     }
   }
   r.sk = ev;
@@ -210,7 +210,7 @@ function skGrant(id, xp) {
   if (x.lvl >= SK_MAX || x.xp >= need) return 0;
   const got = Math.min(need - x.xp, Math.round(xp));
   x.xp += got;
-  if (x.xp >= need) skReadyNote = id;
+  if (x.xp >= need) skLevelUp(id);
   saveHero();
   return got;
 }
@@ -322,6 +322,11 @@ function trialResult(r) {
   if (pass) { skLevelUp(t.id); endTrial(); }
   return { t, checks, pass };
 }
+// a bar that was already full (from the time of the trials) levels up on the next start
+function skCatchUp() {
+  if (!DB.hero) return;
+  for (const s of SKILLS) { let n = 0; while (skReady(s.id) && n++ < SK_MAX) skLevelUp(s.id); }
+}
 function skLevelUp(id) {
   const x = skOf(id), from = x.lvl;
   x.lvl = Math.min(SK_MAX, x.lvl + 1);
@@ -363,7 +368,7 @@ function renderSkills() {
   const l = el('div');
   l.appendChild(el('div', 'home-date', 'Skills'));
   l.appendChild(el('h1', '', 'One skill at a time.'));
-  l.appendChild(el('p', '', 'Only the skill you train gains xp, and only from results that meet its rules. The rules get stricter every level: cleaner, faster, longer. When the bar is full, a trial set just ahead of you decides the level. The first levels take minutes; the last ones take real work.'));
+  l.appendChild(el('p', '', 'Only the skill you train gains xp, and only from results that meet its rules. The rules get stricter every level: cleaner, faster, longer. When the bar is full, you are a level up. The first levels take minutes; the last ones take real work.'));
   head.appendChild(l);
   const tot = el('div', 'vfd skills-total');
   tot.appendChild(el('span', 'lbl', 'total level'));
@@ -383,7 +388,7 @@ function renderSkills() {
     t.appendChild(skillIcon(s.id));
     const nm = el('div', 'nm');
     nm.appendChild(el('b', '', s.name));
-    nm.appendChild(el('small', '', x.lvl >= SK_MAX ? 'mastered' : ready ? 'trial ready' : x.xp + ' / ' + skNeed(x.lvl) + ' xp'));
+    nm.appendChild(el('small', '', x.lvl >= SK_MAX ? 'mastered' : x.xp + ' / ' + skNeed(x.lvl) + ' xp'));
     t.appendChild(nm);
     t.appendChild(el('span', 'lv', String(x.lvl)));
     t.appendChild(xpTrack(s.id));
@@ -418,15 +423,9 @@ function skillPanel(id) {
 
   const bar = el('div', 'sk-bar');
   const bl = el('div', 'sk-bar-l');
-  bl.appendChild(el('b', '', x.lvl >= SK_MAX ? 'Mastered.' : ready ? 'The bar is full.' : x.xp + ' / ' + need + ' xp'));
-  bl.appendChild(document.createTextNode(x.lvl >= SK_MAX ? ' Level 50 is the top.' : ready ? ' Take the trial to reach level ' + (x.lvl + 1) + '. New xp waits until then.' : ' to the trial for level ' + (x.lvl + 1) + '.'));
+  bl.appendChild(el('b', '', x.lvl >= SK_MAX ? 'Mastered.' : x.xp + ' / ' + need + ' xp'));
+  bl.appendChild(document.createTextNode(x.lvl >= SK_MAX ? ' Level 50 is the top.' : ' to level ' + (x.lvl + 1) + '. A full bar is the level up.'));
   bar.appendChild(bl);
-  if (ready) {
-    const tb = el('button', 'btn primary', 'take the trial');
-    tb.id = 'trial-btn';
-    tb.onclick = () => showTrialBrief(id);
-    bar.appendChild(tb);
-  }
   d.appendChild(bar);
   d.appendChild(xpTrack(id));
 
@@ -442,9 +441,6 @@ function skillPanel(id) {
   cols.appendChild(c1);
   const c2 = el('div', 'sk-col');
   if (x.lvl < SK_MAX) {
-    const t = trialFor(id, x.lvl);
-    c2.appendChild(el('h3', '', 'The trial for level ' + (x.lvl + 1)));
-    c2.appendChild(el('p', 'sk-trial' + (t.mile ? ' mile' : ''), t.text));
     const ch = skChanges(id, x.lvl);
     c2.appendChild(el('h3', '', 'New at level ' + (x.lvl + 1)));
     const ul2 = el('ul', 'sk-rules next');
@@ -504,13 +500,13 @@ function skillCele(box, e) {
   const s = SKILL[e.id], w = el('div', 'skill-cele');
   w.style.setProperty('--sk', s.color);
   w.appendChild(skillIcon(e.id, 'sk-ic big'));
-  w.appendChild(el('div', 'kind', 'trial passed'));
+  w.appendChild(el('div', 'kind', 'level up'));
   w.appendChild(el('h3', '', s.name + ' ' + e.lvl));
   const got = skMiles(e.id).filter(([l]) => l > e.from && l <= e.lvl).map(m => m[1]);
   if (got.length) w.appendChild(el('p', 'owned', 'Unlocked: ' + got.join(', ') + '.'));
   const ch = skChanges(e.id, e.from);
   if (ch.length && e.lvl < SK_MAX) w.appendChild(el('p', '', 'From now on: ' + ch.join('; ') + '.'));
-  else w.appendChild(el('p', '', e.lvl >= SK_MAX ? 'Fifty. There is nothing left to prove here.' : skNeed(e.lvl) + ' xp to the next trial.'));
+  else w.appendChild(el('p', '', e.lvl >= SK_MAX ? 'Fifty. There is nothing left to prove here.' : skNeed(e.lvl) + ' xp to the next level.'));
   box.appendChild(w);
 }
 // the chip in the top bar: the skill in training
@@ -525,7 +521,7 @@ function skillChip() {
   f.style.width = (x.lvl >= SK_MAX ? 100 : (x.xp / skNeed(x.lvl)) * 100) + '%';
   b.appendChild(f);
   chip.appendChild(b);
-  chip.title = s.name + ' level ' + x.lvl + (skReady(id) ? ': trial ready' : ': ' + x.xp + ' of ' + skNeed(x.lvl) + ' xp') + '. Click for skills.';
+  chip.title = s.name + ' level ' + x.lvl + (x.lvl >= SK_MAX ? ': mastered' : ': ' + x.xp + ' of ' + skNeed(x.lvl) + ' xp') + '. Click for skills.';
 }
 
 /* ------------------------------------------------------------------ base: build it block by block */
@@ -787,14 +783,10 @@ function skillChips(r, host) {
       c.title = s.name + ' ' + e.lvl + ': ' + skOf(e.id).xp + ' of ' + skNeed(e.lvl) + ' xp';
     } else if (e.fails) {
       c.appendChild(document.createTextNode('no ' + s.name.toLowerCase() + ' xp: ' + e.fails.map(f => f[0] + ' (you: ' + f[1] + ')').join(', ')));
-    } else if (e.full) c.appendChild(document.createTextNode(s.name + ' bar is full: take the trial'));
+    } else if (e.max) c.appendChild(document.createTextNode(s.name + ' is mastered'));
     else if (e.off) c.appendChild(document.createTextNode('this does not train ' + s.name.toLowerCase() + ', your skill in training'));
     host.appendChild(c);
-    if (e.ready || (e.full && skReady(e.id))) {
-      const b = el('button', 'btn small primary', 'take the ' + s.name.toLowerCase() + ' trial');
-      b.onclick = () => showTrialBrief(e.id);
-      host.appendChild(b);
-    }
+    if (e.up) host.appendChild(el('span', 'sxp up', s.name + ' ' + e.up + '!'));
   }
   const m = r.mat || {};
   const got = MATS.filter(x => m[x.id]).map(x => '+' + m[x.id] + ' ' + x.name);

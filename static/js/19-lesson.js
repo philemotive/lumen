@@ -80,7 +80,8 @@ function lessonPick(deckName, o) {
   const prof = lessonProfile(deckName, o.size, o.diff);
   const gate = activeCheckpoint(deckName);
   // a task is waiting: new cards from later units wait for it
-  const freshAll = deck.cards.filter(c => !srsOf(c) && !c.own && (!gate || c.unit <= gate.unit));
+  const ladderHeld = (x, lv) => ((srsOf(x) || [0])[0] >= lv + 1);
+  const freshAll = deck.cards.filter(c => !srsOf(c) && !c.own && (!gate || c.unit <= gate.unit) && (typeof gmLadderOk !== 'function' || gmLadderOk(c, ladderHeld)));
   const seen = deck.cards.filter(c => srsOf(c));
   let fix = [], fresh = [], mix = [], rewind = [], can = [];
   const box = c => (srsOf(c) || [0])[0];
@@ -766,6 +767,8 @@ function renderLesson() {
     body.appendChild(exampleEl(c, false));
     const pe = partsEl(c);
     if (pe) body.appendChild(pe);
+    const why = typeof nameEl === 'function' ? nameEl(c) : null;
+    if (why) body.appendChild(why);
     body.appendChild(el('div', 'ls-sub', ex.kind === 'refresh' ? 'This one keeps slipping, so here it is again, slowly. Read the parts, then type it once.' : 'Type it once to learn it.'));
     body.appendChild(answerEl(cur));
   } else if (ex.kind === 'discover') {

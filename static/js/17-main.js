@@ -3,11 +3,26 @@
 
 /* ------------------------------------------------------------------ views + input */
 const VIEWS = ['ocean', 'lumen', 'home', 'test', 'result', 'stats', 'learn', 'lab', 'coach', 'plan', 'story', 'arcade', 'info', 'skills', 'base', 'saga', 'subject', 'lean', 'levels'];
-// everything that is not a subject or the story sits under "more"
-const MORE = ['lab', 'learn', 'skills', 'story', 'base', 'arcade', 'coach', 'stats', 'info'];
+// the nav: Levels (Lumen, the start), Learn (every subject), Coach, Today, More. Learn and More open a second row
+const LEARN = ['nvim', 'linux', 'tmux', 'net', 'git', 'c', 'typing', 'learn', 'lean'];
+const MORE = ['saga', 'lab', 'skills', 'story', 'base', 'arcade', 'coach', 'stats', 'info'];
 const WORLD = MORE;
+const SUBNAV_NAME = { nvim: 'nvim', linux: 'linux', tmux: 'tmux', net: 'network', git: 'git', c: 'C', typing: 'typing', learn: 'all paths', lean: 'lean back',
+  saga: 'story', lab: 'lab', skills: 'skills', story: 'city', base: 'base', arcade: 'arcade', coach: 'report', stats: 'stats', info: 'info' };
+function renderSubnav(group, on) {
+  const box = $('#subnav');
+  box.innerHTML = '';
+  box.hidden = !group;
+  if (!group) return;
+  for (const k of group === 'learn' ? LEARN : MORE) {
+    const b = el('button', 'nav-btn sub' + (k === on ? ' on' : ''), SUBNAV_NAME[k]);
+    b.dataset.view = k;
+    box.appendChild(b);
+  }
+}
 function showView(v) {
-  if (v === 'world' || v === 'more') v = MORE.includes(lsGet('more', '')) ? lsGet('more', '') : 'lab';
+  if (v === 'world' || v === 'more') v = MORE.includes(lsGet('more', '')) ? lsGet('more', '') : 'saga';
+  if (v === 'learnhub') v = LEARN.includes(lsGet('learn', '')) ? lsGet('learn', '') : 'nvim';
   if (SUBJECTS.includes(v)) { SUBJ = v; v = 'subject'; }
   // one game: the old game screens (Undertone, Relay, the Descent, classic levels) all lead to Lumen
   if (v === 'levels' || v === 'ocean') v = 'lumen';
@@ -36,10 +51,13 @@ function showView(v) {
   // the nav follows what you do: a subject session or a card round lights up its subject
   const nav = v === 'test' || v === 'result' ? (EP ? 'saga' : MISSION ? 'story' : TRIAL ? 'skills' : isArcade() && !SESSION ? 'arcade'
     : SESSION ? (SESSION.subject || 'home') : subjOfMode(cfg.mode)) : v === 'subject' ? SUBJ : v;
-  document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === nav));
+  document.querySelectorAll('#nav .nav-btn[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === nav));
+  $('#nav-learn').classList.toggle('on', LEARN.includes(nav));
   $('#nav-world').classList.toggle('on', MORE.includes(nav));
-  $('#subnav').hidden = !MORE.includes(nav) || v === 'test' || v === 'result';
+  const group = v === 'test' || v === 'result' ? null : LEARN.includes(nav) ? 'learn' : MORE.includes(nav) ? 'more' : null;
+  renderSubnav(group, nav);
   if (MORE.includes(nav)) lsSet('more', nav);
+  if (LEARN.includes(nav)) lsSet('learn', nav);
   $('#tip').classList.remove('on');
   toggleSettings(false);
   if (v === 'home') renderHome();
@@ -60,6 +78,7 @@ function showView(v) {
   if (v !== 'levels') document.body.classList.remove('gm-fs');
   if (v === 'ocean') Tide.enter();
   if (v === 'lumen') Lumen.enter();
+  if (typeof skinView === 'function') skinView(v, nav);
   hideTip();
   renderSessionBar();
   renderMissionBar();
@@ -137,7 +156,14 @@ document.addEventListener('keydown', e => {
   if (document.activeElement !== input && e.key.length === 1 && !e.ctrlKey && !e.metaKey) focusInput();
 });
 
-document.querySelectorAll('.nav-btn[data-view]').forEach(b => {
+// the second row is drawn again on every view: one handler for all of its buttons
+$('#subnav').onclick = e => {
+  const b = e.target.closest && e.target.closest('.nav-btn[data-view]');
+  if (!b) return;
+  if (b.dataset.view === 'saga') sagaUI = null;
+  showView(b.dataset.view);
+};
+document.querySelectorAll('#nav .nav-btn[data-view]').forEach(b => {
   b.onclick = () => {
     if (b.dataset.view === 'saga') sagaUI = null;
     if (b.dataset.view !== 'test') { showView(b.dataset.view); return; }
@@ -147,7 +173,7 @@ document.querySelectorAll('.nav-btn[data-view]').forEach(b => {
     goType();
   };
 });
-$('#logo').onclick = e => { e.preventDefault(); showView('home'); };
+$('#logo').onclick = e => { e.preventDefault(); showView('lumen'); };
 $('#r-next').onclick = goType;
 $('#r-stats').onclick = () => showView('stats');
 $('#r-home').onclick = () => showView('home');
@@ -228,14 +254,15 @@ async function boot() {
   }
   buildDecks();
   initHero();
+  if (typeof skCatchUp === 'function') skCatchUp();
   loadCfg();
   initProgress();
   applyLook(true);
   renderConfig();
   renderLevel();
   $('#info-body').innerHTML = window.TA_INFO || '';
-  // the dashboard first. ?play opens the game directly
-  showView(/[?&](play|lumen)\b/.test(location.search) ? 'lumen' : 'home');
+  // Lumen (the levels) is the start; ?today opens the dashboard instead
+  showView(/[?&](today|home)\b/.test(location.search) ? 'home' : 'lumen');
   // the caret is placed by measuring letters, so measure again once the fonts are in
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (view === 'test' && T && !T.finished) place(); });
 }

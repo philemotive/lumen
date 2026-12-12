@@ -53,7 +53,7 @@ function relayLobby() {
   mid.append(row, el('p','',relayPackStatus()));
   const strip = el('div','ry-track');
   for (const d of GM_DECKS) strip.append(el('b','',relayLabel(d)));
-  mid.append(strip,el('p','',gmDayRec().newN + '/' + GM_NEW_DAY + ' new today  ·  ' + (C.pending.length || 0) + ' waiting  ·  ' + gmDueCount() + ' due'));
+  mid.append(strip,el('p','',gmDayRec().newN + '/' + gmDayMax() + ' new today  ·  ' + (C.pending.length || 0) + ' waiting  ·  ' + gmDueCount() + ' due'));
   const more = el('details','ry-rules');
   more.append(el('summary','','How to play & earn packs'));
   for (const line of [

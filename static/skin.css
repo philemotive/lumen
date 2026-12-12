@@ -1,0 +1,293 @@
+/* =====================================================================================
+   lumen: the look of the Lumen dive on every page. Same water, same glass, same type:
+   ice for what you read and track, coral for the one thing to do next, gold for rewards.
+   Only surfaces change here; every page keeps its layout and its logic.
+   The water is painted once (js/66-skin.js) as a still image, so nothing moves while you read.
+   ===================================================================================== */
+.logo-lamp { display: none; }
+
+body[data-theme="lumen"] {
+  --bg: #021120; --bg2: #06192dc2; --bg3: #010a16b3;
+  --line: #c1f3ff1f; --line2: #c6f4ff40;
+  --dim: #7f9db0; --mid: #b9d3de; --text: #f6faf4;
+  --accent: #89f4ea; --on-accent: #04201e; --accent2: #8fd0ff;
+  --warn: #ffd36e; --err: #ff6f88; --info: #8fd0ff;
+  --coral: #ffb791; --gold: #ffd36e; --hair: #c1f3ff2e;
+  --glow: 0 0 18px #89f4ea55;
+  --pop: #071c31f5;   /* opaque glass for things that float over the page */
+  color-scheme: dark;
+}
+
+/* ---------- the water ---------- */
+body.look-lumen {
+  background: #021120;
+  background-image: none;
+}
+body.look-lumen::before,
+body.look-lumen::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* the painted sea, a lit band at the top and a dark veil below it so long pages stay readable */
+body.look-lumen::before {
+  background:
+    linear-gradient(180deg, #02112026 0, #021120b0 30vh, #020d1ae0 78vh, #010913f2 100%),
+    linear-gradient(90deg, #010b1b66, #01152900 40%, #01152900 60%, #010b1b66),
+    var(--lumen-sea, radial-gradient(1200px 700px at 76% -10%, #2a7f9a, #0b3554 45%, #031426 80%)) center top / cover no-repeat,
+    #031426;
+}
+/* the dust in the light shafts: two slow layers, still when motion is reduced */
+body.look-lumen::after {
+  opacity: .55;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, #c9fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 64%, #c9fff8 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 58% 38%, #c9fff8aa 50%, transparent 51%),
+    radial-gradient(1px 1px at 81% 12%, #c9fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 72%, #c9fff8aa 50%, transparent 51%),
+    radial-gradient(2px 2px at 69% 84%, #c9fff866 50%, transparent 51%),
+    radial-gradient(1px 1px at 4% 90%, #c9fff8aa 50%, transparent 51%);
+  background-size: 620px 540px;
+  animation: lumen-drift 90s linear infinite;
+}
+@keyframes lumen-drift { to { background-position: 0 -540px; } }
+@media (prefers-reduced-motion: reduce) { body.look-lumen::after { animation: none; } }
+/* the game paints its own water */
+body.look-lumen.in-lumen::before, body.look-lumen.in-lumen::after { display: none; }
+
+/* ---------- type ---------- */
+body.look-lumen { font-feature-settings: "tnum" 0; }
+.look-lumen :is(.home-hero, .hero-head, .coach-head, .city-head, .skills-head, .saga-head, .arcade-head, .subj-coach, .pl-head, .lb-hero) h1,
+.look-lumen #view-plan h1, .look-lumen #view-lab h1, .look-lumen #view-base h1, .look-lumen #view-subject h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.06;
+  background: linear-gradient(180deg, #ffffff 35%, #a8fbf0 110%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 28px #5cf0d324);
+  padding-bottom: .06em;
+}
+.look-lumen .home-hero h1 { font-size: clamp(38px, 4.4vw, 56px); }
+.look-lumen .subj-coach h1 { font-size: clamp(26px, 2.6vw, 34px); }
+.look-lumen h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; }
+/* the kicker above each headline, like the Lumen lobby's "an endless dive" */
+.look-lumen .home-date,
+.look-lumen .diff-pick .lbl,
+.look-lumen .ls-data .lbl,
+.look-lumen .chart-title,
+.look-lumen #subnav .lbl {
+  font: 700 11.5px/1.3 var(--mono);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.look-lumen .home-date { margin-bottom: 10px; }
+.look-lumen p.sub, .look-lumen .muted { color: var(--dim); }
+
+/* ---------- top bar: the Lumen brand and a calm nav over the water ---------- */
+.look-lumen .top { border-bottom-color: var(--hair); }
+.look-lumen .logo { font-weight: 700; gap: 10px; }
+.look-lumen .logo-caret { display: none; }
+.look-lumen .logo-lamp { display: block; width: 24px; height: 24px; color: var(--accent); filter: drop-shadow(0 0 10px #89f4ea88); }
+.look-lumen .nav-btn { color: var(--mid); transition: color .2s, text-shadow .2s; }
+.look-lumen .nav-btn:hover { color: var(--text); }
+.look-lumen .nav-btn.on { color: var(--text); text-shadow: 0 0 18px #89f4ea66; }
+.look-lumen .nav-btn.on::after { background: var(--accent); box-shadow: 0 0 12px #89f4eaaa; }
+.look-lumen .nav-game { color: var(--coral) !important; }
+.look-lumen :is(.chip-btn, .icon-btn) {
+  border-color: #c6f4ff3f;
+  background: #071a336b;
+  backdrop-filter: blur(8px);
+}
+.look-lumen :is(.chip-btn, .icon-btn):hover { background: #0d2c4aa8; border-color: #c6f4ffa0; }
+.look-lumen #lvl .ring-fg { stroke: var(--accent); }
+.look-lumen #subnav .nav-btn.sub { border-radius: 999px; background: #071a336b; border-color: #c6f4ff33; }
+.look-lumen #subnav .nav-btn.sub.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 18px -6px var(--accent); }
+
+/* ---------- glass ---------- */
+.look-lumen {
+  --radius: 20px;
+  --surface: linear-gradient(180deg, #0a2238c4, #05172ac4);
+  --shadow: inset 0 1px #c9f6ff14, 0 24px 50px -30px #000c;
+  --ring: 0 0 0 3px #89f4ea40;
+}
+.look-lumen .card { border-color: var(--hair); backdrop-filter: blur(14px); }
+.look-lumen :is(.subj-tile, .tile-btn, .mrow, .at-row, .fact, .kpi, .chart-card, .game-tile, .ep-tile, .lab-card, .pl-step, .lab-topic, .finding) {
+  border-color: var(--hair);
+}
+.look-lumen :is(.subj-tile, .tile-btn, .game-tile, .lab-topic):hover { border-color: #c6f4ff99; box-shadow: 0 16px 40px -22px #89f4ea; }
+.look-lumen .active-tasks {
+  background: linear-gradient(135deg, #0d3a4acc, #0a2238cc);
+  border-color: #89f4ea55;
+}
+
+/* things that float over the page stay solid, so the text under them never shows through */
+.look-lumen :is(#settings, #tip, #toast, .notice-box, #brief > *, #celebrate > *) {
+  background: var(--pop);
+  border-color: var(--line2);
+  backdrop-filter: blur(16px);
+}
+
+/* ---------- buttons: pills, the next step in coral ---------- */
+.look-lumen .btn {
+  border-radius: 999px;
+  padding: 8px 18px;
+  background: #071a336b;
+  border-color: #c6f4ff4f;
+  backdrop-filter: blur(8px);
+  transition: transform .15s, background .2s, box-shadow .2s, border-color .2s, filter .2s;
+}
+.look-lumen .btn:hover:not(:disabled) { background: #0d2c4aa8; border-color: #c6f4ffa0; }
+.look-lumen .btn.small { padding: 4px 13px; border-radius: 999px; }
+.look-lumen .btn.big { min-height: 52px; padding: 13px 28px; border-radius: 999px; font-size: 16px; }
+.look-lumen .btn.quiet { background: none; border-color: transparent; backdrop-filter: none; }
+.look-lumen .btn.quiet:hover:not(:disabled) { background: #071a336b; border-color: #c6f4ff4f; }
+.look-lumen .btn.primary {
+  background: var(--coral);
+  border-color: transparent;
+  color: #221926;
+  font-weight: 700;
+  box-shadow: inset 0 1px #fff9db99, 0 6px 40px #ff97612b;
+}
+.look-lumen .btn.primary:hover:not(:disabled) { background: #ffd2af; filter: none; box-shadow: inset 0 1px #fff9db99, 0 6px 42px #ff976151; }
+.look-lumen .btn.primary kbd { background: #2219261a; color: #221926; border-color: #22192640; }
+.look-lumen .btn:disabled { opacity: .45; }
+
+/* segmented controls, chips and fields */
+.look-lumen .seg-ctl { border-radius: 999px; background: #010a16b3; border-color: var(--hair); padding: 3px; }
+.look-lumen .seg-ctl button { border-radius: 999px; }
+.look-lumen .seg-ctl button.on { background: #0d2c4a; color: var(--text); box-shadow: 0 0 0 1px #89f4ea66, 0 0 18px -6px var(--accent); }
+.look-lumen :is(.chips button, .cchip, .cfg-btn) { border-radius: 999px; }
+.look-lumen :is(input, textarea, select):not(#input) { background: #010a16b3; border-color: var(--line2); color: var(--text); border-radius: 12px; }
+.look-lumen kbd { background: #010a16b3; border-color: #c6f4ff40; color: var(--mid); }
+
+/* progress: light filling up */
+.look-lumen .track { background: #c1f3ff17; }
+.look-lumen .fill { background: linear-gradient(90deg, #4fd8c9, var(--accent)); box-shadow: 0 0 12px -2px #89f4eaaa; }
+
+/* ---------- the practice screen: the text sits on a glass pane so every letter stays sharp ---------- */
+.look-lumen #stage {
+  background: #031427c9;
+  border: 1px solid var(--hair);
+  border-radius: 22px;
+  padding: 26px 30px;
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+}
+.look-lumen #live { color: var(--accent); }
+.look-lumen #vim, .look-lumen #lesson, .look-lumen #game { --bg2: #06192de6; }
+.look-lumen .res-main { border-radius: 22px; }
+.look-lumen .chart-title .legend { font: 500 12.5px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--mid); }
+
+/* =====================================================================================
+   places: every section is a place with a main screen, its own light and a way back
+   (structure in every theme; the water and the colours only in lumen)
+   ===================================================================================== */
+body.in-sect :is(#skill-chip, #streak-chip, #lvl) { display: none; }
+#sect-tag:empty { display: none; }
+#sect-tag {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; padding: 5px 12px; border-radius: 999px;
+  font: 700 11px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase;
+  color: var(--sect, var(--accent)); border: 1px solid color-mix(in srgb, var(--sect, var(--accent)) 40%, transparent);
+  background: color-mix(in srgb, var(--sect, var(--accent)) 10%, transparent);
+}
+#sect-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+
+/* the main screen of a place, like the Lumen lobby: zone, title, what it is for */
+.sect-hero { min-height: clamp(210px, 30vh, 330px); display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 0 30px; margin-bottom: 8px; }
+.sect-kick { display: flex; align-items: center; gap: 10px; font: 700 11.5px/1.3 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--sect, var(--accent)); }
+.sect-kick i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 14px currentColor; }
+.sect-title {
+  margin: 10px 0 12px -.03em; font: italic 400 clamp(64px, 8.4vw, 136px) / .95 Georgia, 'Times New Roman', serif; letter-spacing: -.06em;
+  color: var(--text); padding-bottom: .04em;
+}
+.sect-copy { margin: 0; max-width: 36em; font-size: clamp(15px, 1.25vw, 18px); color: var(--mid); }
+/* the page's own headline sits under the title now, one size down */
+body.in-sect main section h1:not(.sect-title) { font-size: clamp(26px, 2.5vw, 34px) !important; }
+
+/* the hub on the dashboard */
+.sect-hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 0 0 30px; }
+.sect-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 16px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--sect) 30%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sect) 14%, transparent), color-mix(in srgb, var(--bg2) 90%, transparent) 70%);
+  transition: transform .12s, border-color .15s, box-shadow .15s;
+}
+.sect-tile:hover { transform: translateY(-2px); border-color: var(--sect); box-shadow: 0 16px 36px -22px var(--sect); }
+.sect-tile b { font: italic 400 24px/1.1 Georgia, serif; letter-spacing: -.03em; color: var(--text); }
+.sect-zone { font: 700 10px/1.2 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--sect); }
+
+/* lumen: the place's light becomes the accent */
+body.look-lumen[data-sect] {
+  --accent: var(--sect, #89f4ea);
+  --on-accent: #1a1420;
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 42%, transparent);
+  --glow: 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.look-lumen .sect-title {
+  background: linear-gradient(180deg, #ffffff 30%, color-mix(in srgb, var(--sect) 80%, #fff) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--sect) 25%, transparent));
+}
+.look-lumen .sect-copy { color: var(--mid); }
+.look-lumen .look-lumen .look-lumen .fill { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #1b6f86), var(--accent)); box-shadow: 0 0 12px -2px color-mix(in srgb, var(--accent) 70%, transparent); }
+.look-lumen .nav-btn.on::after { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
+.look-lumen .sect-tile { backdrop-filter: blur(10px); }
+
+/* =====================================================================================
+   the header: the same as Lumen's top bar on every page. full width with Lumen's margin, the logo
+   left, the nav right, the same pills at the same height, so the nav never moves between pages.
+   settings and the chips sit left of the nav. the page itself stays centred below it
+   ===================================================================================== */
+html, .lm-ui { scrollbar-gutter: stable; scrollbar-width: thin; }
+/* in Lumen the page does not scroll: only the game's own layer keeps the space, so the nav lands on the same pixel */
+html:has(body.in-lumen) { scrollbar-gutter: auto; }
+/* narrower windows: the chips make room, so the nav stays on one line next to the logo */
+@media (max-width: 1280px) { header.top :is(#skill-chip, #streak-chip) { display: none; } }
+.shell { --gutter: clamp(20px, 4vw, 80px); max-width: none; padding: 0 var(--gutter) 72px; }
+.shell > :not(header.top) { max-width: 1116px; margin-left: auto; margin-right: auto; }
+header.top { display: flex; align-items: center; flex-wrap: nowrap; gap: 12px; height: auto; min-height: 66px; padding: 26px 0 0; margin-bottom: 34px; border-bottom: 0; }
+header.top .logo { order: 0; gap: 10px; font: 700 19px/1 var(--display); letter-spacing: -.02em; }
+header.top .logo-lamp { width: 26px; height: 26px; }
+#sect-tag { order: 1; }
+header.top .top-right { order: 2; margin-left: auto; }
+nav#nav { order: 3; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 0; overflow: visible; align-self: center; }
+nav#nav .nav-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; height: auto; padding: 8px 16px;
+  border-radius: 999px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--bg2) 60%, transparent);
+  color: var(--text); font: 650 14px/1.2 var(--sans); white-space: nowrap; transition: transform .15s, background .2s, border-color .2s, box-shadow .2s;
+}
+nav#nav .nav-btn svg { width: 20px; height: 20px; flex: none; }
+nav#nav .nav-btn::after { display: none; }
+nav#nav .nav-btn:active { transform: scale(.97); }
+nav#nav .nav-btn:hover, nav#nav .nav-btn.on { border-color: var(--mid); }
+nav#nav .nav-btn.on { box-shadow: 0 0 0 1px var(--mid); }
+nav#nav .nav-coach { color: var(--coral, #ffb791); border-color: color-mix(in srgb, var(--coral, #ffb791) 60%, transparent); background: color-mix(in srgb, var(--coral, #ffb791) 8%, transparent); }
+nav#nav .nav-coach.on { color: #221926; background: var(--coral, #ffb791); border-color: transparent; box-shadow: 0 6px 26px -8px #ff9761aa; }
+/* lumen: exactly Lumen's glass pills */
+.look-lumen nav#nav .nav-btn { border-color: #c6f4ff4f; background: #071a336b; backdrop-filter: blur(8px); color: var(--foam, #f6faf4); text-shadow: none; }
+.look-lumen nav#nav .nav-btn:hover, .look-lumen nav#nav .nav-btn.on { background: #0d2c4aa8; border-color: #c6f4ffa0; }
+.look-lumen nav#nav .nav-btn.on { box-shadow: 0 0 18px -6px #89f4ea; }
+.look-lumen nav#nav .nav-coach { color: #ffb791; border-color: #ffb79199; background: #ffb79114; }
+.look-lumen nav#nav .nav-coach:hover { background: #ffb79129; border-color: #ffb791; }
+.look-lumen nav#nav .nav-coach.on { color: #221926; background: #ffb791; border-color: transparent; }
+.look-lumen header.top .logo-lamp { color: var(--ice, #89f4ea); }
+#subnav { flex-wrap: wrap; gap: 6px; padding: 0 0 16px; margin-top: -14px; }
+#subnav .nav-btn.sub { display: inline-flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 999px; font-size: 13.5px; }
+@media (max-width: 920px) {
+  header.top { flex-wrap: wrap; }
+  nav#nav { flex: 1 1 100%; width: auto; }
+  #subnav { margin-top: 0; }
+}
+/* in Lumen the same places, as the same glass pills */
+.lm-nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.lm-ghost.lm-coach { color: #ffb791; border-color: #ffb79199; background: #ffb79114; }
+.lm-ghost.lm-coach:hover { background: #ffb79129; border-color: #ffb791; }

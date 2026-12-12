@@ -119,6 +119,8 @@ const Lumen = (() => {
     mute: 'M3 9H7L12 4V20L7 15H3ZM16 9 22 15M22 9 16 15',
     check: 'M4 12 10 18 20 6',
     arrow: 'M4 12H20M13 5 20 12 13 19',
+    left: 'M15 5 8 12 15 19',
+    right: 'M9 5 16 12 9 19',
   };
   const ico = (k, cls = '') => {
     const svg = S('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'lm-ico ' + cls });
@@ -338,6 +340,20 @@ const Lumen = (() => {
     // the bestiary: a species that grew this dive
     if (R && stars(c) > before) (R.stats.evolved ||= []).push([c.id, before, stars(c)]);
     save();
+  }
+  // new species do not wait for a dead end on the map: when there is room, one swims up after a cleared
+  // fight, at most one every NEW_EVERY answers, and only while this floor has no open discovery left
+  const NEW_EVERY = 12;
+  function swimUp() {
+    const R = run();
+    if (!R || overlay || mode !== 'map' || view !== 'lumen') return false;
+    if (Object.values(R.map?.rooms || {}).some(r => r.t === 'discover' && !r.d)) return false;
+    if ((R.picks || 0) - (R.newPick ?? -NEW_EVERY) < NEW_EVERY) return false;
+    const sp = newSpecies();
+    if (!sp) return false;
+    R.newPick = R.picks || 0;
+    openDiscover({ card: sp.id });
+    return true;
   }
   function newSpecies() {
     const C = gmState();
@@ -1481,6 +1497,7 @@ const Lumen = (() => {
         paint();
         music(false);
         flashText('+' + got + ' pearls');
+        setTimeout(swimUp, 900);
       }, 800);
     }
   }
@@ -1774,6 +1791,8 @@ const Lumen = (() => {
       [...text].forEach((ch, i) => code.append(el('span', lap > 0 || i < pos ? (i < pos ? 'ok' : '') : i < pos ? 'ok' : '', ch === ' ' ? ' ' : ch)));
       card.append(code);
       if (notes) card.append(notesEl(notes));
+      const why = !c.quiz && nameEl(c);
+      if (why) card.append(why);
       if (c.w && c.w !== notes?.use) card.append(el('p', 'lm-why', sent(c.w)));
       if (c.parts && c.parts.length) {
         const parts = el('div', 'lm-parts');
@@ -1817,6 +1836,7 @@ const Lumen = (() => {
           C.lastQ = C.lastQ || {};
           C.lastQ[c.id] = C.qn || 0;
           run().stats.learned.push(c.id);
+          run().newPick = run().picks || 0;
           gmQuest('room', 1);
           pearls(1);
           save();
@@ -1840,9 +1860,107 @@ const Lumen = (() => {
     sheet('discover', build);
     overlay.key = handler;
   }
+  /* ------------------------------------------------------------------ a card pack after every floor */
+  // three cards from your own collection. one star comes far more often than two, two more than three ...
+  // and a star joins the packs only once you pulled every card of the star below it: first all 1★, then 2★ appear.
+  // a card you have no copy of yet is four times as likely as one you have
+  const PACK_N = 3, PACK_W = [0, 100, 30, 9, 3, 1];
+  const packPool = () => { const C = gmState(); return [...new Set([...C.intro, ...C.pending])].map(gmCard).filter(Boolean); };
+  function packTier(pool = packPool()) {
+    let t = 1;
+    while (t < 5 && pool.filter(c => cardStars(c) === t).every(c => copiesOf(c) > 0)) t++;
+    return t;
+  }
+  function rollPack() {
+    const pool = packPool(), top = packTier(pool), out = [];
+    const pickW = (items, w) => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < items.length; i++) { r -= w[i]; if (r <= 0) return items[i]; } return items[items.length - 1]; };
+    for (let i = 0; i < PACK_N; i++) {
+      const stars = [1, 2, 3, 4, 5].filter(s => s <= top && pool.some(c => cardStars(c) === s && !out.includes(c.id)));
+      if (!stars.length) break;
+      const s = pickW(stars, stars.map(x => PACK_W[x]));
+      const cs = pool.filter(c => cardStars(c) === s && !out.includes(c.id));
+      out.push(pickW(cs, cs.map(c => (copiesOf(c) ? 1 : 4))).id);
+    }
+    return out;
+  }
+  // the next star and how far you are: "2★ joins the packs when every 1★ card is yours"
+  function packGoal() {
+    const pool = packPool(), t = packTier(pool);
+    if (t >= 5) return 'Every star is in the packs.';
+    const below = pool.filter(c => cardStars(c) === t);
+    return '★'.repeat(t + 1) + ' joins the packs when every ' + '★'.repeat(t) + ' card is in your collection  ·  ' + below.filter(c => copiesOf(c) > 0).length + ' of ' + below.length;
+  }
+  function openPack(after) {
+    const R = run(), D = R.descend, C = gmState();
+    C.copies = C.copies || {};
+    D.pack ||= rollPack();   // rolled once: a reload shows the same pack
+    save();
+    if (!D.pack.length) return after();
+    const all = collection(), no = new Map(all.map((e, i) => [e.c.id, i + 1]));
+    const entries = collection(D.pack).sort((a, b) => cardStars(a.c) - cardStars(b.c));   // the rarest is turned last
+    for (const e of entries) { e.no = no.get(e.c.id) || 0; e.of = all.length; }
+    let done = false;
+    function apply() {
+      if (D.packBefore) return;
+      D.packBefore = {};
+      for (const id of D.pack) { D.packBefore[id] = C.copies[id] || 0; C.copies[id] = D.packBefore[id] + 1; }
+      save();
+    }
+    const build = (card, close) => {
+      card.append(micro('Floor ' + R.floor + ' cleared  ·  a pack from the deep', 'gold'));
+      card.append(el('h2', '', D.packBefore ? 'Your pull' : 'A pack washed up'));
+      if (!D.packBefore) {
+        const pack = el('button', 'pk-pack');
+        pack.type = 'button';
+        pack.append(el('i', 'pk-foil'), ico('lamp', 'pk-lamp'), el('b', '', 'Lumen'), el('small', '', 'floor ' + R.floor + '  ·  ' + PACK_N + ' cards'));
+        pack.onclick = e => { e.stopPropagation(); open(); };
+        card.append(pack, el('p', 'pk-goal', packGoal()), el('div', 'lm-hint', 'Enter or a click tears it open'));
+        return;
+      }
+      const row = el('div', 'pk-row');
+      entries.forEach((e, i) => {
+        const id = e.c.id, before = D.packBefore[id] || 0, now = before + 1, s = cardStars(e.c);
+        const slot = el('div', 'pk-slot s' + s);
+        slot.style.setProperty('--d', (0.25 + i * 0.65).toFixed(2) + 's');
+        const flip = el('div', 'pk-flip');
+        const back = el('div', 'pk-back');
+        back.append(ico('lamp'));
+        flip.append(tradingCard(e, null), back);
+        const up = finishOf(now)[1] !== finishOf(before)[1];
+        const tag = el('div', 'pk-tag' + (up ? ' up' : ''), before === 0 ? 'first copy' : up ? 'new finish  ·  ' + finishOf(now)[1] : '×' + now);
+        slot.append(flip, tag);
+        row.append(slot);
+      });
+      card.append(row, el('p', 'pk-goal', packGoal()));
+      const go = btn('Continue', () => after(), 'lm-primary', 'arrow', 'Enter');
+      go.classList.add('pk-go');
+      card.append(go);
+      done = true;
+    };
+    function open() {
+      apply();
+      snd.relic('rare');
+      const best = Math.max(...entries.map(e => cardStars(e.c)));
+      entries.forEach((e, i) => setTimeout(() => (cardStars(e.c) >= 3 && cardStars(e.c) === best ? snd.relic('epic') : sfx('pop')), 550 + i * 650));
+      sheet('pack', build);
+      overlay.locked = true;
+      overlay.key = handler;
+    }
+    function handler(e) {
+      if (e.key !== 'Enter') return false;
+      e.preventDefault();
+      if (!D.packBefore) open();
+      else if (done) after();
+      return true;
+    }
+    sheet('pack', build);
+    overlay.locked = true;
+    overlay.key = handler;
+  }
   function openDescend(got) {
     const R = run();
     R.descend ||= { got };
+    if (!R.descend.packDone) return openPack(() => { R.descend.packDone = true; save(); openDescend(got); });
     if (!R.descend.opts) {
       const o = [];
       for (let i = 0; i < 12 && o.length < 3; i++) {
@@ -2240,6 +2358,8 @@ const Lumen = (() => {
     }
     if (Q.phase === 'wrong' || Q.phase === 'teach') {
       const ex = el('div', 'lm-explain');
+      const why = !Q.quiz && !c.quiz && nameEl(c);
+      if (why) ex.append(why);
       if (c.w && c.w !== Q.notes?.use) ex.append(el('p', '', sent(c.w)));
       if (c.parts && c.parts.length) {
         const parts = el('div', 'lm-parts');
@@ -2559,9 +2679,9 @@ const Lumen = (() => {
     });
   }
   // The collection includes paused cards. Only the question picker uses pool().
-  function collection() {
+  function collection(ids) {
     const C = gmState();
-    const owned = [...new Set([...C.intro, ...C.pending])].map(gmCard).filter(Boolean);
+    const owned = (ids || [...new Set([...C.intro, ...C.pending])]).map(gmCard).filter(Boolean);
     return owned.map(c => {
       const q = gmDiveCard(c), m = gmMem(c.id), level = stars(c);
       const waiting = C.pending.includes(c.id), active = !waiting && valid(c);
@@ -2610,39 +2730,128 @@ const Lumen = (() => {
       const example = c.b && c.a ? c.b + '\n→ ' + c.a : c.m;
       if (example) box.append(el('pre', 'lm-snippet', example));
     }
+    const why = nameEl(c);
+    if (why) box.append(why);
     if (note) box.append(el('p', 'lm-card-note', 'Your note  ·  ' + note));
     return box;
   }
-  function collectionRow(entry) {
-    const { c, q, band, score, status, due, level } = entry;
-    const row = el('details', 'lm-entry');
-    row.name = 'lumen-card';
-    row.style.setProperty('--ink', VO[DECK_V[c.deck]][3]);
-    const head = el('summary');
-    const main = el('div', 'lm-card-text');
-    main.append(el('code', '', q.quiz ? q.quiz.code.replace(/\s+/g, ' ') : txt(c)), el('span', '', sent(q.desc)));
-    const rating = el('span', 'lm-rating ' + band.toLowerCase(), score == null ? band : band + '  ' + score.toFixed(1));
-    const progress = el('div', 'lm-card-progress');
-    progress.append(starsEl(level), el('small', due ? 'due' : '', status + (due ? ' · due' : '')));
-    head.append(el('b', '', TOPIC[c.deck]), main, rating, progress, ico('down'));
-    row.append(head);
-    row.ontoggle = () => {
-      if (!row.open) return;
-      if (row.childElementCount === 1) row.append(cardDetails(entry));
-      row.scrollIntoView({ block: 'nearest' });
+  /* ------------------------------------------------------------------ the collection as trading cards */
+  // rarity is the card's own: how hard and how rare the command is (cardStars, 1 to 5), the same for everyone.
+  // [class, name, symbol] by stars
+  const RARITY = [null,
+    ['common', 'Common', '●'], ['uncommon', 'Uncommon', '◆'], ['rare', 'Rare', '★'], ['holo', 'Epic', '✦'], ['mythic', 'Legendary', '❂'],
+  ];
+  // the finish grows with the copies you pulled from packs; every step keeps the ones before it
+  const FINISHES = [[0, 'first print', ''], [1, 'gloss', 'f-gloss'], [2, 'foil', 'f-foil'], [4, 'reverse holo', 'f-rev'], [7, 'aura', 'f-aura'], [12, 'prism', 'f-prism']];
+  const copiesOf = c => (gmState().copies || {})[c.id] || 0;
+  const finishOf = n => FINISHES.filter(f => n >= f[0]).pop();
+  const finishCls = n => FINISHES.filter(f => f[2] && n >= f[0]).map(f => f[2]).join(' ');
+  const DECK_HUE = { linux: -150, nvim: -30, tmux: 34, net: 12, git: 56, c: 80 };
+  const artCache = new Map();
+  const hashId = id => [...String(id)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  // the creature of the subject on its own water, painted once per subject, pose and shape
+  function cardArt(deck, variant, full) {
+    const key = deck + ':' + variant + (full ? ':full' : '');
+    if (artCache.has(key)) return artCache.get(key);
+    const v = DECK_V[deck], w = 300, h = full ? 420 : 210;
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    let url = '';
+    try {
+      const c = cv.getContext('2d');
+      c.drawImage(TideOcean.sea(w, h, (v + variant * 2) % 7, DECK_HUE[deck]), 0, 0);
+      TideOcean.animal(c, v, w * (0.5 + (variant - 1) * 0.06), h * (full ? 0.4 : 0.52), full ? 0.44 : 0.3, 1.3 + variant * 2.1, 0.45, false);
+      url = cv.toDataURL('image/jpeg', 0.84);
+    } catch (e) { /* the frame alone still reads as a card */ }
+    artCache.set(key, url);
+    return url;
+  }
+  const rarityOf = entry => cardStars(entry.c);
+  function memDays(c) {
+    const m = gmMem(c.id);
+    if (!m || !Number.isFinite(m.s)) return '–';
+    return m.s < 1 ? '<1 d' : m.s < 100 ? Math.round(m.s) + ' d' : Math.round(m.s / 30) + ' mo';
+  }
+  // the card: name and level on top, the art, the type line, the move (the task), weakness, rarity and number
+  function tradingCard(entry, onOpen, big = false) {
+    const { c, q, level, score, due, section } = entry;
+    const star = rarityOf(entry), [rc, rname, sym] = RARITY[star], copies = copiesOf(c), fin = finishOf(copies);
+    const card = el(onOpen ? 'button' : 'div', 'tc tc-r-' + rc + ' ' + finishCls(copies) + (big ? ' tc-big' : ''));
+    if (onOpen) {
+      card.type = 'button';
+      card.onclick = e => { e.stopPropagation(); onOpen(); };
+    }
+    card.style.setProperty('--ink', VO[DECK_V[c.deck]][3]);
+    const name = q.quiz ? q.keys : txt(c);
+    card.setAttribute('aria-label', name + ', ' + star + ' stars, ' + rname + ', ' + TOPIC[c.deck] + ', ' + copies + ' copies');
+    const inner = el('div', 'tc-in');
+    const top = el('div', 'tc-top');
+    top.append(el('code', 'tc-name', name));
+    const st = el('span', 'tc-stars');
+    st.title = star + ' of 5 stars: how rare and hard the command is';
+    st.append(document.createTextNode('★'.repeat(star)), el('i', '', '★'.repeat(5 - star)));
+    top.append(st, el('i', 'tc-type'));
+    const art = el('div', 'tc-art');
+    const img = el('img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.src = cardArt(c.deck, hashId(c.id) % 3, rc === 'mythic');
+    art.append(img, el('i', 'tc-foil'));
+    if (due) art.append(el('span', 'tc-due', 'due'));
+    if (!level) art.append(el('span', 'tc-new', 'new'));
+    if (copies) art.append(el('span', 'tc-copies', '×' + copies));
+    const strip = el('div', 'tc-strip', TOPIC[c.deck] + '  ·  ' + sent(section) + ' course');
+    const move = el('div', 'tc-move');
+    const mt = el('div', 'tc-move-t');
+    mt.append(el('b', '', 'Recall'), el('p', '', sent(q.desc)));
+    const dmg = el('span', 'tc-dmg');
+    dmg.append(document.createTextNode(score == null ? '–' : score.toFixed(1)), el('small', '', 'diff'));
+    move.append(mt, dmg);
+    const foot = el('div', 'tc-foot');
+    const weak = (DECKS[c.deck].rel[c.id] || []).find(x => x && x.id !== c.id);
+    const wk = el('span', 'tc-weak');
+    wk.append(el('small', '', 'weakness'));
+    if (weak) wk.append(el('code', '', txt(weak)));
+    else wk.append(document.createTextNode('none'));
+    const mem = el('span', 'tc-mem');
+    mem.append(el('small', '', 'memory'), document.createTextNode(memDays(c)));
+    foot.append(wk, mem);
+    const set = el('div', 'tc-set');
+    set.append(el('span', 'tc-sym', sym), el('span', '', rname + (copies ? '  ·  ' + fin[1] : '')), el('span', 'tc-no', String(entry.no || 0).padStart(3, '0') + '/' + String(entry.of || 0).padStart(3, '0')));
+    inner.append(top, art, strip, move, foot, set);
+    if (big && c.w) inner.append(el('p', 'tc-flavor', sent(c.w)));
+    card.append(inner, el('i', 'tc-shine'));
+    // the foil follows the light: tilt and sheen move with the pointer
+    card.onpointermove = e => {
+      const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      card.style.setProperty('--rx', ((0.5 - y) * (big ? 16 : 12)).toFixed(2) + 'deg');
+      card.style.setProperty('--ry', ((x - 0.5) * (big ? 20 : 14)).toFixed(2) + 'deg');
+      card.classList.add('lit');
     };
-    return row;
+    card.onpointerleave = () => {
+      card.classList.remove('lit');
+      for (const k of ['--rx', '--ry']) card.style.setProperty(k, '0deg');
+    };
+    return card;
   }
   function openCodex(deck = '', back) {
     const all = collection().reverse();
     const total = all.reduce((n, entry) => n + entry.level, 0);
+    // numbered in the order you found them, like a set
+    all.forEach((entry, i) => { entry.no = all.length - i; entry.of = all.length; });
+    const holo = all.filter(e => rarityOf(e) === 4).length, myth = all.filter(e => rarityOf(e) === 5).length;
+    const pulled = all.reduce((n, e) => n + copiesOf(e.c), 0);
+    let inspect = null, shown = [];
     const card = sheet('codex', (card, close) => {
       card.setAttribute('role', 'dialog');
       card.setAttribute('aria-modal', 'true');
       card.setAttribute('aria-label', 'My cards');
       const header = el('div', 'lm-cards-head');
       const title = el('div');
-      title.append(micro('Bestiary  ·  ' + total + ' of ' + all.length * 5 + ' stars'), el('h2', '', 'My cards'));
+      title.append(micro('Bestiary  ·  ' + all.length + ' cards  ·  ' + myth + ' legendary  ·  ' + holo + ' epic  ·  ' + pulled + ' copies from packs'), el('h2', '', 'My cards'));
       header.append(title, btn(back ? 'Back' : 'Close', close, 'lm-ghost small', back ? 'back' : 'x', 'Esc'));
       const tabs = el('div', 'lm-tabs');
       for (const d of ['', ...Object.keys(DECK_V)]) {
@@ -2676,6 +2885,8 @@ const Lumen = (() => {
         'Hardest first': (a, b) => (b.score ?? -1) - (a.score ?? -1),
         'Most misses': (a, b) => b.misses - a.misses,
         'Fewest stars': (a, b) => a.level - b.level,
+        'Rarest first': (a, b) => rarityOf(b) - rarityOf(a) || copiesOf(b.c) - copiesOf(a.c),
+        'Most copies': (a, b) => copiesOf(b.c) - copiesOf(a.c) || rarityOf(b) - rarityOf(a),
         'Due first': (a, b) => Number(b.due) - Number(a.due),
         'A–Z': (a, b) => a.c.keys.localeCompare(b.c.keys),
       };
@@ -2689,8 +2900,36 @@ const Lumen = (() => {
         render();
         search.focus();
       }, 'lm-ghost small', 'reset');
-      bar.append(count, el('span', '', 'Difficulty from your reviews, out of 10  ·  Easy < 4   ·   Medium 4–5.9   ·   Hard ≥ 6'), clear);
-      const list = el('div', 'lm-codex');
+      bar.append(count, el('span', '', '★ how rare the command is  ·  finish grows with copies: gloss 1  ·  foil 2  ·  reverse holo 4  ·  aura 7  ·  prism 12'), clear);
+      const list = el('div', 'lm-codex tc-grid');
+      // one card up close: big, tilting, with everything about it beside it. ← → walk through the set
+      function openInspect(i) {
+        closeInspect();
+        const entry = shown[i];
+        if (!entry) return;
+        const box = el('div', 'tc-inspect');
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-label', 'Card');
+        const stageBox = el('div', 'tc-stage');
+        stageBox.append(tradingCard(entry, null, true));
+        const side = el('div', 'tc-side');
+        const nav = el('div', 'lm-row');
+        nav.append(btn('Collection', closeInspect, 'lm-ghost small', 'back', 'Esc'),
+          btn('', () => openInspect((i - 1 + shown.length) % shown.length), 'lm-ghost small lm-round', 'left'),
+          btn('', () => openInspect((i + 1) % shown.length), 'lm-ghost small lm-round', 'right'));
+        side.append(nav, cardDetails(entry));
+        box.append(stageBox, side);
+        box.onclick = e => { if (e.target === box) closeInspect(); };
+        card.append(box);
+        inspect = { box, i };
+        requestAnimationFrame(() => box.classList.add('in'));
+        box.querySelector('button').focus({ preventScroll: true });
+      }
+      function closeInspect() {
+        if (!inspect) return;
+        inspect.box.remove();
+        inspect = null;
+      }
       function render() {
         for (const b of tabs.children) {
           const on = b.dataset.deck === deck;
@@ -2703,7 +2942,8 @@ const Lumen = (() => {
           (!status.selectedIndex || x.flags.includes(status.value)));
         if (sorts[sort.value]) matches.sort(sorts[sort.value]);
         count.textContent = matches.length + ' of ' + all.length + ' cards';
-        list.replaceChildren(...matches.map(collectionRow));
+        shown = matches;
+        list.replaceChildren(...matches.map((entry, i) => tradingCard(entry, () => openInspect(i))));
         if (!matches.length) list.append(el('p', 'lm-no-cards', all.length ? 'No matching cards. Try clearing a filter.' : 'Your first cards will appear here when you dive.'));
         list.scrollTop = 0;
       }
@@ -2711,11 +2951,15 @@ const Lumen = (() => {
       render();
       card.onkeydown = e => {
         e.stopPropagation();
-        if (e.key === 'Escape') {
+        if (inspect && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           e.preventDefault();
-          close();
+          openInspect((inspect.i + (e.key === 'ArrowLeft' ? -1 : 1) + shown.length) % shown.length);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          if (inspect) closeInspect();
+          else close();
         } else if (e.key === 'Tab') {
-          const last = list.querySelector('.lm-entry:last-child summary') || clear;
+          const last = list.querySelector('.tc:last-child') || clear;
           const first = header.querySelector('button');
           if (e.shiftKey ? e.target === first : e.target === last) {
             e.preventDefault();
@@ -2828,12 +3072,17 @@ const Lumen = (() => {
       const top = el('header', 'lm-top');
       const brand = el('div', 'lm-brand');
       brand.append(ico('lamp'), el('span', '', 'typeahead'));
-      top.append(brand, btn('Dashboard', () => showView('home'), 'lm-ghost small', 'back'));
+      const nav = el('nav', 'lm-nav');
+      nav.append(btn('Learn', () => showView('learnhub'), 'lm-ghost small', 'book'), btn('Coach', () => showView('plan'), 'lm-ghost small lm-coach', 'star'),
+        btn('Today', () => showView('home'), 'lm-ghost small'), btn('More', () => showView('more'), 'lm-ghost small'));
+      top.append(brand, nav);
       ui.append(top);
     }
     ui.append(main);
     ({ lobby, over, map: mapView, fight: fightView })[mode](main);
     if (keep) ui.append(keep);
+    // a floor that ended before a reload: its pack and its adaptation are still waiting
+    if (mode === 'map' && !keep && !busy && run()?.descend) setTimeout(() => { if (!overlay && mode === 'map' && run()?.descend) openDescend(run().descend.got); }, 0);
   }
 
   /* ------------------------------------------------------------------ keys */

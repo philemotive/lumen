@@ -2522,3 +2522,248 @@ button.lm-relic:hover:not(:disabled) {
 .lm-bloomkey.ready kbd {
   color: #1d1520;
 }
+
+/* =====================================================================================
+   My cards as trading cards. Rarity is your memory: shadow (never answered), common,
+   uncommon (silver), rare (gold), holo rare (foil over the art), mythic (full art, foil
+   over the whole card). The foil and the tilt follow the pointer.
+   ===================================================================================== */
+.lm-s-codex .lm-card { position: relative; }
+.lm-codex.tc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 20px 16px;
+  padding: 10px 8px 24px;
+  align-content: start;
+  perspective: 1400px;
+}
+.tc {
+  --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%;
+  --frame: linear-gradient(150deg, color-mix(in srgb, var(--ink) 75%, #fff), color-mix(in srgb, var(--ink) 55%, #1c2333) 60%, color-mix(in srgb, var(--ink) 80%, #fff));
+  --face: linear-gradient(172deg, color-mix(in srgb, var(--ink) 26%, #fbf8ef), color-mix(in srgb, var(--ink) 12%, #f3efe4) 55%, color-mix(in srgb, var(--ink) 30%, #e8e2d2));
+  --sym: #2a2f3a;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  padding: .6em;
+  border: 0;
+  border-radius: 1.25em;
+  background: var(--frame);
+  color: #171a22;
+  font: 500 11px/1.25 'Red Hat Text', sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, filter .3s;
+  box-shadow: 0 12px 30px -16px #000, inset 0 0 0 1px #ffffff40;
+  pointer-events: auto;
+}
+.tc.lit { transition: transform .06s linear, box-shadow .3s; box-shadow: 0 26px 44px -18px #000, 0 0 30px -10px var(--ink); z-index: 2; }
+.tc:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
+.tc-in {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: .4em;
+  padding: .55em .65em .5em;
+  border-radius: .8em;
+  background: var(--face);
+  overflow: hidden;
+}
+.tc-top { display: flex; align-items: center; gap: .45em; min-height: 1.7em; }
+.tc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 1.16em/1.2 var(--mono); letter-spacing: -.02em; }
+.tc-lv { display: flex; align-items: baseline; gap: .15em; font: 800 1.45em/1 var(--display); letter-spacing: -.03em; color: #b3262f; }
+.tc-lv small { font-size: .5em; letter-spacing: .04em; }
+.tc-type { width: 1.35em; height: 1.35em; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--ink) 45%, color-mix(in srgb, var(--ink) 50%, #000)); box-shadow: 0 0 0 1px #0003, 0 1px 3px #0005; }
+.tc-art {
+  position: relative;
+  aspect-ratio: 10 / 7;
+  border-radius: .3em;
+  overflow: hidden;
+  background: #06182a;
+  box-shadow: 0 0 0 .2em color-mix(in srgb, var(--ink) 40%, #c9c2ae), inset 0 0 14px #0009, 0 2px 4px #0004;
+}
+.tc-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tc-foil, .tc-shine { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+.tc-foil { opacity: 0; }
+.tc-due {
+  position: absolute; top: .45em; left: .45em; padding: .15em .55em; border-radius: 99px;
+  background: #ffb791; color: #2a1720; font: 800 .78em/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 0 12px #ff976199;
+}
+.tc-strip {
+  align-self: center; max-width: 100%; padding: .1em .8em; border-radius: 99px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: italic 600 .82em/1.4 'Red Hat Text', sans-serif; color: #3a3426;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 35%, #e6dcc0), transparent);
+}
+.tc-move { flex: 1; display: flex; gap: .5em; align-items: flex-start; min-height: 0; padding-top: .15em; }
+.tc-move-t { flex: 1; min-width: 0; }
+.tc-move-t b { font: 800 1.02em/1.2 var(--display); }
+.tc-move-t p { margin: .15em 0 0 !important; font-size: .93em; line-height: 1.3; color: #2b2d35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tc-dmg { display: flex; flex-direction: column; align-items: flex-end; font: 800 1.55em/1 var(--display); letter-spacing: -.03em; }
+.tc-dmg small { font: 700 .4em/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #6b6553; }
+.tc-foot { display: flex; justify-content: space-between; gap: .6em; padding-top: .35em; border-top: 1px solid #0000001f; font-size: .86em; }
+.tc-foot > span { display: flex; flex-direction: column; min-width: 0; }
+.tc-mem { align-items: flex-end; font-weight: 700; }
+.tc-foot small { font: 700 .72em/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #6b6553; }
+.tc-weak code { font: 600 1em var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #8d2330; }
+.tc-set { display: flex; align-items: center; gap: .5em; font: 700 .74em/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #5d5747; }
+.tc-sym { font-size: 1.35em; color: var(--sym); text-shadow: 0 0 0 transparent; }
+.tc-no { margin-left: auto; }
+.tc-flavor { margin: .2em 0 0 !important; font: italic 400 .9em/1.35 Georgia, serif; color: #4a4434; }
+
+/* a glossy glare on every card, where the light hits it */
+.tc-shine { border-radius: 1.25em; opacity: 0; transition: opacity .3s; background: radial-gradient(farthest-corner circle at var(--mx) var(--my), #ffffff55, #ffffff10 30%, transparent 60%); mix-blend-mode: overlay; }
+.tc.lit .tc-shine { opacity: 1; }
+
+/* shadow: you own it, but you have never answered it */
+.tc-r-shadow { --frame: linear-gradient(150deg, #6b7383, #3a4150 60%, #6b7383); filter: saturate(.25); opacity: .88; }
+.tc-r-shadow .tc-art img { filter: brightness(.12) contrast(1.3) saturate(0); }
+.tc-r-shadow .tc-art::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: italic 400 4em/1 Georgia, serif; color: #ffffff30; }
+.tc-r-common { --sym: #2a2f3a; }
+/* uncommon: silver */
+.tc-r-uncommon { --frame: linear-gradient(135deg, #f4f7fb, #9aa6b6 28%, #eef2f8 52%, #848fa1 78%, #e9eef5); --sym: #6c7a90; }
+/* rare: gold */
+.tc-r-rare, .tc-r-holo { --frame: linear-gradient(135deg, #fff3c0, #d9a538 26%, #fff0b0 50%, #b4802a 76%, #ffe79a); --sym: #b8871f; }
+.tc-r-rare .tc-sym, .tc-r-holo .tc-sym { text-shadow: 0 0 6px #f6c75088; }
+/* holo rare: rainbow foil over the art, moving with the light */
+.tc-r-holo .tc-foil {
+  opacity: .28;
+  mix-blend-mode: color-dodge;
+  background:
+    repeating-linear-gradient(115deg, #ff6b9d 0%, #ffd36e 6%, #8affc1 12%, #6ec8ff 18%, #c49bff 24%, #ff6b9d 30%) var(--mx) var(--my) / 320% 320%,
+    radial-gradient(circle at var(--mx) var(--my), #fff8 0, transparent 45%);
+  transition: opacity .3s;
+}
+.tc-r-holo.lit .tc-foil { opacity: .62; }
+/* mythic: full art, glass panels, foil and stars over the whole card, a frame that shifts colour */
+.tc-r-mythic {
+  --frame: conic-gradient(from var(--spin, 0deg), #ff8fb8, #ffd36e, #8affc1, #6ec8ff, #c49bff, #ff8fb8);
+  --sym: #fff;
+  color: #fff;
+  animation: tc-spin 8s linear infinite;
+  box-shadow: 0 12px 30px -16px #000, 0 0 26px -10px #c49bff;
+}
+@property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes tc-spin { to { --spin: 360deg; } }
+.tc-r-mythic .tc-in { background: #06182a; }
+.tc-r-mythic .tc-art { position: absolute; inset: 0; aspect-ratio: auto; border-radius: .8em; box-shadow: none; }
+.tc-r-mythic .tc-in > :not(.tc-art) { position: relative; z-index: 1; }
+.tc-r-mythic .tc-top { margin: -.1em -.2em 0; padding: .25em .5em; border-radius: .5em; background: #03101fb0; backdrop-filter: blur(4px); }
+.tc-r-mythic .tc-lv { color: #ffd36e; }
+.tc-r-mythic .tc-strip { color: #fff; background: linear-gradient(90deg, transparent, #03101fc0, transparent); margin-top: auto; }
+.tc-r-mythic .tc-move, .tc-r-mythic .tc-foot { padding: .4em .5em; border-radius: .5em; background: #03101fc4; backdrop-filter: blur(4px); flex: none; }
+.tc-r-mythic .tc-move-t p, .tc-r-mythic .tc-flavor { color: #e5eef5; }
+.tc-r-mythic :is(.tc-dmg small, .tc-foot small, .tc-set) { color: #c8d8e4; }
+.tc-r-mythic .tc-weak code { color: #ffb0c0; }
+.tc-r-mythic .tc-foot { border-top: 0; }
+.tc-r-mythic .tc-shine {
+  opacity: .3;
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px) 0 0 / 23px 29px,
+    radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 2px) 0 0 / 31px 37px,
+    repeating-linear-gradient(115deg, #ff6b9d55 0%, #ffd36e55 6%, #8affc155 12%, #6ec8ff55 18%, #c49bff55 24%, #ff6b9d55 30%) var(--mx) var(--my) / 300% 300%;
+}
+.tc-r-mythic.lit .tc-shine { opacity: .9; }
+
+/* one card up close */
+.tc-inspect {
+  position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 40px; align-items: center;
+  padding: 40px 48px; border-radius: inherit; background: #020c19f2; backdrop-filter: blur(10px); opacity: 0; transition: opacity .2s;
+}
+.tc-inspect.in { opacity: 1; }
+.tc-stage { perspective: 1400px; display: grid; place-items: center; }
+.tc-big { font-size: 16px; width: min(400px, 100%); cursor: default; }
+.tc-big .tc-move-t p { -webkit-line-clamp: 4; }
+.tc-big .tc-flavor { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tc-side { max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 6px; }
+.tc-side .lm-card-details { padding: 0; }
+@media (max-width: 860px) {
+  .tc-inspect { grid-template-columns: 1fr; overflow: auto; padding: 24px; align-items: start; }
+  .tc-big { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc, .tc.lit { transform: none; }
+  .tc-r-mythic { animation: none; }
+}
+
+/* why the name, in the deep */
+#view-lumen .why-name { margin: 4px 0 10px; border-color: #c6f4ff40; background: #0a243c99; }
+#view-lumen .why-name-h { color: var(--gold); }
+#view-lumen .why-name > div:not(.why-name-h) { color: var(--foam2); font-size: 14.5px; }
+#view-lumen .why-name code { color: var(--foam); }
+#view-lumen .why-name b { color: var(--ice); text-decoration-color: #89f4ea66; }
+.tc-side .why-name { margin-top: 0; }
+
+/* ---------- stars: how rare the command is ---------- */
+.tc-stars { font-size: .95em; letter-spacing: .02em; color: #c28a16; text-shadow: 0 1px 0 #fff8; white-space: nowrap; }
+.tc-stars i { font-style: normal; color: #0000001f; text-shadow: none; }
+.tc-r-mythic .tc-stars { color: #ffd36e; text-shadow: 0 0 8px #ffd36e99; }
+.tc-r-mythic .tc-stars i { color: #ffffff30; }
+.tc-new, .tc-copies { position: absolute; padding: .15em .55em; border-radius: 99px; font: 800 .78em/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; z-index: 2; }
+.tc-new { top: .45em; right: .45em; background: #89f4ea; color: #062a2a; box-shadow: 0 0 12px #89f4ea88; }
+.tc-copies { bottom: .45em; right: .45em; background: #03101fcc; color: #fff; border: 1px solid #ffffff40; }
+.tc-r-mythic .tc-copies, .tc-r-mythic .tc-new { position: absolute; }
+
+/* ---------- finishes: the more copies, the more the card shines ---------- */
+/* gloss: a soft lacquer, the light is always on it a little */
+.tc.f-gloss .tc-shine { opacity: .45; }
+.tc.f-gloss .tc-in::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(125deg, #ffffff38 0%, transparent 28%, transparent 70%, #ffffff1c 100%); }
+/* foil: the name is stamped in metal */
+.tc.f-foil .tc-name { background: linear-gradient(100deg, #5b4a14, #e8c35a 30%, #fff3c4 45%, #b8862a 60%, #5b4a14); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: tc-foil 5s linear infinite; }
+.tc-r-mythic.f-foil .tc-name { background-image: linear-gradient(100deg, #ffd36e, #fff 40%, #89f4ea 60%, #ffd36e); }
+@keyframes tc-foil { to { background-position: -220% 0; } }
+/* reverse holo: the face of the card is foil, the picture stays clean */
+.tc.f-rev .tc-in { background-image: repeating-linear-gradient(115deg, #ff6b9d26 0 6%, #ffd36e26 6% 12%, #8affc126 12% 18%, #6ec8ff26 18% 24%, #c49bff26 24% 30%), var(--face); background-size: 300% 300%, auto; background-position: var(--mx) var(--my), 0 0; }
+.tc.f-rev .tc-art { box-shadow: 0 0 0 .2em #fff8, inset 0 0 14px #0009, 0 2px 4px #0004; }
+/* aura: the subject's light breathes around the card */
+.tc.f-aura { animation: tc-aura 3.2s ease-in-out infinite; }
+@keyframes tc-aura { 0%, 100% { box-shadow: 0 12px 30px -16px #000, 0 0 18px -6px var(--ink); } 50% { box-shadow: 0 12px 30px -16px #000, 0 0 34px 2px var(--ink); } }
+/* prism: the frame turns through every colour, and the card gets its stamp */
+.tc.f-prism { --frame: conic-gradient(from var(--spin, 0deg), #ff8fb8, #ffd36e, #8affc1, #6ec8ff, #c49bff, #ff8fb8); animation: tc-spin 6s linear infinite, tc-aura 3.2s ease-in-out infinite; }
+.tc.f-prism .tc-art::before { content: "PRISM"; position: absolute; left: .5em; bottom: .5em; z-index: 3; padding: .1em .5em; border-radius: .3em; transform: rotate(-8deg); font: 900 .8em/1.2 var(--mono); letter-spacing: .2em; color: #fff; background: linear-gradient(90deg, #ff6b9d, #ffd36e, #6ec8ff, #c49bff); box-shadow: 0 2px 10px #0006; }
+@media (prefers-reduced-motion: reduce) { .tc.f-foil .tc-name, .tc.f-aura, .tc.f-prism { animation: none; } }
+
+/* ---------- the pack after a floor ---------- */
+.lm-s-pack .lm-card { width: min(1000px, 94vw); max-height: 92vh; overflow: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.lm-s-pack .lm-micro { justify-content: center; }
+.pk-pack {
+  position: relative; width: 220px; height: 320px; margin: 10px auto 4px; border: 0; border-radius: 18px; cursor: pointer; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff;
+  background: linear-gradient(160deg, #0d3a5a, #06182a 60%, #14284a); box-shadow: 0 30px 60px -24px #000, 0 0 40px -10px #89f4ea88, inset 0 0 0 2px #c6f4ff55;
+  animation: pk-bob 3s ease-in-out infinite; transition: transform .2s;
+}
+.pk-pack:hover { transform: scale(1.04) rotate(-1deg); }
+.pk-pack::before { content: ""; position: absolute; left: 0; right: 0; top: 34px; border-top: 2px dashed #c6f4ff55; }
+.pk-foil { position: absolute; inset: 0; mix-blend-mode: color-dodge; opacity: .35; background: conic-gradient(from var(--spin, 0deg), #ff8fb8, #ffd36e, #8affc1, #6ec8ff, #c49bff, #ff8fb8); animation: tc-spin 7s linear infinite; }
+.pk-lamp { width: 64px !important; height: 64px !important; color: #89f4ea; filter: drop-shadow(0 0 16px #89f4ea); position: relative; }
+.pk-pack b { position: relative; font: italic 400 44px/1 Georgia, serif; letter-spacing: -.04em; }
+.pk-pack small { position: relative; font: 700 11px/1.3 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: #b9d3de; }
+@keyframes pk-bob { 50% { transform: translateY(-6px) rotate(1deg); } }
+.pk-goal { color: var(--foam2); font-size: 13.5px; max-width: 46em; }
+.pk-row { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; padding: 8px 4px; perspective: 1400px; }
+.pk-slot { width: 210px; display: flex; flex-direction: column; gap: 10px; align-items: center; position: relative; }
+.pk-flip { position: relative; width: 100%; transform-style: preserve-3d; animation: pk-flip .8s cubic-bezier(.2, .8, .2, 1) var(--d) both; }
+.pk-flip > .tc { backface-visibility: hidden; }
+.pk-back {
+  position: absolute; inset: 0; border-radius: 1.25em; backface-visibility: hidden; transform: rotateY(180deg); display: grid; place-items: center;
+  background: repeating-linear-gradient(45deg, #0a2440 0 10px, #071a30 10px 20px); box-shadow: inset 0 0 0 6px #c6f4ff33, 0 12px 30px -16px #000;
+}
+.pk-back .lm-ico { width: 56px; height: 56px; color: #89f4ea; filter: drop-shadow(0 0 12px #89f4ea); }
+@keyframes pk-flip { from { transform: rotateY(180deg) translateY(30px) scale(.9); } 60% { transform: rotateY(-8deg) translateY(-6px) scale(1.04); } to { transform: rotateY(0) translateY(0) scale(1); } }
+.pk-slot.s3::before, .pk-slot.s4::before, .pk-slot.s5::before {
+  content: ""; position: absolute; inset: -30px; z-index: -1; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, var(--burst, #ffd36e) 0, transparent 65%); animation: pk-burst 1.4s ease-out calc(var(--d) + .45s) both;
+}
+.pk-slot.s4 { --burst: #c49bff; } .pk-slot.s5 { --burst: #ff8fb8; }
+@keyframes pk-burst { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: .9; } 100% { opacity: .25; transform: scale(1.1); } }
+.pk-tag { font: 800 11px/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--foam2); opacity: 0; animation: pk-in .4s ease calc(var(--d) + .6s) both; }
+.pk-tag.up { color: #ffd36e; text-shadow: 0 0 10px #ffd36e88; }
+@keyframes pk-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pk-go { animation: pk-in .4s ease 2.2s both; }
+@media (prefers-reduced-motion: reduce) { .pk-pack, .pk-foil { animation: none; } .pk-flip { animation-duration: .01s; } }
+
+.lm-s-pack .pk-go { align-self: center; }

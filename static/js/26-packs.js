@@ -107,8 +107,91 @@ function gmSecState(deck) {
 function gmOpenCards(deck) {
   const st = gmSecState(deck), C = gmState(), have = new Set(C.intro.concat(C.pending));
   if (st.done || !st.open) return [];
-  return gmPath(deck).filter(x => gmSecOf(x) === st.sec && !have.has(x.id));
+  return gmPath(deck).filter(x => gmSecOf(x) === st.sec && !have.has(x.id) && gmLadderOk(x));
 }
+/* ------------------------------------------------------------------ the ladder: base first, then one variant at a time */
+// a command is learned from the ground up: dig first, then dig +short, then dig MX ... each variant opens only
+// when the one before it holds (GM_LADDER_LV: right after five days and more). a combination (ps aux | grep nginx)
+// waits for the base of every command in it. in linux and network a new command of a topic waits until the base
+// of the command before it in that topic sits: dig, then host, then nslookup, not four DNS tools at once.
+// in git and tmux the words come freely (git log, tmux new) and their flags climb (git log --oneline, then -n 5,
+// then --stat ...; tmux new -s, then -d, then -A); the keys (<C-b>c) run free. in nvim only the : commands climb
+// (:s, then :%s, then :%s with flags), in C the compiler lines (gcc, then gcc with sanitizers)
+const GM_LADDER = { linux: 'topic', net: 'topic', nvim: 'family', c: 'family', git: 'family', tmux: 'family' };
+// a word after the subcommand that is a step of its own: git stash pop, git bisect good, git remote add
+const GM_SUBSUB = new Set(['pop', 'list', 'apply', 'push', 'drop', 'start', 'bad', 'good', 'reset', 'add', 'update', 'remove']);
+const GM_LADDER_LV = 2;
+const GM_WRAP = new Set(['sudo', 'time', 'watch', 'nohup', 'xargs', 'exec']);
+// the commands a card uses; the first one is its family
+function gmCmds(c) {
+  const k = String(c.keys || '').trim();
+  if (c.deck === 'nvim') { const m = k.match(/^:%?([A-Za-z]+)/); return m ? [':' + m[1]] : []; }
+  if (c.deck === 'c') { const m = k.match(/^(gcc|gdb)\b/); return m ? [m[1]] : []; }
+  if (c.deck === 'git' || c.deck === 'tmux') {
+    const m = k.match(/^(git|tmux)\s+([a-z][\w-]*)(?:\s+([a-z]+))?/);
+    if (m) return [m[1] + ' ' + m[2] + (m[3] && GM_SUBSUB.has(m[3]) ? ' ' + m[3] : '')];
+    return [];   // config lines (set -g mouse, set -g prefix) are different settings, not deeper flags
+  }
+  if (k.startsWith('<')) return [];
+  const out = [];
+  let fresh = true;
+  for (const t of k.match(/'[^']*'|"[^"]*"|\S+/g) || []) {
+    if (/^(\||&&|\|\||;|&)$/.test(t)) { fresh = true; continue; }
+    if (!fresh) continue;
+    if (GM_WRAP.has(t) || /^[A-Z_]+=/.test(t) || /^-/.test(t) || /^\d+$/.test(t)) continue;
+    if (/^[A-Za-z!][\w.!-]*$/.test(t)) out.push(t);
+    fresh = false;
+  }
+  return [...new Set(out)];
+}
+// per subject, once: for every card the cards that have to hold before it opens
+const gmLadderIx = {};
+function gmLadder(deck) {
+  if (gmLadderIx[deck]) return gmLadderIx[deck];
+  const mode = GM_LADDER[deck], ix = new Map(), first = {}, last = {}, topic = {};
+  for (const c of mode ? gmPath(deck) : []) {
+    const cmds = gmCmds(c), fam = cmds[0], need = { lv: [], fix: [] };
+    if (fam) {
+      if (last[fam]) need.lv.push(last[fam]);
+      if (first[fam] && first[fam] !== last[fam]) need.lv.push(first[fam]);   // and always the base itself
+      for (const k of cmds.slice(1)) if (first[k]) need.fix.push(first[k]);
+      if (!first[fam] && mode === 'topic' && topic[c.unit]) need.fix.push(first[topic[c.unit]]);
+      if (!first[fam]) { first[fam] = c; if (mode === 'topic') topic[c.unit] = fam; }
+      last[fam] = c;
+    }
+    if (need.lv.length || need.fix.length) ix.set(c.id, need);
+  }
+  return (gmLadderIx[deck] = ix);
+}
+// held: how a card counts as known. by default the level system (settled, and Lv for the variant before)
+function gmLadderOk(c, held) {
+  const need = gmLadder(c.deck).get(c.id);
+  if (!need) return true;
+  const C = gmState(), skip = x => C.noask && C.noask[x.id];
+  held = held || ((x, lv) => gmCardFix(x) && gmBox(x) >= lv);
+  return need.lv.every(x => skip(x) || held(x, GM_LADDER_LV)) && need.fix.every(x => skip(x) || held(x, GM_FIX_LV));
+}
+// once: cards you own but are not ready for go back into the packs (network only), keeping what you knew.
+// a card you already know (settled) stays; so does the base of every command
+function gmLadderTrim(C) {
+  C.ladderFix = { at: Date.now(), ids: [] };   // first: gmCardFix reads the state, which would run this again
+  const out = [];
+  for (const d of ['net']) for (const c of gmPath(d)) {
+    if (!C.intro.includes(c.id) && !C.pending.includes(c.id)) continue;
+    if (gmCardFix(c) || gmLadderOk(c)) continue;
+    out.push(c.id);
+  }
+  C.ladderFix.ids = out;
+  if (!out.length) return;
+  const gone = new Set(out);
+  C.vault = C.vault || {};
+  for (const id of out) { if (C.cards[id]) C.vault[id] = C.cards[id]; delete C.cards[id]; if (C.introAt) delete C.introAt[id]; if (C.seal) delete C.seal[id]; }
+  C.intro = C.intro.filter(id => !gone.has(id));
+  C.pending = C.pending.filter(id => !gone.has(id));
+  for (const L in C.learned) C.learned[L] = C.learned[L].filter(id => !gone.has(id));
+  if (typeof toast === 'function') setTimeout(() => toast(out.length + ' network cards went back: they come again one by one, once the basics sit'), 1500);
+}
+
 // once, for saves from before the rule: a card of a section whose section before is not complete is
 // taken back (it comes again in order). what was taken back is kept in C.tierFix
 function gmTierFix(C) {
@@ -128,10 +211,23 @@ function gmTierFix(C) {
   for (const L in C.learned) C.learned[L] = C.learned[L].filter(id => !gone.has(id));
   if (typeof toast === 'function') setTimeout(() => toast(out.length + ' cards from later sections went back: they come again in order'), 1500);
 }
+// how fast each subject grows: 1 is the normal pace, network (new to you) at half pace.
+// a subject not listed here grows at the normal pace
+const GM_SUBJ_PACE = { net: 0.5 };
+const gmPace = d => GM_SUBJ_PACE[d] ?? 1;
+// a subject picked by pace: a subject at half pace comes half as often
+function gmPickPaced(decks) {
+  const sum = decks.reduce((a, d) => a + gmPace(d), 0);
+  let r = Math.random() * sum;
+  for (const d of decks) { r -= gmPace(d); if (r <= 0) return d; }
+  return decks[decks.length - 1];
+}
 function gmNextNew(k) {
-  // strictly in turn for the first 30 cards (a bit of everything), then the weaker subjects a little more
-  const C = gmState(), have = new Set(C.intro.concat(C.pending)), out = [], sw = C.intro.length < 30 ? {} : gmSubjWeights(null), cnt = {};
-  for (const d of GM_DECKS) cnt[d] = C.intro.concat(C.pending).filter(id => { const c = gmCard(id); return c && c.deck === d; }).length;
+  // every subject at the same pace: the next new card comes from the subject that got the fewest new cards
+  // in the last two weeks, measured against its pace (GM_SUBJ_PACE). no catching up for a subject you own
+  // few cards of: a new subject grows as fast as the others, not faster
+  const C = gmState(), out = [], cnt = typeof gmNewByDeck === 'function' ? gmNewByDeck(14) : {};
+  for (const d of GM_DECKS) cnt[d] = cnt[d] || 0;
   // never a whole pack of one subject: a subject you are behind in (a new one, like network) catches
   // up over several packs, 2 or 3 new cards of it at a time (3 only in big packs), so a training is never 8 of the same
   const per = {}, cap = Math.min(3, Math.max(2, Math.floor(k / 3)));
@@ -139,7 +235,7 @@ function gmNextNew(k) {
     let open = GM_DECKS.filter(d => gmOpenCards(d).some(x => !out.includes(x)));
     if (open.some(d => (per[d] || 0) < cap)) open = open.filter(d => (per[d] || 0) < cap);
     if (!open.length) break;
-    const deck = open.sort((a, b) => cnt[a] / (sw[a] || 1) - cnt[b] / (sw[b] || 1))[0];
+    const deck = open.sort((a, b) => cnt[a] / gmPace(a) - cnt[b] / gmPace(b) || GM_DECKS.indexOf(a) - GM_DECKS.indexOf(b))[0];
     const c = gmOpenCards(deck).find(x => !out.includes(x));
     out.push(c);
     cnt[deck]++;
@@ -160,7 +256,7 @@ function packRoll(type) {
     let c = null, isNew = false;
     if (fresh.length && room() && (i === 0 || Math.random() < P.fresh || !cop.length)) {
       // every subject alike, then inside the section every missing card the same chance
-      const decks = [...new Set(fresh.map(x => x.deck))], d = pick(decks);
+      const decks = [...new Set(fresh.map(x => x.deck))], d = gmPickPaced(decks);
       c = pick(fresh.filter(x => x.deck === d));
       isNew = true;
     } else if (cop.length) c = cop[gmPickW(cop, gmCardWeight)];
@@ -664,7 +760,7 @@ function gmGateEl() {
   const C = gmState(), shaky = gmShaky(C), room = gmNewRoom(), box = el('div', 'gate' + (room ? '' : ' full'));
   const dayB = typeof gmDayBlock === 'function' ? gmDayBlock() : null;
   const slots = el('span', 'gate-slots');
-  for (let i = 0; i < GM_NEW_DAY; i++) slots.appendChild(el('i', i < gmDayRec().newN ? 'busy' : ''));
+  for (let i = 0; i < gmDayMax(); i++) slots.appendChild(el('i', i < gmDayRec().newN ? 'busy' : ''));
   box.appendChild(slots);
   box.appendChild(el('span', 'gate-t', room ? '🌱 room for ' + room + ' new card' + (room > 1 ? 's' : '') + ' now · ' + gmDayRec().newN + ' of ' + gmDayMax() + ' started today · ' + gmLearningNow() + ' in their learning steps' : dayB ? gmDayWhy(dayB) : (gmShaky() >= GM_SHAKY_MAX ? '🔒 ' + shaky + ' cards still have to settle (right once more after a night)' : '🔒 ' + gmLearningNow() + ' cards are in their learning steps: finish one (3 right answers) and the next new card comes')));
   box.appendChild(el('small', '', gmCadence()));
@@ -689,4 +785,47 @@ function gmFinishSync() {
   let n = 0;
   for (const id of C.intro) if (gmFinishUp(id)) n++;
   if (n) { gmSave(); setTimeout(() => toast('✨ ' + n + ' card' + (n > 1 ? 's' : '') + ' got a new finish (foil, holo, icon, prism) from copies and level'), 1200); }
+}
+
+/* ------------------------------------------------------------------ how rare a card is: 1 to 5 stars, the same for everyone */
+// the stars say how hard and how rare a command is, never how well you know it: git status is one star,
+// ssh -R five. the score: the section (basic .. pro) weighs most, then what is in the command (flags, pipes,
+// length, odd characters). inside each subject the scores are ranked: about 35% one star, 28% two, 20% three,
+// 12% four, 5% five. STAR_FIX settles the obvious ones by hand
+const STAR_CUT = [0.35, 0.63, 0.83, 0.95];
+const STAR_FIX = {
+  // everybody knows these
+  'pwd': 1, 'ls': 1, 'cd projects': 1, 'cd ..': 1, 'cat config.yml': 1, 'clear': 1, 'mkdir demo': 1, 'touch notes.txt': 1, 'exit': 1,
+  'cp notes.txt backup.txt': 1, 'mv old.txt new.txt': 1, 'rm notes.txt': 1, 'hostname': 1, 'ping -c 3 example.org': 1,
+  'git init': 1, 'git status': 1, 'git add .': 1, 'git add notes.txt': 1, 'git commit -m "first commit"': 1, 'git push': 1, 'git pull': 1,
+  'git branch': 1, 'git diff': 1, 'git log --oneline': 1, 'git clone https://github.com/you/app.git': 1,
+  'i': 1, '<Esc>': 1, ':w<CR>': 1, ':q<CR>': 1, ':wq<CR>': 1, 'h': 1, 'j': 1, 'k': 1, 'l': 1, 'u': 1, 'x': 1, 'dd': 1, 'yy': 1, 'p': 1,
+  ':checkhealth<CR>': 2, ':terminal<CR>': 2, ':Inspect<CR>': 3, 'tmux new-window -n logs': 2, 'tmux rename-window -t 1 api': 2, 'tmux list-panes': 2, 'tmux kill-server': 2,
+  'tmux': 1, '<C-b>d': 1, '<C-b>c': 1, 'tmux ls': 1, '#include <stdio.h>': 1, 'int main(void) {': 1, 'return 0;': 1, 'printf("hello\\n");': 1,
+  // few people know these, and they bite
+  'git update-ref refs/heads/test HEAD': 5, 'git symbolic-ref HEAD': 5, 'git hash-object notes.txt': 5, 'git cat-file -p HEAD': 5,
+  'git bisect start': 5, 'git rebase -i --autosquash main': 5, 'ssh -R 9000:localhost:3000 you@server': 5, 'ssh -D 1080 you@server': 5,
+  'sudo tcpdump -i en0 port 53': 5, 'openssl s_client -connect example.org:443': 5, "awk -F, '{sum += $3} END {print sum}' data.csv": 5,
+  "grep -rl TODO src | xargs sed -i 's/TODO/DONE/g'": 5, ':cdo s/old/new/g<CR>': 5, 'gcc -g -fsanitize=address -o app main.c': 5,
+  'void (*cb)(int);': 5, 'set -euo pipefail': 5, 'find . -name "*.log" -exec gzip {} +': 5, 'tmux setw synchronize-panes on': 5,
+};
+let starIx = null;
+function starScore(c) {
+  const k = String(c.keys || ''), units = DECKS[c.deck] ? DECKS[c.deck].units.length : 1;
+  const sec = Math.max(0, RAR.indexOf(gmRarity(c))), pos = (c.unit || 0) / Math.max(1, units - 1);
+  const flags = (k.match(/(^|\s)--?[A-Za-z]/g) || []).length, pipes = (k.match(/\||&&|;\s/g) || []).length;
+  const odd = (k.match(/[{}$%\\@`*]/g) || []).length;
+  return sec * 1.5 + pos * 0.5 + flags * 0.7 + pipes * 0.9 + Math.min(2, k.length / 25) * 0.6 + Math.min(3, odd) * 0.2;
+}
+function cardStars(c) {
+  if (!c) return 1;
+  if (STAR_FIX[c.keys]) return STAR_FIX[c.keys];
+  if (!starIx) {
+    starIx = new Map();
+    for (const d of Object.keys(DECKS)) {
+      const sc = DECKS[d].cards.filter(x => !x.own).map(x => [x, starScore(x)]).sort((a, b) => a[1] - b[1]);
+      sc.forEach(([x], i) => starIx.set(x.id, 1 + STAR_CUT.filter(t => (i + 0.5) / sc.length > t).length));
+    }
+  }
+  return starIx.get(c.id) || 2;
 }

@@ -252,7 +252,7 @@ function insights() {
       how: 'Type each one slowly and right a few times. Correct repetitions overwrite the old pattern; speed comes after.',
       act: drill('my mistakes', 'train', { kind: 'mistakes', count: 50, strict: true }) });
   }
-  if (DB.hero && skReady(activeSkill())) {
+  if (false && DB.hero && skReady(activeSkill())) {   // no trials any more: a full bar is a level up
     const id = activeSkill();
     add({ id: 'trial', area: 'skills', sev: 'info', pri: 35,
       what: SKILL[id].name + ' is waiting for its trial: the xp bar is full.',

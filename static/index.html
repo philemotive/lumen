@@ -10,26 +10,19 @@
 <link rel="stylesheet" href="relay.css">
 <link rel="stylesheet" href="undertone.css">
 <link rel="stylesheet" href="lumen.css">
+<link rel="stylesheet" href="skin.css">
 </head>
 <body>
 <div class="shell">
   <header class="top">
-    <a class="logo" href="#" id="logo"><span class="logo-caret"></span>typeahead</a>
+    <a class="logo" href="#" id="logo"><span class="logo-caret"></span><svg class="logo-lamp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z"/></svg>typeahead</a>
+    <span id="sect-tag"></span>
     <nav id="nav">
-      <button class="nav-btn" data-view="home">today</button>
-      <span class="nav-sep"></span>
-      <button class="nav-btn nav-subj" data-view="nvim">nvim</button>
-      <button class="nav-btn nav-subj" data-view="linux">linux</button>
-      <button class="nav-btn nav-subj" data-view="tmux">tmux</button>
-      <button class="nav-btn nav-subj" data-view="net">network</button>
-      <button class="nav-btn nav-subj" data-view="git">git</button>
-      <button class="nav-btn nav-subj" data-view="c">C</button>
-      <button class="nav-btn nav-subj" data-view="typing">typing</button>
-      <span class="nav-sep"></span>
-      <button class="nav-btn nav-plan" data-view="plan">coach</button>
-      <button class="nav-btn nav-game" data-view="lumen">levels</button>
-      <button class="nav-btn nav-saga" data-view="saga">story</button>
-      <button class="nav-btn" data-view="more" id="nav-world">more</button>
+      <button class="nav-btn nav-levels" data-view="lumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z"/></svg><span>Levels</span></button>
+      <button class="nav-btn nav-learn" data-view="learnhub" id="nav-learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5V18Q7 16 12 19Q17 16 22 18V5Q17 3 12 6V19"/></svg><span>Learn</span></button>
+      <button class="nav-btn nav-coach" data-view="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z"/></svg><span>Coach</span></button>
+      <button class="nav-btn" data-view="home"><span>Today</span></button>
+      <button class="nav-btn" data-view="more" id="nav-world"><span>More</span></button>
     </nav>
     <div class="top-right">
       <button class="chip-btn" id="skill-chip"></button>
@@ -43,18 +36,7 @@
       </button>
     </div>
   </header>
-  <nav id="subnav" hidden>
-    <span class="lbl">more</span>
-    <button class="nav-btn sub" data-view="lab">lab</button>
-    <button class="nav-btn sub" data-view="learn">all paths</button>
-    <button class="nav-btn sub" data-view="skills">skills</button>
-    <button class="nav-btn sub" data-view="story">city</button>
-    <button class="nav-btn sub" data-view="base">base</button>
-    <button class="nav-btn sub" data-view="arcade">arcade</button>
-    <button class="nav-btn sub" data-view="coach">coaching report</button>
-    <button class="nav-btn sub" data-view="stats">stats</button>
-    <button class="nav-btn sub" data-view="info">info</button>
-  </nav>
+  <nav id="subnav" hidden></nav>
   <div id="settings" hidden></div>
 
   <main>
@@ -213,6 +195,7 @@
 <script src="world.js"></script>
 <script src="diffs.js"></script>
 <script src="missions.js"></script>
+<script src="names.js"></script>
 <script src="js/01-core.js"></script>
 <script src="js/02-typing.js"></script>
 <script src="js/03-results.js"></script>
@@ -276,6 +259,7 @@
 <script src="js/62-undertone.js"></script>
 <script src="js/64-lumen-scene.js"></script>
 <script src="js/65-lumen.js"></script>
+<script src="js/66-skin.js"></script>
 <script src="js/17-main.js"></script>
 </body>
 </html>
