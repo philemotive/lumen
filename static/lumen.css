@@ -209,7 +209,7 @@ body.in-lumen #mission-bar {
 .lm-deck {
   margin-top: 36px;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(160px, auto) minmax(62%, 1fr);
   gap: 18px 36px;
   align-items: center;
   padding: 22px 26px;
@@ -268,6 +268,47 @@ body.in-lumen #mission-bar {
   grid-column: 1 / -1;
   font-size: 13.5px;
   color: var(--foam2);
+}
+.lm-focus,
+.lm-recap,
+.lm-goal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.lm-focus {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
+.lm-recap {
+  flex-direction: column;
+  font-size: 13px;
+  text-align: center;
+}
+.lm-recap b {
+  color: var(--gold);
+}
+.lm-goal {
+  gap: 8px;
+  color: var(--foam2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lm-goal span:first-child,
+.lm-recovered {
+  color: var(--ice);
+  font-weight: 700;
+}
+.lm-goal i {
+  width: clamp(36px, 7vw, 100px);
+  height: 5px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--ice) calc(100% * var(--progress)), #b9d3de30 0);
+}
+.lm-goal.done {
+  --ice: var(--gold);
 }
 .lm-log {
   margin-top: 16px;
@@ -550,6 +591,9 @@ body.in-lumen #mission-bar {
 /* the map */
 .lm-mapwrap {
   margin: auto;
+  width: fit-content;
+  min-width: min(620px, 100%);
+  max-width: 100%;
   padding: 26px 30px 22px;
   border-radius: 26px;
   background: #031426b0;
@@ -570,17 +614,21 @@ body.in-lumen #mission-bar {
   margin-top: 6px;
 }
 .lm-map {
-  --cell: clamp(52px, 6.2vw, 72px);
+  --gap: clamp(5px, 1.2vw, 14px);
+  --cell: min(72px, max(28px, (100vw - 2 * var(--gutter) - 96px) / var(--w) - var(--gap)),
+    max(34px, (100vh - 410px) / var(--h) - var(--gap)));
   display: grid;
   grid-template-columns: repeat(var(--w), var(--cell));
   grid-template-rows: repeat(var(--h), var(--cell));
-  gap: 14px;
+  gap: var(--gap);
   padding: 10px;
 }
 .lm-room,
 .lm-wall {
   position: relative;
-  border-radius: 18px;
+  padding: 0;
+  min-width: 0;
+  border-radius: min(16px, var(--cell) / 4);
   border: 1.5px solid #9fe9ff40;
   background: radial-gradient(circle at 30% 25%, #0f3557, #06182c);
   color: var(--foam2);
@@ -590,8 +638,8 @@ body.in-lumen #mission-bar {
   transition: transform 0.18s, border-color 0.18s, box-shadow 0.2s;
 }
 .lm-room .lm-ico {
-  width: 26px;
-  height: 26px;
+  width: min(26px, var(--cell) * .65);
+  height: auto;
 }
 .lm-room:not(.v) {
   border-style: dashed;
@@ -700,8 +748,15 @@ body.in-lumen #mission-bar {
 }
 .lm-wall {
   border-style: dashed;
+  color: var(--foam);
+  font: 700 14px var(--mono);
   border-color: #ff96bb88;
   background: #ff96bb12;
+}
+.lm-wall.known {
+  color: #ffb6d2;
+  border: 2px solid currentColor;
+  background: #ff96bb40;
 }
 .lm-wall:hover {
   background: #ff96bb33;
@@ -714,7 +769,8 @@ body.in-lumen #mission-bar {
   border-radius: 999px;
   background: #020d1aa8;
   border: 1px solid var(--hair);
-  min-width: min(560px, 80vw);
+  min-width: 0;
+  width: min(560px, 100%);
   font-size: 14px;
 }
 .lm-mapinfo b {
@@ -1006,12 +1062,12 @@ body.in-lumen #mission-bar {
 
 /* sheets: wreck, hermit, air pocket, new species, help, gear, pause */
 .lm-sheet {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 20;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: min(2vw, 20px);
   background: #010812aa;
   backdrop-filter: blur(6px);
   pointer-events: auto;
@@ -1025,7 +1081,8 @@ body.in-lumen #mission-bar {
   width: min(940px, 94vw);
   max-height: 90vh;
   overflow: auto;
-  padding: 30px 34px;
+  padding: clamp(16px, 3vw, 32px);
+  overflow-wrap: anywhere;
   border-radius: 26px;
   background: linear-gradient(180deg, #072038f0, #031426f2);
   border: 1px solid #c1f3ff3d;
@@ -1158,6 +1215,22 @@ button.lm-relic:hover:not(:disabled) {
   font: 600 clamp(28px, 3.4vw, 46px) / 1.3 var(--mono);
   padding: 10px 0;
 }
+.lm-learn-code.from-memory {
+  display: block;
+  min-height: 2em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lm-learn-code.from-memory .hint {
+  color: var(--gold);
+}
+.lm-learn-code.from-memory .hint:empty::after {
+  content: '';
+  display: inline-block;
+  height: 1em;
+  border-left: 3px solid var(--coral);
+  vertical-align: middle;
+}
 .lm-learn-code span {
   color: #ffffffcc;
   transition: color 0.12s;
@@ -1244,7 +1317,10 @@ button.lm-relic:hover:not(:disabled) {
   background: #031426d9;
   border: 1px solid var(--hair);
   font: 650 15px 'Red Hat Text', sans-serif;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: lm-flash 2.1s ease forwards;
 }
@@ -1366,9 +1442,6 @@ button.lm-relic:hover:not(:disabled) {
   .lm-subjects {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .lm-deck {
-    grid-template-columns: 1fr;
-  }
   .lm-ask {
     max-width: none;
   }
@@ -1412,14 +1485,6 @@ button.lm-relic:hover:not(:disabled) {
   box-shadow: 0 0 12px #ffd36e88;
 }
 
-.lm-mapwrap {
-  transition: opacity 0.6s, transform 0.6s;
-}
-.banner-on .lm-mapwrap {
-  opacity: 0;
-  transform: translateY(24px) scale(0.98);
-}
-
 /* ===================================================== the fight, one column (v2) */
 .lm-fightpage > * {
   pointer-events: auto;
@@ -1440,6 +1505,8 @@ button.lm-relic:hover:not(:disabled) {
 .lm-q .lm-tag {
   color: var(--ink);
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 .lm-q h2 {
   font: 600 clamp(24px, 2.5vw, 40px) / 1.2 var(--display);
@@ -1597,41 +1664,51 @@ button.lm-relic:hover:not(:disabled) {
   justify-content: center;
 }
 
-/* your answer */
-.lm-line {
+/* Keep the correction, tip and explanation in reading order as they wrap. */
+.lm-response {
   position: fixed;
-  left: 50%;
-  top: 62vh;
-  transform: translateX(-50%);
-  min-width: min(560px, 70vw);
-  max-width: 92vw;
+  inset: 62vh 12vw 62px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  z-index: 4;
+}
+.lm-line {
+  width: fit-content;
+  min-width: min(560px, 100%);
+  max-width: 100%;
+  margin: 0 auto 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  z-index: 4;
   padding-bottom: 10px;
   border-bottom: 2px solid;
   border-image: linear-gradient(90deg, transparent, #ffb79199, transparent) 1;
 }
 .lm-words {
   font: 500 clamp(28px, 3vw, 44px) / 1.25 var(--mono);
-  white-space: pre;
-  display: flex;
-  align-items: center;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   min-height: 1.25em;
   text-shadow: 0 2px 20px #000;
+}
+.lm-line.wide .lm-words {
+  font-size: clamp(16px, 2.1vw, 27px);
 }
 .lm-line.empty .lm-words::before {
   content: 'recall it';
   font: italic 400 0.62em Georgia, serif;
-  color: #b9d3de66;
+  color: var(--foam2);
   margin-right: 10px;
 }
 .lm-line.memory .lm-words::before {
   content: 'from memory';
 }
 .lm-words .caret {
+  display: inline-block;
+  vertical-align: -0.15em;
   width: 3px;
   height: 1.05em;
   background: var(--coral);
@@ -1645,7 +1722,7 @@ button.lm-relic:hover:not(:disabled) {
   text-shadow: 0 0 24px #9ffcef;
 }
 .lm-words .ghost {
-  color: #ffffff40;
+  color: #b9d3de;
 }
 .lm-words .next {
   background: var(--coral);
@@ -1662,7 +1739,9 @@ button.lm-relic:hover:not(:disabled) {
   font: 500 clamp(16px, 1.5vw, 22px) var(--mono);
   color: var(--red);
   text-decoration: line-through #ff5d7a99;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .lm-words .d-ok,
 .lm-words .d-bad,
@@ -1675,17 +1754,7 @@ button.lm-relic:hover:not(:disabled) {
   text-underline-offset: 6px;
 }
 .lm-line.shake {
-  animation: lm-shake-c 0.3s;
-}
-@keyframes lm-shake-c {
-  20%,
-  60% {
-    transform: translateX(calc(-50% - 6px));
-  }
-  40%,
-  80% {
-    transform: translateX(calc(-50% + 6px));
-  }
+  animation: lm-shake 0.3s;
 }
 /* Short notes stay separate from the answer and never resize the prompt. */
 .lm-notes {
@@ -1732,16 +1801,10 @@ button.lm-relic:hover:not(:disabled) {
   z-index: 4;
 }
 .lm-fightpage .lm-explain {
-  position: fixed;
-  left: 50%;
-  top: calc(62vh + 92px);
-  transform: translateX(-50%);
-  width: min(640px, 80vw);
-  z-index: 4;
+  width: min(640px, 100%);
+  margin: 0 auto;
+  overflow-wrap: anywhere;
   animation: lm-in 0.3s;
-  max-height: calc(38vh - 154px);
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .lm-fightpage .lm-keys {
   position: fixed;
@@ -1791,14 +1854,12 @@ button.lm-relic:hover:not(:disabled) {
 
 /* tips */
 .lm-tip {
-  position: fixed;
-  left: 50%;
-  bottom: 70px;
-  transform: translateX(-50%);
+  margin: 0 auto 10px;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: min(620px, 90vw);
+  max-width: min(620px, 100%);
+  width: max-content;
   padding: 12px 18px;
   border-radius: 14px;
   background: #fff3c4;
@@ -2132,10 +2193,6 @@ button.lm-relic:hover:not(:disabled) {
 
 /* small screens: the map fits */
 @media (max-height: 760px) {
-  .lm-map {
-    --cell: clamp(42px, 7vh, 62px);
-    gap: 10px;
-  }
   .lm-mapwrap {
     padding: 14px 22px;
     gap: 10px;
@@ -2152,9 +2209,6 @@ button.lm-relic:hover:not(:disabled) {
   .lm-plate {
     top: calc(50% - 185px);
   }
-  .lm-fightpage .lm-explain {
-    top: calc(62vh + 70px);
-  }
 }
 @media (max-width: 1150px) {
   #view-lumen[data-mode='fight'] .lm-hud {
@@ -2170,30 +2224,21 @@ button.lm-relic:hover:not(:disabled) {
   }
 }
 @media (max-width: 1099px) {
-  #view-lumen[data-mode='fight'] .lm-tip {
-    bottom: 42vh;
+  .lm-deck {
+    grid-template-columns: 1fr;
+  }
+  .lm-response {
+    inset-inline: 4vw;
   }
   .lm-support {
-    position: fixed;
-    left: 50%;
-    top: calc(62vh + 72px);
-    transform: translateX(-50%);
-    z-index: 4;
-    width: min(74vw, 680px);
-    max-height: calc(38vh - 134px);
+    max-width: 680px;
+    margin: 0 auto;
     display: grid;
     gap: 8px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .lm-line.wrong + .lm-support {
-    top: calc(62vh + 94px);
-    max-height: calc(38vh - 156px);
   }
   .lm-support .lm-notes,
   .lm-support .lm-explain {
     position: static;
-    transform: none;
     width: 100%;
     max-height: none;
     overflow: visible;
@@ -2210,9 +2255,6 @@ button.lm-relic:hover:not(:disabled) {
   }
   .lm-hud-l:has(.lm-reset) .lm-where {
     display: none;
-  }
-  .lm-support {
-    width: 92vw;
   }
   .lm-fightpage .lm-plate,
   .lm-fightpage .lm-q + .lm-plate {
@@ -2377,7 +2419,7 @@ button.lm-relic:hover:not(:disabled) {
 .lm-tide {
   grid-column: 1 / -1;
   display: flex;
-  gap: 26px;
+  gap: 10px 24px;
   flex-wrap: wrap;
   padding-top: 14px;
   border-top: 1px solid var(--hair);
@@ -2387,6 +2429,7 @@ button.lm-relic:hover:not(:disabled) {
 }
 .lm-tide > span {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -2435,11 +2478,17 @@ button.lm-relic:hover:not(:disabled) {
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-.lm-diver kbd {
-  font: 700 10.5px var(--mono);
-  padding: 4px 7px;
-  border-radius: 6px;
+.lm-diver .lm-diver-arrow {
+  font: 700 16px var(--mono);
+  padding: 4px;
+  min-height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
   border: 1px solid #ffffff33;
+}
+.lm-diver-arrow:hover {
+  border-color: var(--ice);
+  background: #89f4ea1a;
 }
 .lm-diver.locked b,
 .lm-diver.locked .lm-ico {
@@ -2505,7 +2554,7 @@ button.lm-relic:hover:not(:disabled) {
 }
 
 .lm-intro .lm-row {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .lm-intro .lm-ghost {
   padding: 12px 18px;
@@ -2767,3 +2816,41 @@ button.lm-relic:hover:not(:disabled) {
 @media (prefers-reduced-motion: reduce) { .pk-pack, .pk-foil { animation: none; } .pk-flip { animation-duration: .01s; } }
 
 .lm-s-pack .pk-go { align-self: center; }
+
+@media (max-width: 720px) {
+  .lm-top { flex-wrap: wrap; gap: 14px; padding-top: 16px; }
+  #view-lumen .lm-nav { gap: 6px; justify-content: flex-start; }
+  .lm-nav .lm-btn.small { padding-inline: 10px; font-size: 13px; gap: 5px; }
+  .lm-nav .lm-btn .lm-ico { width: 15px; }
+  .lm-copy { text-shadow: 0 1px 5px #031426; }
+  .lm-plate { background: #031426b8; padding: 6px 10px; border-radius: 12px; }
+  .lm-intro { padding-top: 4vh; }
+  .lm-deck { padding: 16px; margin-top: 20px; }
+  .lm-deckstats { gap: 16px; }
+  .lm-subj { padding: 8px; }
+  .lm-subj b { font-size: 12px; }
+  .lm-mapwrap { width: 100%; padding: 12px 8px; gap: 10px; }
+  .lm-map { padding: 4px; --cell: min(56px, (100vw - 2 * var(--gutter) - 40px) / var(--w) - var(--gap)); }
+  .lm-mapinfo { padding: 10px 12px; gap: 8px; font-size: 12.5px; border-radius: 16px; }
+  .lm-legend { display: none; }
+  .lm-diver { gap: 6px; }
+  .lm-diver .lm-dots { display: none; }
+  .lm-tip { padding: 8px 12px; font-size: 13px; }
+  .lm-fightpage .lm-plate.is-boss > b { font-size: 17px; }
+  .lm-words { font-size: 22px; }
+  .lm-keys { text-align: center; }
+  .lm-q .lm-tag { font-size: 10.5px; letter-spacing: .1em; }
+  .lm-hud-l, .lm-hud-r { gap: 8px; }
+}
+@media (max-width: 400px) {
+  .lm-subjects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 365px) {
+  .lm-nav .lm-btn .lm-ico { display: none; }
+  .lm-nav .lm-btn.small { padding-inline: 8px; }
+  .lm-where span { font-size: 9px; }
+  .lm-hud-l .lm-btn.small { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-tag { opacity: 1; }
+}

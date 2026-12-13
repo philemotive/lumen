@@ -91,9 +91,14 @@ const LumenScene = (() => {
         back = O.sea(w, h, S.seed % 7, S.hue);
       }
       // the beat of the groove makes the water breathe a little
-      const beat = typeof GR !== 'undefined' && GR.on && GR.lastBeat ? max(0, 1 - (performance.now() - GR.lastBeat) / 260) : 0;
-      lightShown += ((S.light ?? 1) - lightShown) * 0.06;
-      bloomK += ((bloomOn || S.bloom ? 1 : 0) - bloomK) * 0.05;
+      const beat = !still && typeof GR !== 'undefined' && GR.on && GR.lastBeat ? max(0, 1 - (performance.now() - GR.lastBeat) / 260) : 0;
+      if (still) {
+        motes.length = rings.length = sparks.length = shards.length = 0;
+        shake = flash = hurtFx = diveFx = lunge = hit = orbHide = orbPulse = 0;
+        comet = null;
+      }
+      lightShown += ((S.light ?? 1) - lightShown) * (still ? 1 : 0.06);
+      bloomK += ((bloomOn || S.bloom ? 1 : 0) - bloomK) * (still ? 1 : 0.05);
       c.save();
       if (shake > 0.01 && !still) c.translate((Math.random() - 0.5) * shake * 18 * u, (Math.random() - 0.5) * shake * 14 * u);
       const zoom = diveFx > 0 ? 1 + diveFx * 0.18 : 1;
@@ -115,7 +120,7 @@ const LumenScene = (() => {
       }
       // the creature
       const foe = S.foe;
-      foeShown += ((foe ? 1 : 0) - foeShown) * 0.07;
+      foeShown += ((foe ? 1 : 0) - foeShown) * (still ? 1 : 0.07);
       if (foe && foeShown > 0.02) {
         const big = foe.boss ? 1.32 : 1;
         const base = (narrow ? min(w / 900, h / 1300) : u) * (foe.v === 4 ? 0.82 : foe.v === 3 ? 0.9 : 1.04) * big;
@@ -270,7 +275,7 @@ const LumenScene = (() => {
       const P = S.orb;
       const color = P?.color || S.color;
       const target = P && (P.phase === 'ask' || P.phase === 'retype') ? 1 - Math.exp(-(P.n || 0) / 6) : 0;
-      orbE += (target - orbE) * 0.18;
+      orbE += (target - orbE) * (reduced.matches ? 1 : 0.18);
       orbPulse *= 0.86;
       orbHide = max(0, orbHide - 0.02);
       const ox = orbPos[0] + sin(t * 0.9) * 4 * u,

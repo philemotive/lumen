@@ -34,7 +34,7 @@ function gmDayRec() {
 // and the due pause still keep half learned cards from piling up
 const GM_NEW_DAY_TOP = 15;
 function gmDayMax() {
-  const T = gmDayRec(), q = T.q || 0, ok = T.ok || 0;
+  const T = gmDayRec(), q = T.q || 0, ok = (T.ok || 0) - (T.helped || 0);
   const extra = q >= 20 && ok / q >= 0.9 ? Math.floor(ok / 25) : 0;
   return Math.min(GM_NEW_DAY_TOP, GM_NEW_DAY + extra);
 }

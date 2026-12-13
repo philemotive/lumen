@@ -39,7 +39,7 @@ const Lumen = (() => {
     lure: ['Lantern lure', 'lamp', '+3 max light, and fills it', 'common'],
     organ: ['Electric organ', 'bolt', 'Clean strikes deal +1 damage', 'common'],
     bloom: ['Glow bloom', 'leaf', 'Every third clean strike heals 1 light', 'common'],
-    echo: ['Echo shell', 'sonar', 'Your first flare in each room costs no damage', 'common'],
+    echo: ['Echo shell', 'sonar', 'The first lantern hint in each room is free', 'common'],
     diver: ['Pearl diver', 'pearl', '+1 pearl for every creature you clear', 'common'],
     remora: ['Remora', 'heart', '+1 light after every room you clear', 'common'],
     slack: ['Slack tide', 'clock', 'A surge needs 25% less speed', 'common'],
@@ -77,8 +77,8 @@ const Lumen = (() => {
     boss: ['Guardian', 'crown', 'The guardian of this floor. Beat it to dive deeper'],
     wreck: ['Wreck', 'anchor', 'A sunken wreck: take one of two adaptations'],
     shop: ['Hermit', 'shell', 'The hermit crab trades adaptations and light for pearls'],
-    pocket: ['Air pocket', 'bubble', 'Breathe: say what three commands do, refill light'],
-    discover: ['New species', 'spark', 'A new command to learn. Read it, type it twice'],
+    pocket: ['Air pocket', 'bubble', 'Choose the correct answers to refill your light'],
+    discover: ['New species', 'spark', 'Copy a new answer, then try it from memory'],
     secret: ['Grotto', 'q', 'A hidden grotto'],
     echo: ['Echo', 'ghost', 'A command you missed, back as a ghost. Recall it clean: +2 light'],
     shoal: ['Shoal', 'school', 'An elite pack: creatures back to back. Break it clean for a reward'],
@@ -142,19 +142,28 @@ const Lumen = (() => {
   const micro = (s, cls = '') => el('div', 'lm-micro ' + cls, s);
 
   /* ------------------------------------------------------------------ state */
-  let root, ui, stage, canvas, mode = 'lobby', Q = null, busy = false, overlay = null, learnedNote = null, overAt = 0;
+  let root, ui, stage, canvas, mode = 'lobby', Q = null, busy = false, overlay = null, overAt = 0;
+  // Leaving the stage invalidates pending transitions. The save owns
+  // unfinished strikes, so an old animation can never advance a new fight.
+  let session = 0;
+  function later(fn, ms) {
+    const active = session;
+    setTimeout(() => { if (session === active) fn(); }, ms);
+  }
   // one-time tips, in the moment they matter (instead of a manual up front)
   function tip(id, text) {
     const S = L();
     if (S.seen['tip_' + id] || !ui) return;
-    S.seen['tip_' + id] = 1;
-    save();
-    setTimeout(() => {
-      if (!ui) return;
+    const prompt = Q, phase = Q?.phase;
+    later(() => {
+      const line = ui?.querySelector('.lm-line');
+      if (!line || overlay || Q !== prompt || Q?.phase !== phase) return;
+      S.seen['tip_' + id] = 1;
+      save();
       ui.querySelector('.lm-tip')?.remove();
       const t = el('div', 'lm-tip');
       t.append(ico('lamp'), el('span', '', text));
-      ui.append(t);
+      line.after(t);
       setTimeout(() => t.classList.add('out'), 5200);
       setTimeout(() => t.remove(), 6000);
     }, 500);
@@ -174,16 +183,24 @@ const Lumen = (() => {
 
   /* ------------------------------------------------------------------ cards */
   const txt = (c) => relayKeys(c).replace(/<C-(.)>/g, 'C-$1 ').replace(/<Space>/g, 'Space').replace(/<Esc>/g, 'Esc').trim();
+  const MAX_ANSWER = 90;
   function valid(c) {
     if (!c) return false;
-    const t = txt(c);
-    return t.length > 0 && t.length <= 46 && !/[\n\t]/.test(t) && !(gmState().noask || {})[c.id] && !GM_NOT_A_QUESTION.has(c.keys);
+    const t = txt(gmDiveCard(c));
+    return t.length > 0 && t.length <= MAX_ANSWER && !/[\n\t]/.test(t) && !(gmState().noask || {})[c.id] && !GM_NOT_A_QUESTION.has(c.keys);
   }
   const pool = () => gmLevelPool(null).filter(valid);
   const norm = (s) => String(s).trim().replace(/\s+/g, ' ');
+  // These prompts specifically request the mapping.
+  const MAPPING_ONLY = new Set([']b', '[b', 'ZZ', 'ZQ']);
+  function spellings(c) {
+    const keys = [c.keys, ...(c.altKeys || [])];
+    if (c.deck === 'nvim' && c.ctx === 'normal' && typeof gmSameKeys === 'function' &&
+        !MAPPING_ONLY.has(c.keys)) keys.push(...gmSameKeys(c.keys));
+    return [...new Set(keys.map(keys => txt({ ...c, keys })))];
+  }
   function correct(c, typed) {
-    const keys = [c.keys].concat(c.altKeys || []);
-    if (keys.some((k) => norm(txt(Object.assign({}, c, { keys: k }))) === norm(typed))) return true;
+    if (spellings(c).some(k => norm(k) === norm(typed))) return true;
     if (c.raw) {
       try {
         return gmWrittenOk(c, typed);
@@ -195,14 +212,17 @@ const Lumen = (() => {
   }
   // a card you have never answered is taught first (shown, typed once), never asked blind
   const unseen = (c) => !gmMem(c.id) && !gmLrnOf(c.id);
+  function solutionPattern(c) {
+    const answers = [...new Set([...spellings(c), c.keys, ...(c.altKeys || [])])].filter(Boolean).map(escRe);
+    return new RegExp('(^|\\W)(' + answers.join('|') + ')(?=\\W|$)', c.raw ? 'i' : '');
+  }
   // Use graded attempts, including misses. Copying a new card costs no attempt.
   function learningNotes(c) {
     if ((gmMem(c.id)?.n || 0) >= 3) return null;
     if (c.quiz) return c.quiz.notes;
 
     // A use case or a related command can itself contain the answer.
-    const answers = [txt(c), c.keys, ...c.altKeys].filter(Boolean).map(escRe);
-    const solution = new RegExp('(^|\\W)(' + answers.join('|') + ')(?=\\W|$)', c.raw ? 'i' : '');
+    const solution = solutionPattern(c);
     const safe = s => s && !solution.test(s);
     const deck = DECKS[c.deck], unit = deck.units[c.unit]?.name;
     const story = window.TA_WORLD?.[c.deck]?.[unit];
@@ -228,11 +248,24 @@ const Lumen = (() => {
   function nextCard(foe, all = pool()) {
     const R = run();
     if (!all.length) return null;
-    const missing = all.filter(c => !foe.answers.includes(c.deck));
-    if (missing.length) all = missing;
+    // A telegraphed Mimic reserves its actual target, even on a one-turn
+    // charge. Subject coverage still gates the last hit.
+    if (foe.move === 'mimic' && !foe.mimicAsked) {
+      const target = all.find(c => c.id === foe.mimicId);
+      if (target) {
+        foe.mimicAsked = true;
+        return target;
+      }
+      foe.move = null;
+    }
     // After studying a new subject, give the player a chance to recall it
     // before introducing another new card from that same subject.
-    if (foe.studied) all = all.filter(c => !foe.studied[c.deck] || !needsTeach(c));
+    const missing = all.filter(c => !foe.answers.includes(c.deck));
+    if (missing.length) all = missing;
+    if (foe.studied) {
+      const ready = all.filter(c => !foe.studied[c.deck] || !needsTeach(c));
+      if (ready.length) all = ready;
+    }
     const recent = new Set(R.recent || []);
     const back = (R.revenge || []).find((x) => x.at <= R.picks && all.some((c) => c.id === x.id) && !recent.has(x.id));
     if (back) {
@@ -240,14 +273,6 @@ const Lumen = (() => {
       const c = gmCard(back.id);
       if (c) R.backId = c.id;
       return c;
-    }
-    // a guardian's mimic: your own miss comes back as the attack
-    if (foe && foe.move === 'mimic' && !foe.mimicId) {
-      const ids = [...new Set((R.stats.miss || []).concat((R.revenge || []).map((x) => x.id)))].filter((id) => all.some((c) => c.id === id));
-      if (ids.length) {
-        foe.mimicId = pick(ids);
-        return gmCard(foe.mimicId);
-      }
     }
     // a workflow guardian: the step of this phase, then something else, then the step again
     if (foe && foe.chain && foe.phase < foe.chain.length) {
@@ -260,6 +285,9 @@ const Lumen = (() => {
     }
     let cand = all.filter((c) => !recent.has(c.id));
     if (!cand.length) cand = all;
+    // Theme preferences should never crowd out a scheduled question.
+    const due = cand.filter((c) => gmReady(c) >= 1);
+    if (due.length) cand = due;
     // a kindred shoal: commands that look alike, from one family
     if (foe && foe.kin) {
       const kin = cand.filter((c) => c.deck === foe.kin[0] && (!foe.kin[1] || c.cat === foe.kin[1]));
@@ -270,8 +298,6 @@ const Lumen = (() => {
       const other = cand.filter((c) => c.deck !== R.lastDeck);
       if (other.length) cand = other;
     }
-    const due = cand.filter((c) => gmReady(c) >= 1);
-    if (due.length) cand = due;
     const deck = foe?.deck;
     const i = gmPickW(cand, (c) => gmCardWeight(c) * (deck && c.deck === deck ? 2.4 : 1) + 0.0001);
     return cand[i];
@@ -288,21 +314,34 @@ const Lumen = (() => {
     const C = gmState(),
       R = run();
     const before = stars(c);
-    const wasDue = gmReady(c) >= 1 || !!gmLrnOf(c.id);
-    const s0 = gmMem(c.id)?.s || 0;
+    const memory = gmMem(c.id);
+    const wasDue = !!memory && gmReady(c) >= 1;
+    const s0 = memory?.s || 0;
     // the week: every due card you attempt counts, right or wrong (an honest miss is never worse than a dodge)
-    if (wasDue) weekRec().due++;
-    if (right && gmReady(c) < 1 && !gmLrnOf(c.id)) {
-      // not due yet: practice. it counts for spacing, not for the memory or the daily goal
+    const week = diveDay();
+    if (wasDue) week.due++;
+    // A copy has no memory yet. Its first real answer always starts learning.
+    // Early repetitions advance the question clock without postponing the
+    // scheduled question or awarding another step. A miss still counts.
+    if (right && memory && !wasDue) {
       C.qn = (C.qn || 0) + 1;
-      C.lastQ = C.lastQ || {};
-      C.lastQ[c.id] = C.qn;
-      save();
       return;
     }
-    const box0 = gmBox(c),
-      fading = right && gmMem(c.id) && !gmLrnOf(c.id) && gmReady(c) >= 1;
+    const box0 = gmBox(c), fading = right && wasDue && !memory.lrn;
     gmPaceLog(c, {}, right, helped);
+    if (right && helped) {
+      const T = gmDayRec();
+      T.helped = (T.helped || 0) + 1;
+      // Recognizing the answer with a hint is not delayed-recall evidence.
+      // Keep the scheduled review open without raising stability or unlocking a variant.
+      if (fading) {
+        gmDayAnswer(true);
+        memory.lastCue = gmNow();
+        C.qn = (C.qn || 0) + 1;
+        (C.lastQ ||= {})[c.id] = C.qn;
+        return;
+      }
+    }
     gmGrade(c.id, right, helped, !!sure && !helped, true);
     gmFinishUp(c.id);
     if (right) {
@@ -315,11 +354,11 @@ const Lumen = (() => {
         T.saved = (T.saved || 0) + 1;
         gmQuest('saved', 1);
         if (R) R.stats.saved = (R.stats.saved || 0) + 1;
-        weekRec().saves++;
+        week.saves++;
       }
-      if (Q && Q.back) {
+      if (Q?.back && !helped) {
         gmQuest('fixed', 1);
-        weekRec().saves++;
+        if (!fading) week.saves++;
       }
       if (sure && !helped) L().betsWon = (L().betsWon || 0) + 1;
       if (!helped && wasDue) {
@@ -332,14 +371,13 @@ const Lumen = (() => {
           R.stats.rested = (R.stats.rested || 0) + 1;
           R.pearls++;
           if (fading) heal(1);
-          setTimeout(() => flashText('Rested  ·  +1 pearl', 'gold'), 520);
+          later(() => flashText('Rested  ·  +1 pearl', 'gold'), 520);
         }
         rollLuminous(c);
       }
     }
     // the bestiary: a species that grew this dive
     if (R && stars(c) > before) (R.stats.evolved ||= []).push([c.id, before, stars(c)]);
-    save();
   }
   // new species do not wait for a dead end on the map: when there is room, one swims up after a cleared
   // fight, at most one every NEW_EVERY answers, and only while this floor has no open discovery left
@@ -399,7 +437,7 @@ const Lumen = (() => {
       if (after > before) (R.lvups ||= []).push([d, after]);
     }
     // the drop rises from the orb after the volley
-    setTimeout(() => xpDrop('+' + n + ' ' + TOPIC[d]), 380);
+    later(() => xpDrop('+' + n + ' ' + TOPIC[d]), 380);
   }
   function xpDrop(text) {
     if (!ui) return;
@@ -407,15 +445,45 @@ const Lumen = (() => {
     ui.append(x);
     setTimeout(() => x.remove(), 1300);
   }
-  // level ups wait for the end of the room: one quiet ding, one line
-  function flushLevelUps() {
-    const R = run();
-    if (!R || !R.lvups || !R.lvups.length) return;
-    const ups = R.lvups.splice(0);
-    const big = ups.some(([, l]) => l % 10 === 0);
-    showBanner(ups.map(([d, l]) => TOPIC[d] + ' ' + l).join('  ·  '), big ? 'Milestone' : 'Level up');
-    snd.ding(big);
-    stage?.ring(0.6, '#ffd36e', true);
+  // Keep the payout on the map or the pack, including after a reload.
+  function roomSummary(R) {
+    const recap = el('div', 'lm-recap');
+    recap.setAttribute('role', 'status');
+    const last = R.lastRoom;
+    if (last) {
+      const gains = ['+' + last.pearls + ' pearls'];
+      if (last.relic) gains.push(RELICS[last.relic][0]);
+      for (const [d, level] of Object.entries(last.levels)) gains.push(TOPIC[d] + ' ↑ ' + level);
+      recap.append(el('b', '', gains.join('  ·  ')));
+    }
+    recap.append(dailyGoal());
+    const next = nextReview(pool());
+    if (next) recap.append(el('span', '', next));
+    return recap;
+  }
+  // Show a return time only when all active cards are waiting on a real
+  // interval. Learning steps and recent clues can also depend on question count.
+  function nextReview(cards) {
+    if (!cards.length || gmDayStartLeft()) return '';
+    let at = Infinity;
+    for (const card of cards) {
+      const m = gmMem(card.id);
+      if (!m || m.lrn || m.lastCue || (m.s < 1 && !(m.sp === 0 && m.s >= 0.8))) return '';
+      at = Math.min(at, m.t + m.s * GM_DAY);
+    }
+    if (!Number.isFinite(at) || at <= gmNow()) return '';
+    return 'Caught up · next review ' + new Date(Math.ceil(at / 60000) * 60000).toLocaleString('en', {
+      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    });
+  }
+  function dailyGoal() {
+    const n = gmDayRec().q || 0, done = n >= GM_DAY_GOAL;
+    const goal = el('div', 'lm-goal' + (done ? ' done' : ''));
+    goal.append(el('span', '', done ? 'Daily goal met' : 'Today'), el('i'),
+      el('span', '', (done ? n : n + '/' + GM_DAY_GOAL) + ' graded answers'));
+    goal.style.setProperty('--progress', Math.min(1, n / GM_DAY_GOAL));
+    goal.title = 'First recalls, mistakes and scheduled reviews count. Study, corrections and early repeats do not add credit.';
+    return goal;
   }
 
   // REST (wow): time away fills a reserve. clean recalls of DUE cards spend it for a pearl each. a gap under
@@ -425,14 +493,14 @@ const Lumen = (() => {
     if (!S.lastEnd) return 0;
     const h = (Date.now() - S.lastEnd) / 3.6e6;
     if (h < 6) return 0;
-    const due = pool().filter((c) => gmReady(c) >= 1).length;
+    const due = pool().filter(c => !unseen(c) && gmReady(c) >= 1).length;
     return Math.min(8, Math.floor(Math.min(24, h) / 3), Math.max(0, due));
   }
 
   // THE WEEK (wow): a tidepool with three slots, and one gentle current that changes the dive
   const weekNo = () => Math.floor((gmDayNow() + 3) / 7);
   const CURRENTS = {
-    mixed: ['Mixed shoal', 'Two cards in a row never come from the same subject. Interleaving.'],
+    mixed: ['Mixed shoal', 'Switch subjects between turns whenever the schedule allows.'],
     undertow: ['Undertow', 'Misses come back sooner. Echoes laid to rest heal +3.'],
     phosphor: ['Phosphor tide', 'A won bet deals +3 instead of +2. A lost bet still bites twice.'],
     overdue: ['Low tide', 'Overdue cards you recall clean strike twice as hard.'],
@@ -453,13 +521,18 @@ const Lumen = (() => {
     return S.week;
   }
   const slotsOf = (w) => (w.days.length >= 3 ? 1 : 0) + (w.due >= 30 ? 1 : 0) + (w.saves >= 8 ? 1 : 0);
+  function diveDay() {
+    const week = weekRec(), today = gmDayNow();
+    if (!week.days.includes(today)) week.days.push(today);
+    return week;
+  }
 
   // DIVERS (brotato): who you dive as. each one pays a different kind of recall, and wakes through learning
   const DIVERS = {
     pilot: ['Pilot', 'Plays it straight. The way the deep was meant.', '#7cf2de', () => true, ''],
     archivist: ['Archivist', 'Overdue cards hit +2. Max light −2.', '#ffd36e', () => pool().filter((c) => stars(c) >= 3).length >= 15, '15 species at 3★'],
     echo: ['Echo-walker', 'Echoes heal 4, a recall after a miss strikes for 2. Max light 10.', '#c9b8ff', () => (L().echoesRested || 0) >= 8, 'lay 8 echoes to rest'],
-    free: ['Free-diver', 'No lantern. A won bet deals +4.', '#ffb791', () => (L().betsWon || 0) >= 25, 'win 25 bets'],
+    free: ['Free-diver', 'No lantern. A won bet deals +4.', '#ffb791', () => (L().betsWon || 0) >= 25, 'win 25 bets on graded recalls'],
   };
   const diver = () => run()?.diver || 'pilot';
   const isDiver = (k) => diver() === k;
@@ -467,7 +540,7 @@ const Lumen = (() => {
   // WORKFLOWS (wow phases): a zone guardian is a real task in steps. a chain only appears when every step is
   // a card in your deck. any of the spellings per step counts
   const CHAINS = [
-    ['Ship a feature', [['git switch -c feature', 'git checkout -b feature'], ['git add .', 'git add -A', 'git add notes.txt'], ['git commit -m "first commit"', 'git commit -am "fix typo"'], ['git push', 'git push -u origin main', 'git push --set-upstream origin main']]],
+    ['Commit a feature', [['git switch -c feature', 'git checkout -b feature'], ['git add .', 'git add -A', 'git add notes.txt'], ['git commit -m "first commit"', 'git commit -am "fix typo"']]],
     ['Resolve a merge', [['git merge feature'], ['git status', 'git diff'], ['git add notes.txt', 'git add .'], ['git merge --continue']]],
     ['A tmux session', [['tmux new -s work', 'tmux new-session -s work'], ['<C-b>%', '<C-b>"'], ['<C-b>d'], ['tmux attach -t work', 'tmux a -t work']]],
     ['Tidy a project', [['mkdir demo', 'mkdir -p src/utils'], ['touch notes.txt'], ['cp notes.txt backup.txt'], ['rm notes.txt']]],
@@ -488,7 +561,7 @@ const Lumen = (() => {
   function rollLuminous(c) {
     if (isLum(c) || stars(c) < 4 || Math.random() >= 1 / 64) return;
     (L().lum ||= {})[c.id] = 1;
-    setTimeout(() => {
+    later(() => {
       flashText('Luminous  ·  ' + txt(c) + ' glows for good', 'gold');
       snd.lum();
     }, 700);
@@ -520,7 +593,7 @@ const Lumen = (() => {
         for (let i = 0; i < k; i++) tone(r * Math.pow(2, SCALE[Math.min(SCALE.length - 1, i + Math.min(3, combo))] / 12), 0, 0.09, 'square', 0.03, 0.42 + i * 0.035);
         const end = 0.45 + k * 0.035;
         [0, 4, 7, 12].forEach((s, i) => tone(r * Math.pow(2, s / 12), 0, 0.35, 'triangle', 0.05, end + i * 0.04));
-        setTimeout(() => noise(0.2, 0.06, 4000), end * 1000);
+        later(() => noise(0.2, 0.06, 4000), end * 1000);
       } catch {}
     },
     bite() {
@@ -647,16 +720,20 @@ const Lumen = (() => {
   /* ------------------------------------------------------------------ the run */
   function start() {
     const S = L();
-    if (pool().length < 3) {
-      // a brand new deck: the first species are waiting in their rooms. a few starters so a dive can begin
-      const first = gmNextNew(GM_DECKS.length).filter(valid).slice(0, GM_DECKS.length - pool().length);
-      if (first.length) gmRunAddCards(null, first);
-      if (pool().length < 3) {
-        toast('Lumen needs at least 3 commands in your deck. Learn a few in a subject first.');
+    if (run()) return resume();
+    const dv = DIVERS[S.diver] ? S.diver : 'pilot';
+    if (!DIVERS[dv][3]()) return flashText('That diver still sleeps. Use ← or → to choose another.');
+    const n = pool().length;
+    if (n < 3) {
+      const C = gmState(), waiting = C.pending.map(gmCard).filter(c => valid(c) && !C.intro.includes(c.id));
+      const first = gmDayBlock() ? [] : waiting.concat(gmNextNew(GM_DECKS.length).filter(valid).slice(0, gmNewRoom()))
+        .slice(0, Math.min(gmDayStartLeft(), GM_DECKS.length - n));
+      if (n + first.length < 3) {
+        toast('A dive needs 3 active commands. Resume paused cards or come back when new cards open.');
         return;
       }
+      gmRunAddCards(null, first);
     }
-    const dv = S.diver && DIVERS[S.diver] && DIVERS[S.diver][3]() ? S.diver : 'pilot';
     let max = 12 + (gear('suit') ? 3 : 0) + (S.boon === 'light' ? 3 : 0);
     if (dv === 'archivist') max -= 2;
     if (dv === 'echo') max = Math.min(max, 10);
@@ -667,8 +744,7 @@ const Lumen = (() => {
     if (gear('lamp')) gain(rollRelic(null));
     if (S.boon && S.boon !== 'light') gain(S.boon);
     S.boon = null;
-    const W = weekRec();
-    if (!W.days.includes(gmDayNow())) W.days.push(gmDayNow());
+    diveDay();
     S.run.echoes = (S.haunt || []).map((id) => ({ id, f: 0 }));
     S.haunt = [];
     S.runs++;
@@ -678,6 +754,7 @@ const Lumen = (() => {
   function newFloor(first) {
     const R = run();
     R.map = genMap(R);
+    R.lastRoom = null;
     R.cleared = 0;
     R.foe = null;
     Q = null;
@@ -686,8 +763,6 @@ const Lumen = (() => {
     save();
     paint();
     music(false);
-    const z = zoneOf(R.floor);
-    if (first || (R.floor - 1) % 3 === 0) showBanner(z.name, 'Floor ' + R.floor + '  ·  ' + depthOf(R).toLocaleString('en') + ' m');
   }
   function rollRelic(tier) {
     const R = run();
@@ -716,10 +791,11 @@ const Lumen = (() => {
     R.light = Math.min(R.max, R.light + n);
     return R.light - before;
   }
+  const biteCost = n => has('shell') ? Math.max(1, n - 1) : n;
   // a bite: returns true when the dive is over
   function hurt(n) {
     const R = run();
-    if (has('shell')) n = Math.max(1, n - 1);
+    n = biteCost(n);
     R.light -= n;
     stage?.hurt(Math.min(1.4, 0.5 + n * 0.18));
     snd.bite();
@@ -824,7 +900,7 @@ const Lumen = (() => {
         // The entire card id follows the prefix, including colons in the id and code.
         const id = t0.slice('echo:'.length);
         r.card = id;
-        R.echoes = R.echoes.filter((x) => x.id !== id);
+        // Keep unresolved echoes through a skipped floor or a guided answer.
       }
     }
     // the grotto: an empty spot touching as many rooms as possible
@@ -902,9 +978,9 @@ const Lumen = (() => {
       goRoom(mk(x, y));
       return;
     }
-    flashText('Only rock');
     save();
     paint();
+    flashText('Only rock');
   }
   function nope() {
     const b = $('.lm-room.cur', ui);
@@ -943,10 +1019,9 @@ const Lumen = (() => {
     veil: ['Ink veil', 'The lantern is sealed · clean answers +1 pearl', 'Ink veil seals your lantern until it strikes. Every clean answer under it pays a pearl.'],
     mimic: ['Mimic', 'Your own miss comes back · recall it to parry', 'Mimic: the guardian attacks with a command you missed. Recall it clean and the strike is parried back.'],
   };
-  let lastStep = false;
   function phaseBreak(foe) {
     const n = foe.chain.length;
-    setTimeout(() => {
+    later(() => {
       showBanner('Phase ' + (foe.phase + 1) + ' of ' + n, foe.chainName);
       snd.phase();
       stage?.hurt(0.25);
@@ -960,11 +1035,10 @@ const Lumen = (() => {
     if (R.bloomLeft > 0 || (R.bloom || 0) >= 10) return;
     R.bloom = (R.bloom || 0) + 1;
     if (R.bloom === 10) {
-      setTimeout(() => {
+      later(() => {
         flashText('Bloom is ready  ·  press ↓', 'gold');
         snd.ready();
       }, 650);
-      tip('bloom', 'Bloom is charged. Press the down arrow: your next three answers strike twice as hard and each clean one dazzles. A miss ends it.');
     }
   }
   function startBloom() {
@@ -974,10 +1048,10 @@ const Lumen = (() => {
     R.bloomLeft = 3;
     snd.bloomIn();
     stage?.bloom(true);
-    flashText('Bloom', 'big');
     grooveSet(5);
     save();
     paint();
+    flashText('Bloom', 'big');
   }
   function endBloom(fizzle) {
     const R = run();
@@ -993,6 +1067,7 @@ const Lumen = (() => {
   function shoal(key) {
     const R = run(),
       all = pool();
+    if (!all.length) return noCards();
     const misses = [...new Set((R.stats.miss || []).concat((R.echoes || []).map((x) => x.id)))].filter((id) => all.some((c) => c.id === id));
     const fams = {};
     for (const c of all) (fams[c.deck + '|' + (c.cat || '')] ||= []).push(c);
@@ -1014,11 +1089,11 @@ const Lumen = (() => {
       z = zoneOf(f);
     if (pack && pack.affix === 'haunted') echoId = pack.ids[(pack.n - 1) % pack.ids.length];
     const echoCard = echoId && gmCard(echoId);
-    const echo = valid(echoCard);
+    const echo = valid(echoCard) && pool().some(c => c.id === echoId);
     const answers = pack?.n > 1 ? R.foe.answers || [] : [];
     const studied = pack?.n > 1 ? R.foe.studied || {} : {};
     const first = echo ? echoCard : nextCard({ kin: pack?.kin, answers, studied });
-    if (!first) return;
+    if (!first) return noCards();
     const deck = boss ? null : first.deck;
     const v = boss ? z.bossV : DECK_V[first.deck] ?? 0;
     const late = Math.max(0, f - 10);
@@ -1042,25 +1117,31 @@ const Lumen = (() => {
     R.foe = { key, boss, lum: !boss && isLum(first), pack: pack || null, kin: pack?.kin || null, chain: chain ? chain.ids : null, chainName: chain?.name, phase: 0, move: null, counter: 0, echo: echo && !pack ? echoId : null, v, deck, name: sent(name), hp, max: hp, charge, chargeMax: charge, dmg, traits, color: boss ? '#ffd36e' : echo ? '#c9b8ff' : VO[v][3], q: { id: first.id, fresh: true }, scalesUsed: false, cleanN: 0, surged: false, rhythm: false };
     R.foe.answers = answers;
     R.foe.studied = studied;
+    if (pack?.n > 1) {
+      R.foe.lanternUsed = pack.lanternUsed;
+      R.foe.scalesUsed = pack.scalesUsed;
+      R.foe.rhythm = pack.rhythm;
+    }
     if (pack) R.foe.name = sent((pack.affix === 'haunted' ? 'Haunted ' : 'Kindred ') + FOES[v].toLowerCase());
     mode = 'fight';
     save();
     snd.start();
     music(boss);
     if (R.foe.chain) {
+      R.foe.max = R.foe.hp = Math.max(R.foe.hp, chain.ids.length * 6);
       R.foe.lastStep = true;
       R.foe.q = { id: R.foe.chain[0], fresh: true };
     }
     ask(R.foe.chain ? gmCard(R.foe.chain[0]) : first, false);
     if (boss && chain) {
-      // the workflow sets the health: one segment per step
-      R.foe.max = R.foe.hp = Math.max(R.foe.hp, chain.ids.length * 6);
-      R.foe.name = sent(z.boss);
       showBanner(chain.name, 'Guardian of floor ' + f + '  ·  ' + chain.ids.length + ' phases');
     } else if (boss) showBanner(R.foe.name, 'Guardian of floor ' + f);
     else if (pack && pack.n === 1) showBanner(pack.affix === 'haunted' ? 'A haunted shoal' : 'A kindred shoal', pack.affix === 'haunted' ? 'Your misses lead the pack' : 'Commands that look alike. Tell them apart');
     else if (echo) showBanner('An echo returns', 'You missed this one');
-    tip('first', 'Read the task, type the command from memory, Enter strikes. Nothing on screen gives the answer away.');
+  }
+  function noCards() {
+    toLobby();
+    toast('Your dive is saved. Resume a paused card to continue.');
   }
   // a question. resumed: the same card again after a reload or a pause (no free skips)
   function ask(c, resumed) {
@@ -1074,20 +1155,28 @@ const Lumen = (() => {
     if (foe.chain?.slice(foe.phase).some(id => !all.some(card => card.id === id))) foe.chain = null;
     const current = c || all.find(card => card.id === foe.q?.id);
     c = gmDiveCard(valid(current) ? current : nextCard(foe, all));
-    if (!c) return;
+    if (!c) return noCards();
     const fresh = !resumed || foe.q?.fresh || foe.q?.id !== c.id;
     const phase = needsTeach(c) ? 'teach' : foe.q && foe.q.id === c.id && foe.q.phase === 'retype' ? 'retype' : 'ask';
-    const rd = gmReady(c);
-    Q = { c, text: txt(c), phase, typed: '', lantern: false, sure: false, tShown: performance.now(), t0: 0, pos: 0, hintAt: null, back: R.backId === c.id, emptyAt: 0, overdue: rd >= 1.5 && !!gmMem(c.id) && !gmLrnOf(c.id), due: rd >= 1 && !!gmMem(c.id) && !gmLrnOf(c.id) };
+    const rd = gmReady(c), m = gmMem(c.id), saved = fresh ? null : foe.q;
+    const shown = saved?.shown || Date.now();
+    Q = { c, text: txt(c), phase, typed: '', lantern: !!saved?.lantern, sure: false,
+      tShown: performance.now() - Math.max(0, Date.now() - shown), t0: 0, pos: 0, hintAt: null,
+      back: !!saved?.back || R.backId === c.id, emptyAt: 0, overdue: rd >= 1.5 && !!m && !m.lrn,
+      due: rd >= 1 && !!m && !m.lrn, practice: !!m && rd < 1 };
     Q.notes = learningNotes(c);
+    Q.clues = lanternLines(c, Q.notes);
     R.backId = null;
-    foe.q = { id: c.id, phase };
+    foe.q = { id: c.id, phase, shown, lantern: Q.lantern, back: Q.back };
     if (fresh) remember(c);
     busy = false;
     save();
     paint();
     if (phase === 'teach') tip('teach', 'Type the answer once while it is shown. Next time it comes from memory.');
-    if (foe.charge <= 1) tip('charge', 'The creature strikes after this answer. A clean recall dazzles it and buys a turn.');
+    else if (phase === 'ask' && foe.move && !L().seen.tip_move) tip('move', MOVES[foe.move][2]);
+    else if (phase === 'ask' && R.bloom >= 10 && !L().seen.tip_bloom) tip('bloom', 'Press ↓ to double your next three clean strikes. A miss ends Bloom.');
+    else if (phase === 'ask' && foe.charge <= 1) tip('charge', R.floor <= 3 ? 'A clean recall delays the next strike.' : 'A fast, clean recall delays the next strike.');
+    else if (phase === 'ask') tip('first', 'Type from memory, then press Enter to strike. Shift + Esc pauses at any time.');
   }
   // the difference: an alignment, so one missing letter does not paint the rest red
   function diffOf(typed, text) {
@@ -1112,25 +1201,27 @@ const Lumen = (() => {
     }
     return out.reverse();
   }
-  // the lantern (Tab): what the parts of the command MEAN, never a letter of it. costs 1 light
+  const lanternCost = R => R.light <= 1 || (has('echo') && !R.foe.lanternUsed) ? 0 : 1;
+  const betBonus = () => isDiver('free') ? 4 : cur('phosphor') ? 3 : 2;
   function lantern() {
     const R = run();
     if (!Q || Q.phase !== 'ask' || Q.lantern) return;
     if (isDiver('free')) return flashText('The free-diver dives without a lantern');
     if (R.foe?.move === 'veil') return flashText('Ink veil  ·  the lantern is sealed');
-    Q.lantern = true;
-    if (R.light > 1) R.light -= 1;
+    if (!Q.clues.length) return flashText('No extra clue for this card · no light spent');
+    R.light -= lanternCost(R);
+    R.foe.lanternUsed = true;
+    Q.lantern = R.foe.q.lantern = true;
     snd.flare();
     stage?.sparkAt(0, '#ffd36e');
     save();
     paint();
   }
-  function lanternLines(c) {
-    if (c.quiz) return [c.quiz.hint];
-    const out = [];
-    for (const [k, what] of c.parts || []) if (what) out.push(sent(what));
-    if (!out.length && c.w) out.push(sent(c.w));
-    return out.slice(0, 4);
+  function lanternLines(c, notes) {
+    const answer = solutionPattern(c);
+    const seen = new Set([c.desc, ...Object.values(notes || {})].filter(Boolean).map(sent));
+    const lines = c.quiz ? [c.quiz.hint] : [...(c.parts || []).map(p => p[1]), c.w];
+    return [...new Set(lines.filter(Boolean).map(sent))].filter(s => !seen.has(s) && !answer.test(s)).slice(0, 4);
   }
   function submit(sure) {
     const R = run(),
@@ -1142,9 +1233,10 @@ const Lumen = (() => {
       // a stray Enter does not cost a card: twice to see the answer
       if (Q.emptyAt && performance.now() - Q.emptyAt < 2200) return reveal();
       Q.emptyAt = performance.now();
-      flashText('Enter again to see the answer');
+      flashText('Enter again to reveal · counts as a miss' + (R.floor >= 3 && R.light > 1 ? ' · −1 light' : ''));
       return;
     }
+    sure = !!sure && !Q.lantern;
     const ok = correct(c, typed);
     R.stats.cards++;
     Q.sure = !!sure;
@@ -1156,10 +1248,10 @@ const Lumen = (() => {
       const surge = !helped && ms <= (1200 + 150 * typed.length) * (has('slack') ? 1.25 : 1);
       let dmg = helped ? 2 : 3;
       if (sure && !helped) {
-        dmg += isDiver('free') ? 4 : cur('phosphor') ? 3 : 2;
+        dmg += betBonus();
         R.stats.betsWon = (R.stats.betsWon || 0) + 1;
       }
-      if (!helped && isDiver('archivist') && Q.due) dmg += 2;
+      if (!helped && isDiver('archivist') && Q.overdue) dmg += 2;
       if (!helped) {
         R.combo++;
         R.best = Math.max(R.best, R.combo);
@@ -1185,14 +1277,16 @@ const Lumen = (() => {
         foe.counter++;
         if (foe.move === 'veil') {
           pearls(1);
-          setTimeout(() => flashText('Clean under the veil  ·  +1 pearl'), 400);
+          later(() => flashText('Clean under the veil  ·  +1 pearl'), 400);
         }
         if (foe.move === 'mimic' && c.id === foe.mimicId) foe.parry = true;
       }
       // a workflow step recalled clean breaks its segment
-      lastStep = !!(foe.chain && !helped && c.id === foe.chain[foe.phase]);
+      const step = !!(foe.chain && !helped && c.id === foe.chain[foe.phase]);
       grade(c, true, helped, sure);
+      if (!helped && R.stats.miss?.includes(c.id)) (R.stats.recovered ||= {})[c.id] = true;
       foe.answers.push(c.deck);
+      Q.result = helped ? 'Guided · retry later' : Q.practice ? 'Practice' : gmLrnOf(c.id) ? 'Recall ' + gmLrnOf(c.id).lrn.ok + '/' + GM_LRN_NEED : Q.due ? 'Reviewed' : 'Three recalls · review scheduled';
       Q.phase = 'done';
       foe.q = null;
       busy = true;
@@ -1212,28 +1306,32 @@ const Lumen = (() => {
       // an echo laid to rest: the missed command, recalled clean
       if (foe.echo === c.id && !helped) {
         const h0 = isDiver('echo') ? 4 : cur('undertow') ? 3 : 2;
-        healed += heal(h0);
+        const restored = heal(h0);
+        foe.echo = null;
+        const room = R.map?.rooms[foe.key];
+        if (room) room.rested = true;
         R.echoes = (R.echoes || []).filter((x) => x.id !== c.id);
         L().echoesRested = (L().echoesRested || 0) + 1;
-        setTimeout(() => flashText('Echo laid to rest  ·  +' + h0 + ' light', 'gold'), 300);
+        later(() => flashText('Echo laid to rest' + (restored ? '  ·  +' + restored + ' light' : ''), 'gold'), 300);
       }
+      foe.strike = { dmg, step, helped };
       save();
       paint();
       const t = stage ? stage.release(sure ? 1.4 : helped ? 0.8 : 1.15, helped ? '#ffd36e' : foe.color, sure) : 500;
       snd.ladder(typed.length, R.combo);
-      if (sure && !helped) setTimeout(() => flashText('Bet won  +2', 'gold'), 250);
+      if (sure) later(() => flashText('Bet won  +' + betBonus(), 'gold'), 250);
       const ann = !helped && [...ANNOUNCE].reverse().find(([n]) => R.combo === n);
       if (ann) {
-        setTimeout(() => {
+        later(() => {
           flashText(ann[1] + '!', 'big');
           snd.announce(Math.min(6, R.combo));
         }, 350);
         gmQuest('combo', R.combo);
       }
-      if (surge) setTimeout(() => flashText('Surge'), 120);
-      if (healed) setTimeout(() => flashText('+' + healed + ' light'), 600);
+      if (surge) later(() => flashText('Surge'), 120);
+      if (healed) later(() => flashText('+' + healed + ' light'), 600);
       grooveSet(1 + Math.min(4, R.combo));
-      setTimeout(() => afterStrike(dmg), t);
+      later(afterStrike, t);
     } else {
       R.combo = 0;
       grooveSet(1);
@@ -1249,19 +1347,18 @@ const Lumen = (() => {
       snd.wrong();
       let dead = false;
       const bite = (foe.dmg + (foe.traits.includes('venom') ? 1 : 0)) * (sure ? 2 : 1) * (foe.move === 'mimic' && c.id === foe.mimicId ? 2 : 1);
-      if (!(has('scales') && !foe.scalesUsed)) dead = hurt(bite);
-      else {
-        foe.scalesUsed = true;
-        flashText('Mirror scales · no bite');
-      }
-      if (sure) setTimeout(() => flashText('Bet lost  ·  double bite. This one will stick now.', 'bad'), 200);
+      const blocked = has('scales') && !foe.scalesUsed;
+      if (blocked) foe.scalesUsed = true;
+      else dead = hurt(bite);
       if (foe.traits.includes('regen')) foe.hp = Math.min(foe.max, foe.hp + 2);
       save();
       paint();
+      if (blocked) flashText('Mirror scales · no bite');
+      else if (sure) flashText('Bet lost  ·  −' + biteCost(bite) + ' light', 'bad');
       tip('miss', 'Read it, then press Enter and recall it once more from memory to strike back.');
       if (dead) {
         busy = true;
-        setTimeout(() => die(), 1300);
+        later(die, 1300);
       }
     }
   }
@@ -1291,29 +1388,31 @@ const Lumen = (() => {
   }
   function noteMiss(c) {
     const R = run();
+    if (R.stats.recovered) delete R.stats.recovered[c.id];
     R.revenge = (R.revenge || []).filter((x) => x.id !== c.id).concat({ id: c.id, at: (R.picks || 0) + (cur('undertow') ? 2 : 3) + rand(2) });
     if (!R.stats.miss.includes(c.id)) R.stats.miss.push(c.id);
     // it comes back as an echo on a deeper floor
     R.echoes = (R.echoes || []).filter((x) => x.id !== c.id).concat({ id: c.id, f: R.floor });
   }
   // after a strike: the creature takes the damage, then maybe strikes back
-  function afterStrike(dmg, noTurn) {
+  function afterStrike() {
     const R = run(),
-      foe = R.foe;
-    if (!foe) return;
+      foe = R?.foe;
+    if (!foe?.strike) return;
+    const { dmg, noTurn, step, helped } = foe.strike;
+    delete foe.strike;
     const before = foe.hp;
     if (foe.chain && foe.phase < foe.chain.length) {
       // a workflow: only the step of this phase breaks its segment
       const n = foe.chain.length,
         floor = Math.round(foe.max * (1 - (foe.phase + 1) / n));
-      if (lastStep) {
+      if (step) {
         // A clean step breaks exactly this phase, even on a boosted hit.
         foe.hp = Math.min(before, floor);
         foe.phase++;
         foe.lastStep = false;
         if (foe.phase < n) phaseBreak(foe);
       } else foe.hp = Math.min(before, Math.max(floor + 1, foe.hp - dmg));
-      lastStep = false;
     } else foe.hp = Math.max(0, foe.hp - dmg);
     // Reserve one point for each remaining question, only on the last creature.
     // A resumed fight may already have less health than that.
@@ -1327,7 +1426,7 @@ const Lumen = (() => {
       foe.enraged = true;
       foe.chargeMax = Math.max(1, foe.chargeMax - 1);
       foe.charge = Math.min(foe.charge, foe.chargeMax);
-      setTimeout(() => {
+      later(() => {
         flashText('Enraged', 'big');
         stage?.hurt(0.4);
         try {
@@ -1336,10 +1435,10 @@ const Lumen = (() => {
         } catch {}
       }, 150);
     }
-    if (Q && Q.lantern && foe.traits.includes('regen')) foe.hp = Math.min(foe.max, foe.hp + 2);
+    if (helped && foe.traits.includes('regen')) foe.hp = Math.min(foe.max, foe.hp + 2);
     if (noTurn) {
       save();
-      setTimeout(() => ask(), 520);
+      later(() => ask(), 520);
       return;
     }
     tick();
@@ -1368,7 +1467,7 @@ const Lumen = (() => {
       } else {
         if (mv === 'crush') n *= 2;
         dead = hurt(n);
-        flashText(foe.name + (mv === 'crush' ? ' crushes' : ' strikes') + '  −' + n + ' light', 'bad');
+        flashText(foe.name + (mv === 'crush' ? ' crushes' : ' strikes') + '  −' + biteCost(n) + ' light', 'bad');
       }
       foe.counter = 0;
       foe.parry = false;
@@ -1376,18 +1475,22 @@ const Lumen = (() => {
     }
     // a guardian announces its signature move two turns ahead
     if (!dead && foe.boss && !foe.chain && !foe.move && foe.charge <= 2) {
-      const moves = ['crush', 'veil'].concat((R.stats.miss || []).length ? ['mimic'] : []);
+      const targets = pool().filter(c => R.stats.miss?.includes(c.id) && !needsTeach(c));
+      const moves = ['veil'];
+      if (foe.charge >= 2) moves.push('crush');
+      if (targets.length) moves.push('mimic');
       foe.move = pick(moves);
+      foe.mimicId = foe.move === 'mimic' ? pick(targets).id : null;
+      foe.mimicAsked = false;
       foe.counter = 0;
       snd.warn();
-      tip('move', MOVES[foe.move][2]);
     }
     save();
     if (dead) {
-      setTimeout(die, 900);
+      later(die, 900);
       return;
     }
-    setTimeout(() => ask(), 560);
+    later(() => ask(), 560);
   }
   // after a miss: read it (phase wrong), then recall it again from memory (phase retype). letters show
   // only as you type them right; a wrong key shows that one letter. it strikes for 1
@@ -1419,6 +1522,7 @@ const Lumen = (() => {
     const R = run(),
       c = Q.c;
     Q.phase = 'done';
+    Q.result = study ? 'Studied · recall it later' : 'Corrected · retry later';
     busy = true;
     R.foe.q = null;
     if (!study) R.foe.answers.push(c.deck);
@@ -1431,10 +1535,11 @@ const Lumen = (() => {
       C.lastQ[c.id] = C.qn || 0;
       R.stats.taught = (R.stats.taught || []).concat(c.id);
     }
+    R.foe.strike = { dmg: !study && isDiver('echo') ? 2 : 1, noTurn: study };
     save();
     paint();
     const t = stage ? stage.release(0.55, '#9ab8c8') : 400;
-    setTimeout(() => afterStrike(!study && isDiver('echo') ? 2 : 1, study), t);
+    later(afterStrike, t);
   }
   function win() {
     const R = run(),
@@ -1446,25 +1551,20 @@ const Lumen = (() => {
     // the next creature of a shoal swims in, no map in between
     if (foe.pack && foe.pack.n < foe.pack.total) {
       const pack = foe.pack;
+      for (const k of ['lanternUsed', 'scalesUsed', 'rhythm']) pack[k] = foe[k];
       pack.n++;
       R.stats.kills++;
       pearls(1);
       stage?.ring(1.4, foe.color);
       sfx('win');
       save();
-      setTimeout(() => {
+      later(() => {
         busy = false;
         fight(foe.key, false, null, pack);
       }, 900);
       return;
     }
-    if (foe.pack) {
-      const bonus = pearls(3 + R.floor);
-      setTimeout(() => flashText((foe.pack.clean ? 'Shoal broken clean' : 'Shoal broken') + '  ·  +' + bonus + ' pearls', 'gold'), 300);
-      if (foe.pack.clean) setTimeout(() => getRelic(rollRelic(Math.random() < 0.5 ? 'rare' : null), 'Shoal'), 1100);
-    }
     if (foe.chain) L().chains = Object.assign(L().chains || {}, { [foe.chainName]: (L().chains?.[foe.chainName] || 0) + 1 });
-    setTimeout(flushLevelUps, 700);
     if (r) {
       r.d = r.v = true;
       M.at = M.cur = foe.key;
@@ -1474,36 +1574,46 @@ const Lumen = (() => {
     R.cleared++;
     const got = pearls((foe.boss ? 6 + R.floor : 2 + Math.floor(R.floor / 3) + (foe.traits.length ? 1 : 0)) + (has('diver') ? 1 : 0));
     if (has('remora')) heal(1);
+    const bonus = foe.pack ? pearls(3 + R.floor) : 0;
+    const relic = foe.pack?.clean ? gain(rollRelic(Math.random() < 0.5 ? 'rare' : null)) : null;
+    const levels = Object.fromEntries((R.lvups || []).splice(0));
+    R.lastRoom = { pearls: got + bonus, relic, levels };
+    if (Object.keys(levels).length) {
+      snd.ding(Object.values(levels).some(n => n % 10 === 0));
+      stage?.ring(0.6, '#ffd36e', true);
+    }
     stage?.ring(1.6, foe.color);
     gmXpAdd(foe.boss ? 8 : 2);
     const boss = foe.boss;
     R.foe = null;
-    if (boss) R.descend = { got };
-    save();
     if (boss) {
+      R.descend = { got };
       snd.jingle(true);
       sfx('level');
       gmQuest('elite', 1);
       gmQuest('floor', 1);
-      setTimeout(() => {
+      later(() => {
         busy = false;
         if (view === 'lumen' && run()?.descend) openDescend(got);
       }, 900);
     } else {
       sfx('win');
-      setTimeout(() => {
+      later(() => {
         busy = false;
         mode = 'map';
         paint();
         music(false);
-        flashText('+' + got + ' pearls');
-        setTimeout(swimUp, 900);
+        if (relic) snd.relic(RELICS[relic][3]);
+        later(swimUp, 900);
       }, 800);
     }
+    save();
   }
   function die() {
     const R = run(),
       S = L();
+    if (!R) return;
+    session++;
     busy = false;
     grooveStop();
     snd.jingle(false);
@@ -1511,7 +1621,7 @@ const Lumen = (() => {
     const depth = depthOf(R);
     const rec = depth > (S.best || 0) && (S.best || 0) > 0;
     // misses that were never laid to rest haunt the next dive
-    const open = Object.values(R.map?.rooms || {}).filter((r) => r.t === 'echo' && !r.d).map((r) => r.card);
+    const open = Object.values(R.map?.rooms || {}).filter((r) => r.t === 'echo' && !r.d && !r.rested).map((r) => r.card);
     S.haunt = [...new Set((R.echoes || []).map((x) => x.id).concat(open))].slice(0, 3);
     S.best = Math.max(S.best || 0, depth);
     S.bestFloor = Math.max(S.bestFloor || 0, R.floor);
@@ -1533,9 +1643,8 @@ const Lumen = (() => {
     const R = run();
     if (!c) return;
     if (R) (R.stats.grad ||= []).push(c.id);
-    learnedNote = c;
-    setTimeout(() => {
-      flashText('Learned  ·  ' + txt(c) + '  ·  back tomorrow', 'gold');
+    later(() => {
+      flashText('Three recalls  ·  ' + txt(gmDiveCard(c)) + '  ·  review scheduled', 'gold');
       sfx('star');
     }, 700);
   }
@@ -1545,10 +1654,15 @@ const Lumen = (() => {
     closeSheet();
     const ov = el('div', 'lm-sheet lm-s-' + cls);
     const card = el('div', 'lm-card');
+    card.tabIndex = -1;
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
     ov.append(card);
-    overlay = { ov, onClose };
+    overlay = { ov, onClose, cls };
     build(card, () => closeSheet(onClose));
+    if (!card.hasAttribute('aria-label')) card.setAttribute('aria-label', card.querySelector('h2')?.textContent || 'Lumen');
     ui.append(ov);
+    card.focus({ preventScroll: true });
     requestAnimationFrame(() => ov.classList.add('in'));
     return card;
   }
@@ -1558,7 +1672,10 @@ const Lumen = (() => {
     overlay = null;
     o.ov.remove();
     if (typeof after === 'function') after();
-    else paint();
+    else {
+      paint();
+      root.focus({ preventScroll: true });
+    }
   }
   function relicEl(k, onPick, price) {
     const [name, icon, what, rar] = RELICS[k];
@@ -1661,6 +1778,7 @@ const Lumen = (() => {
     };
     sheet('shop', build);
   }
+  const topicOf = c => TOPIC[c.deck] + (c.deck === 'nvim' && c.ctx !== 'normal' ? ' · ' + c.ctx + ' mode' : '');
   function questionEl(box, c) {
     box.append(el('h2', '', sent(c.desc)));
     if (c.quiz) {
@@ -1725,7 +1843,7 @@ const Lumen = (() => {
       }
       const c = gmDiveCard(source);
       sheet('pocket', card => {
-        card.append(micro(ROOM[r.t][0] + '  ·  ' + TOPIC[c.deck] + '  ·  ' + (quiz.index + 1) + ' of ' + quiz.ids.length));
+        card.append(micro(ROOM[r.t][0] + '  ·  ' + topicOf(c) + '  ·  ' + (quiz.index + 1) + ' of ' + quiz.ids.length));
         let opts;
         if (c.quiz) {
           questionEl(card, c);
@@ -1734,7 +1852,14 @@ const Lumen = (() => {
           opts = gmDiveOptions(c);
         } else {
           card.append(el('h2', '', 'What does it do?'), el('code', 'lm-big-code', txt(c)));
-          const others = shuffle(all.filter(x => x.desc !== c.desc));
+          // Cross-listed commands and aliases can have different descriptions
+          // for the same action. They cannot be wrong choices for one another.
+          const descriptions = new Set([sent(c.desc)]);
+          const others = shuffle(all).filter(x => {
+            if (descriptions.has(sent(x.desc)) || correct(c, txt(x)) || correct(x, txt(c))) return false;
+            descriptions.add(sent(x.desc));
+            return true;
+          });
           others.sort((a, b) => Number(b.deck === c.deck) - Number(a.deck === c.deck));
           opts = shuffle([c, ...others.slice(0, 2)]);
         }
@@ -1745,8 +1870,8 @@ const Lumen = (() => {
           list.append(b);
         });
         card.append(list, el('p', 'lm-quiz-info', pocket ? '+2 light per correct answer  ·  +2 pearls for a perfect round' : 'One per subject  ·  No light lost  ·  Then ' + ROOM[r.t][0]));
-      });
-      overlay.locked = true;
+        card.append(btn('Save & return to lobby', () => closeSheet(toLobby), 'lm-ghost small', 'back', 'Esc'));
+      }, toLobby);
     };
     const choose = (ok, b, list) => {
       if (list.dataset.done) return;
@@ -1768,12 +1893,14 @@ const Lumen = (() => {
     };
     show();
   }
-  // a new species: read it, type it twice with the letters lit
+  // Study once, then try it with the answer hidden. Both laps are ungraded.
   function openDiscover(r) {
     const c = gmDiveCard(gmCard(r.card));
-    if (!c || gmState().intro.includes(c.id) || !valid(c)) {
+    const C = gmState();
+    if (!c || C.intro.includes(c.id) || !valid(c) || gmDayBlock() ||
+        (!C.pending.includes(c.id) && (!gmNewRoom() || !gmOpenCards(c.deck).some(x => x.id === c.id)))) {
       r.d = true;
-      flashText('The species swam away');
+      later(() => flashText('Discovery paused · review your current cards first'), 0);
       save();
       return;
     }
@@ -1783,18 +1910,23 @@ const Lumen = (() => {
     const build = (card, close) => {
       const v = DECK_V[c.deck] ?? 0;
       card.style.setProperty('--ink', VO[v][3]);
-      const head = micro('New species  ·  ' + TOPIC[c.deck]);
+      const head = micro('New species  ·  ' + topicOf(c));
       head.prepend(ico('spark'));
       card.append(head);
       questionEl(card, c);
       const code = el('div', 'lm-learn-code');
-      [...text].forEach((ch, i) => code.append(el('span', lap > 0 || i < pos ? (i < pos ? 'ok' : '') : i < pos ? 'ok' : '', ch === ' ' ? ' ' : ch)));
+      if (!lap) {
+        for (const ch of text) code.append(el('span', '', ch === ' ' ? ' ' : ch));
+      } else {
+        code.classList.add('from-memory');
+        code.append(el('span', 'ok'), el('span', 'hint'));
+      }
       card.append(code);
-      if (notes) card.append(notesEl(notes));
-      const why = !c.quiz && nameEl(c);
+      if (!lap && notes) card.append(notesEl(notes));
+      const why = !lap && !c.quiz && nameEl(c);
       if (why) card.append(why);
-      if (c.w && c.w !== notes?.use) card.append(el('p', 'lm-why', sent(c.w)));
-      if (c.parts && c.parts.length) {
+      if (!lap && c.w && c.w !== notes?.use) card.append(el('p', 'lm-why', sent(c.w)));
+      if (!lap && c.parts && c.parts.length) {
         const parts = el('div', 'lm-parts');
         for (const [k, what] of c.parts.slice(0, 4)) {
           const row = el('div');
@@ -1808,19 +1940,23 @@ const Lumen = (() => {
         pos = 0;
         refresh();
       }));
-      card.append(el('div', 'lm-hint', lap === 0 ? 'Type it once to get a feel for it' : 'Once more, a little faster'), actions);
+      card.append(el('div', 'lm-hint', lap === 0 ? 'Type the answer as shown' : 'Try from memory. A wrong key shows the next letter. No grade or damage.'), actions);
     };
     const refresh = () => {
       const code = $('.lm-learn-code', overlay.ov);
       if (!code) return;
       code.classList.remove('shake');
-      [...code.children].forEach((s, i) => s.classList.toggle('ok', i < pos));
+      if (lap) {
+        code.firstChild.textContent = text.slice(0, pos);
+        code.lastChild.textContent = '';
+      } else [...code.children].forEach((s, i) => s.classList.toggle('ok', i < pos));
     };
-    function handler(e) {
-      if (e.key.length !== 1) return false;
+    function handler(e, chord) {
+      const keys = copyKeys(e.key, chord, text.slice(pos));
+      if (!keys) return false;
       e.preventDefault();
-      if (e.key === text[pos]) {
-        pos++;
+      if (text.startsWith(keys, pos)) {
+        pos += keys.length;
         snd.key(pos);
         refresh();
         if (pos < text.length) return true;
@@ -1832,7 +1968,6 @@ const Lumen = (() => {
           L().taught = L().taught || {};
           L().taught[c.id] = 1;
           // back after a few questions: the first recall comes a little later, not right away
-          const C = gmState();
           C.lastQ = C.lastQ || {};
           C.lastQ[c.id] = C.qn || 0;
           run().stats.learned.push(c.id);
@@ -1851,6 +1986,7 @@ const Lumen = (() => {
       } else {
         sfx('miss');
         const code = $('.lm-learn-code', overlay.ov);
+        if (lap) code.lastChild.textContent = text[pos] === ' ' ? '␣' : text[pos];
         code?.classList.remove('shake');
         void code?.offsetWidth;
         code?.classList.add('shake');
@@ -1907,12 +2043,12 @@ const Lumen = (() => {
       save();
     }
     const build = (card, close) => {
-      card.append(micro('Floor ' + R.floor + ' cleared  ·  a pack from the deep', 'gold'));
+      card.append(micro('Floor ' + R.floor + ' cleared  ·  a pack from the deep', 'gold'), roomSummary(R));
       card.append(el('h2', '', D.packBefore ? 'Your pull' : 'A pack washed up'));
       if (!D.packBefore) {
         const pack = el('button', 'pk-pack');
         pack.type = 'button';
-        pack.append(el('i', 'pk-foil'), ico('lamp', 'pk-lamp'), el('b', '', 'Lumen'), el('small', '', 'floor ' + R.floor + '  ·  ' + PACK_N + ' cards'));
+        pack.append(el('i', 'pk-foil'), ico('lamp', 'pk-lamp'), el('b', '', 'Lumen'), el('small', '', 'floor ' + R.floor + '  ·  ' + D.pack.length + (D.pack.length === 1 ? ' card' : ' cards')));
         pack.onclick = e => { e.stopPropagation(); open(); };
         card.append(pack, el('p', 'pk-goal', packGoal()), el('div', 'lm-hint', 'Enter or a click tears it open'));
         return;
@@ -1941,7 +2077,9 @@ const Lumen = (() => {
       apply();
       snd.relic('rare');
       const best = Math.max(...entries.map(e => cardStars(e.c)));
-      entries.forEach((e, i) => setTimeout(() => (cardStars(e.c) >= 3 && cardStars(e.c) === best ? snd.relic('epic') : sfx('pop')), 550 + i * 650));
+      entries.forEach((e, i) => later(() => {
+        if (overlay?.cls === 'pack') cardStars(e.c) >= 3 && cardStars(e.c) === best ? snd.relic('epic') : sfx('pop');
+      }, 550 + i * 650));
       sheet('pack', build);
       overlay.locked = true;
       overlay.key = handler;
@@ -2005,8 +2143,8 @@ const Lumen = (() => {
   }
 
   /* ------------------------------------------------------------------ painting */
-  let flashT = 0;
   function flashText(s, cls = '') {
+    ui?.querySelector('.lm-flash' + (cls ? '.' + cls : ':not(.gold,.big,.bad)'))?.remove();
     const f = el('div', 'lm-flash ' + cls, s);
     (ui || document.body).append(f);
     setTimeout(() => f.remove(), cls === 'big' ? 1300 : 2100);
@@ -2018,14 +2156,11 @@ const Lumen = (() => {
     setTimeout(() => f.remove(), 1000);
   }
   function showBanner(title, sub) {
+    if (!ui) return;
     const b = el('div', 'lm-banner');
     b.append(el('small', '', sub), el('b', '', title));
     ui.append(b);
-    ui.classList.add('banner-on');
-    setTimeout(() => {
-      b.classList.add('out');
-      ui.classList.remove('banner-on');
-    }, 2200);
+    later(() => b.classList.add('out'), 2200);
     setTimeout(() => b.remove(), 3000);
   }
   function lightBar(R) {
@@ -2066,7 +2201,10 @@ const Lumen = (() => {
       z = zoneOf(R.floor);
     const top = el('header', 'lm-hud');
     const left = el('div', 'lm-hud-l');
-    left.append(btn('', () => openPause(), 'lm-round', 'pause'));
+    const pause = btn('', openPause, 'lm-round', 'pause');
+    pause.setAttribute('aria-label', 'Pause dive');
+    pause.title = 'Pause dive (Shift + Esc)';
+    left.append(pause);
     const where = el('div', 'lm-where');
     where.append(el('b', '', z.name), el('span', '', 'Floor ' + R.floor + '  ·  ' + depthOf(R).toLocaleString('en') + ' m'));
     left.append(where);
@@ -2126,8 +2264,8 @@ const Lumen = (() => {
       M = R.map;
     const box = el('div', 'lm-mapwrap');
     const head = el('div', 'lm-maphead');
-    head.append(micro('Sonar chart'), el('h2', '', zoneOf(R.floor).name));
-    box.append(head);
+    head.append(micro('Sonar chart  ·  Floor ' + R.floor), el('h2', '', zoneOf(R.floor).name));
+    box.append(head, roomSummary(R));
     const grid = el('div', 'lm-map' + (M.ping ? ' pinging' : ''));
     let x0 = MW, x1 = 0, y0 = MH, y1 = 0;
     for (const r of Object.values(M.rooms))
@@ -2145,12 +2283,13 @@ const Lumen = (() => {
     }
     grid.style.setProperty('--w', x1 - x0 + 1);
     grid.style.setProperty('--h', y1 - y0 + 1);
+    let wallNumber = 0;
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const key = mk(x, y),
           r = M.rooms[key];
         const near = DIRS.some(([dx, dy]) => { const o = M.rooms[mk(x + dx, y + dy)]; return o && o.v && !o.hidden; });
-        if (r && seen(M, r)) {
+        if (r && seen(M, r) && !(M.ping && r.hidden && near)) {
           const here = M.at === key,
             can = reach(M, r) && !here;
           const known = r.v || r.t !== 'fight' || gear('chart') || has('eye');
@@ -2172,6 +2311,9 @@ const Lumen = (() => {
             if (M.shown.length > 1) b.classList.add('reveal');
           }
           b.title = known ? ROOM[r.t][0] + ': ' + ROOM[r.t][2] : 'Unknown room';
+          b.setAttribute('aria-label', (here ? 'You are here · ' : '') + b.title);
+          b.tabIndex = M.ping ? -1 : 0;
+          b.onfocus = () => cursor(key, true);
           b.onmouseenter = () => cursor(key);
           b.onclick = () => (M.ping ? null : goRoom(key));
           b.dataset.k = key;
@@ -2181,7 +2323,11 @@ const Lumen = (() => {
           w.type = 'button';
           w.style.gridColumn = x - x0 + 1;
           w.style.gridRow = y - y0 + 1;
-          w.title = 'Ping this wall';
+          const revealed = r?.hidden && has('eye');
+          w.title = revealed ? 'Ping the hidden grotto' : 'Ping this wall';
+          if (revealed) w.classList.add('known');
+          w.setAttribute('aria-label', w.title + ' ' + ++wallNumber);
+          w.textContent = wallNumber <= 9 ? String(wallNumber) : '•';
           w.onclick = () => ping(x, y);
           grid.append(w);
         }
@@ -2204,9 +2350,9 @@ const Lumen = (() => {
       s.append(ico(ROOM[t][1]), el('span', '', ROOM[t][0]));
       legend.append(s);
     }
-    box.append(legend, el('p', 'lm-keys', M.ping ? 'Click a wall next to a room you visited. Grottos hide where rooms meet.' : 'hjkl / arrows move  ·  Enter goes in  ·  the crown leads down'));
+    box.append(legend, el('p', 'lm-keys', M.ping ? 'Pick a wall · 1–9 or Tab and Enter · Esc cancels' : 'hjkl / arrows move  ·  Enter goes in  ·  the crown leads down'));
     main.append(box);
-    setTimeout(() => cursor(M.cur && M.rooms[M.cur] ? M.cur : M.at, true), 0);
+    cursor(M.cur && M.rooms[M.cur] ? M.cur : M.at, true);
   }
   function cursor(key, quiet) {
     const R = run();
@@ -2244,10 +2390,14 @@ const Lumen = (() => {
     const line = ui?.querySelector('.lm-line');
     if (!line) return;
     line.classList.remove('shake');
+    // Scale only what is visible. The style must never reveal the answer length.
+    const length = Q.phase === 'ask' ? Q.typed.length : Q.phase === 'retype' ? Q.pos :
+      Math.max(Q.typed.length, Q.text.length);
+    line.classList.toggle('wide', length > 20);
     if (Q.phase === 'ask') {
       $('.typed', line).textContent = Q.typed;
       line.classList.toggle('empty', !Q.typed);
-      $('.lm-submit-label', ui).textContent = Q.typed ? 'strike' : 'twice: show me';
+      $('.lm-submit-label', ui).textContent = Q.typed ? 'strike' : 'twice to reveal';
     } else if (Q.phase === 'teach' || Q.phase === 'retype') {
       const next = Q.text[Q.pos];
       $('.ok', line).textContent = Q.text.slice(0, Q.pos);
@@ -2276,8 +2426,15 @@ const Lumen = (() => {
     const q = el('div', 'lm-q');
     q.style.setProperty('--ink', VO[v][3]);
     const st = stars(c);
-    const label = Q.phase === 'teach' ? 'New to you  ·  study it' : Q.phase === 'wrong' || Q.phase === 'retype' ? 'Missed  ·  once more' : st <= 1 ? 'Recall  ·  still learning' : 'Recall  ·  ' + STAR_NAME[st];
-    const tag = micro(TOPIC[c.deck] + '   ·   ' + label, 'lm-tag');
+    const learning = gmLrnOf(c.id)?.lrn;
+    const label = Q.result || (Q.phase === 'teach' ? 'Study · copy once'
+      : Q.phase === 'wrong' || Q.phase === 'retype' ? 'Missed · try again'
+      : Q.lantern ? 'Guided · no bet'
+      : Q.practice ? 'Practice · no XP'
+      : learning ? 'Learning · ' + learning.ok + '/' + GM_LRN_NEED + ' recalls'
+      : Q.due ? 'Due review' : 'First recall');
+    const tag = micro(topicOf(c) + '   ·   ' + label, 'lm-tag');
+    tag.setAttribute('role', 'status');
     tag.prepend(ico('fin'));
     if (Q.phase !== 'teach') tag.append(starsEl(st));
     if (Q.back) tag.append(el('span', 'lm-new', 'back again'));
@@ -2287,7 +2444,7 @@ const Lumen = (() => {
       const lan = el('div', 'lm-lantern');
       lan.append(ico('lamp'));
       const ul = el('div');
-      for (const l of lanternLines(c)) ul.append(el('span', '', l));
+      for (const l of Q.clues) ul.append(el('span', '', l));
       lan.append(ul);
       q.append(lan);
     }
@@ -2313,7 +2470,8 @@ const Lumen = (() => {
     pips.title = R.floor <= 3 ? 'turns until it strikes. a clean recall delays it' : 'turns until it strikes. down here only a surge (fast and clean) delays it';
     for (let i = 0; i < foe.chargeMax + (foe.charge > foe.chargeMax ? 1 : 0); i++) pips.append(el('i', i < foe.charge ? (foe.charge <= 1 ? 'on last' : 'on') : ''));
     const venom = foe.traits.includes('venom') ? 1 : 0;
-    pips.append(el('b', '', '−' + (foe.dmg + venom) * (foe.move === 'crush' ? 2 : 1)));
+    const countered = (foe.move === 'crush' && foe.counter >= 2) || (foe.move === 'mimic' && foe.parry);
+    pips.append(el('b', '', countered ? 'Parried' : '−' + biteCost((foe.dmg + venom) * (foe.move === 'crush' ? 2 : 1))));
     if (foe.move) pips.classList.add('armed');
     fp.append(pips);
     if (foe.move) {
@@ -2350,7 +2508,9 @@ const Lumen = (() => {
       words.append(el('span', 'ok', Q.typed || Q.text));
     }
     line.append(words);
-    main.append(line);
+    const response = el('div', 'lm-response');
+    response.append(line);
+    main.append(response);
     const support = el('div', 'lm-support');
     if (Q.notes) {
       main.classList.add('has-notes');
@@ -2372,18 +2532,20 @@ const Lumen = (() => {
       }
       if (ex.children.length) support.append(ex);
     }
-    if (support.children.length) main.append(support);
+    if (support.children.length) response.append(support);
     const keys = el('div', 'lm-keys');
     if (Q.phase === 'ask') {
-      keys.append(kb('Enter', '', 'lm-submit-label'), kb('⇧ Enter', 'bet: sure  +' + (isDiver('free') ? 4 : cur('phosphor') ? 3 : 2) + ' · bite ×2'));
-      if (!isDiver('free')) keys.append(kb('Tab', foe.move === 'veil' ? 'lantern sealed' : Q.lantern ? 'lantern lit' : 'lantern  −1 light'));
+      keys.append(kb('Enter', '', 'lm-submit-label'));
+      if (!Q.lantern) keys.append(kb('⇧ Enter', 'bet +' + betBonus() + ' · bite ×2'));
+      if (!isDiver('free') && Q.clues.length) keys.append(kb('Tab', foe.move === 'veil' ? 'lantern sealed' :
+        Q.lantern ? 'lantern lit' : lanternCost(R) ? 'lantern  −1 light' : 'free lantern'));
       const bl = el('span', 'lm-bloomkey' + ((R.bloom || 0) >= 10 ? ' ready' : '') + (R.bloomLeft > 0 ? ' active' : ''));
       bl.style.setProperty('--p', R.bloomLeft > 0 ? R.bloomLeft / 3 : (R.bloom || 0) / 10);
-      bl.append(el('kbd', '', '↓'), el('span', '', R.bloomLeft > 0 ? 'bloom  ·  ' + R.bloomLeft + ' left' : (R.bloom || 0) >= 10 ? 'bloom ready' : 'bloom'));
+      bl.append(el('kbd', '', '↓'), el('span', '', R.bloomLeft > 0 ? 'bloom  ·  ' + R.bloomLeft + ' left' : (R.bloom || 0) >= 10 ? 'bloom ready' : 'bloom ' + (R.bloom || 0) + '/10'));
       bl.title = 'Bloom: charged by ten clean answers. Then the next three answers strike twice as hard and dazzle.';
       keys.append(bl);
     }
-    else if (Q.phase === 'wrong') keys.append(kb('Enter', 'recall it once more  ·  strikes back for 1'));
+    else if (Q.phase === 'wrong') keys.append(kb('Enter', 'recall it once more  ·  strikes back for ' + (isDiver('echo') ? 2 : 1)));
     else if (Q.phase === 'retype') keys.append(kb('type', 'from memory  ·  a wrong key shows that letter'));
     else if (Q.phase === 'teach') keys.append(kb('type', 'the answer as shown  ·  no turn passes'));
     main.append(keys);
@@ -2430,10 +2592,17 @@ const Lumen = (() => {
     const unlocked = open();
     const box = el('div', 'lm-diver' + (unlocked ? '' : ' locked'));
     box.style.setProperty('--ink', color);
-    if (!R) box.append(el('kbd', '', '←'));
-    box.append(ico('fin'), el('b', '', name), el('span', '', unlocked ? what : 'Wakes at: ' + need));
+    const arrow = d => {
+      const b = btn(d < 0 ? '←' : '→', () => cycleDiver(d), 'lm-diver-arrow');
+      b.setAttribute('aria-label', d < 0 ? 'Previous diver' : 'Next diver');
+      return b;
+    };
+    const progress = id === 'archivist' ? pool().filter(c => stars(c) >= 3).length :
+      id === 'echo' ? S.echoesRested || 0 : S.betsWon || 0;
+    if (!R) box.append(arrow(-1));
+    box.append(ico('fin'), el('b', '', name), el('span', '', unlocked || R ? what : 'Locked · ' + need + ' (' + progress + ' so far)'));
     if (!R) {
-      box.append(el('kbd', '', '→'));
+      box.append(arrow(1));
       const dots = el('em', 'lm-dots');
       for (const k of ids) dots.append(el('i', (k === id ? 'on' : '') + (DIVERS[k][3]() ? '' : ' off')));
       box.append(dots);
@@ -2452,22 +2621,23 @@ const Lumen = (() => {
   // the week: the current, and the tidepool's three slots
   function tideLine() {
     const W = weekRec(),
-      id = currentId();
+      id = run()?.current || currentId();
     const box = el('div', 'lm-tide');
     const a = el('span');
     a.append(ico('wave'), el('b', '', CURRENTS[id][0]), el('span', '', CURRENTS[id][1]));
     const clams = el('span', 'lm-clams');
     const n = slotsOf(W);
     for (let i = 0; i < 3; i++) clams.append(el('i', i < n ? 'on' : ''));
-    clams.append(el('span', '', 'Tidepool ' + n + ' of 3  ·  opens Monday'));
-    clams.title = 'This week: dive on 3 different days (' + W.days.length + '/3) · attempt 30 due cards (' + W.due + '/30) · save 8 fading or missed cards (' + W.saves + '/8). Next Monday the tidepool opens: one gift per slot filled.';
+    clams.append(el('b', '', 'Tidepool'), el('span', '', Math.min(3, W.days.length) + '/3 days  ·  ' +
+      Math.min(30, W.due) + '/30 due  ·  ' + Math.min(8, W.saves) + '/8 saves  ·  opens Monday'));
+    clams.title = 'Dive on three days, attempt 30 scheduled reviews and recover eight fading or missed cards. Each goal unlocks a choice for Monday’s gift.';
     box.append(a, clams);
     return box;
   }
   function openVault() {
     const S = L(),
       V = S.vaultOpen;
-    if (!V || overlay) return;
+    if (!V || overlay || mode !== 'lobby') return;
     const gifts = [
       ['pearls', 'pearl', '+60 banked pearls', 'For gear, kept forever'],
       ['light', 'lamp', '+3 max light', 'On your next dive'],
@@ -2505,7 +2675,7 @@ const Lumen = (() => {
     const x = el('div', 'lm-intro');
     x.append(micro('An endless dive   ·   ' + (S.best ? 'record ' + S.best.toLocaleString('en') + ' m' : 'no record yet') + '   ·   total level ' + totalLv(), 'lm-place'));
     x.append(el('h1', 'lm-title', 'Lumen'));
-    x.append(el('p', 'lm-copy', 'The deep is dark. Your knowledge is your light. Recall a command and it flies into the creature as light. Forget it and the dark comes closer.'));
+    x.append(el('p', 'lm-copy', !S.runs && !R ? 'Study a command, then type it from memory to strike. Cover every subject to clear the room and find the guardian.' : 'The deep is dark. Your knowledge is your light. Recall a command and it flies into the creature as light. Forget it and the dark comes closer.'));
     const row = el('div', 'lm-row');
     row.append(btn(R ? 'Continue  ·  ' + depthOf(R).toLocaleString('en') + ' m' : 'Dive', () => (R ? resume() : start()), 'lm-primary', 'down', 'Enter'));
     row.append(btn('My cards', () => openCodex(), 'lm-ghost', 'star'));
@@ -2514,11 +2684,12 @@ const Lumen = (() => {
     x.append(row);
     x.append(diverLine());
     main.append(x);
-    if (S.vaultOpen) setTimeout(openVault, 300);
+    weekRec();
+    if (S.vaultOpen) later(openVault, 300);
     // what your deck brings to the dive
     const deck = el('div', 'lm-deck');
     const all = pool();
-    const due = all.filter((c) => gmReady(c) >= 1).length,
+    const due = all.filter(c => !unseen(c) && gmReady(c) >= 1).length,
       lrn = all.filter((c) => gmLrnOf(c.id)).length;
     const nn = newSpecies();
     const stats = el('div', 'lm-deckstats');
@@ -2527,10 +2698,11 @@ const Lumen = (() => {
       d.append(el('b', '', String(n)), el('span', '', s));
       stats.append(d);
     };
-    stat(due + (lrn ? ' · ' + lrn : ''), 'due' + (lrn ? ' · learning' : ''));
+    stat(due, 'due');
+    if (lrn) stat(lrn, 'learning');
     const rs = R ? R.rested || 0 : restedNow();
-    if (rs || !R) {
-      stat(rs, rs ? 'rested: due recalls pay pearls' : 'rested · come back in 6 h');
+    if (rs) {
+      stat(rs, 'rested');
       stats.lastChild.classList.add('lm-rested');
       stats.lastChild.title = 'Time away (6 h or more) fills your rest, up to 8. Every clean recall of a due card spends one for a pearl. Cramming earns nothing.';
     }
@@ -2552,7 +2724,7 @@ const Lumen = (() => {
     const subj = el('div', 'lm-subjects');
     for (const [d, i] of Object.entries(DECK_V)) {
       const n = all.filter((c) => c.deck === d).length,
-        dd = all.filter((c) => c.deck === d && gmReady(c) >= 1).length;
+        dd = all.filter(c => c.deck === d && !unseen(c) && gmReady(c) >= 1).length;
       const s = el('button', 'lm-subj');
       s.type = 'button';
       s.onclick = () => openCodex(d);
@@ -2569,24 +2741,34 @@ const Lumen = (() => {
       subj.append(s);
     }
     deck.append(subj);
-    deck.append(tideLine());
-    deck.append(el('p', 'lm-note', nn ? (R ? 'A new species waits on one of the next floors.' : 'A new species is waiting somewhere on the first floor.') : (gmDayWhy(gmDayBlock()) || 'No new species right now: the dive is all recall today.').replace(/^[^a-zA-Z]+/, '')));
+    const focus = el('div', 'lm-focus');
+    const block = gmDayBlock();
+    const next = block?.k === 'due' ? 'Review due cards to open new discoveries.' :
+      block?.k === 'day' ? nextReview(all) || 'Today’s new cards are in. Keep practising or come back tomorrow.' :
+      !all.length ? 'Your first dive starts with guided practice across six subjects.' :
+      nn ? 'A new species is ready to discover.' :
+      lrn ? 'Three spaced recalls without hints schedule a later review.' : 'Review your current cards to open more of the course.';
+    focus.append(dailyGoal(), el('p', 'lm-note', next));
+    deck.append(focus, tideLine());
     main.append(deck);
     if (S.log) main.append(logEl(S.log, true));
   }
   function logEl(g, small) {
     const box = el('div', 'lm-log' + (small ? ' small' : ''));
-    const miss = (g.stats.miss || []).map(gmCard).filter(Boolean).map(gmDiveCard);
+    const recovered = g.stats.recovered || {};
+    const miss = (g.stats.miss || []).map(gmCard).filter(Boolean).map(gmDiveCard)
+      .sort((a, b) => Number(!!recovered[a.id]) - Number(!!recovered[b.id]));
     box.append(micro('Last dive  ·  ' + g.zone + '  ·  ' + g.depth.toLocaleString('en') + ' m'));
     if (miss.length) {
       const list = el('div', 'lm-misslist');
       for (const c of miss.slice(0, small ? 4 : 12)) {
         const row = el('div');
+        if (recovered[c.id]) row.append(el('b', 'lm-recovered', 'Recalled later'));
         if (c.quiz) row.append(el('span', '', c.desc), el('pre', 'lm-snippet', c.quiz.code));
         row.append(el('code', '', txt(c)), el('span', '', c.quiz ? c.w : sent(c.desc)));
         list.append(row);
       }
-      box.append(el('b', '', small ? 'Worth another look' : 'The ones the dark took'), list);
+      box.append(el('b', '', 'Missed commands' + (Object.keys(recovered).length ? '  ·  ' + Object.keys(recovered).length + ' recovered' : '')), list);
     } else box.append(el('b', '', 'Not a single miss.'));
     return box;
   }
@@ -2614,18 +2796,18 @@ const Lumen = (() => {
     if (g.stats.rested) stat(g.stats.rested, 'rested recalls');
     stat('+' + g.pearls, 'pearls banked');
     x.append(st);
-    const names = (ids) => [...new Set(ids || [])].map(gmCard).filter(Boolean).map(txt).join('  ·  ');
+    const names = (ids) => [...new Set(ids || [])].map(gmCard).filter(Boolean).map(gmDiveCard).map(txt).join('  ·  ');
     const evo = {};
     for (const [id, a, b] of g.stats.evolved || []) evo[id] = [evo[id]?.[0] ?? a, b];
     const ev = Object.entries(evo).filter(([, [a, b]]) => b > a);
     if (ev.length) {
       const box = el('div', 'lm-evolved');
-      box.append(micro(ev.length + (ev.length === 1 ? ' species grew' : ' species grew'), 'gold'));
+      box.append(micro(ev.length + ' species grew', 'gold'));
       for (const [id, [a, b]] of ev.slice(0, 8)) {
         const c = gmCard(id);
         if (!c) continue;
         const r = el('div');
-        r.append(el('code', '', txt(c)), starsEl(b), el('small', '', STAR_NAME[a] + ' → ' + STAR_NAME[b]));
+        r.append(el('code', '', txt(gmDiveCard(c))), starsEl(b), el('small', '', STAR_NAME[a] + ' → ' + STAR_NAME[b]));
         box.append(r);
       }
       x.append(box);
@@ -2652,7 +2834,7 @@ const Lumen = (() => {
     }
     if (S.haunt && S.haunt.length) x.append(el('p', 'lm-haunt', S.haunt.length + ' echo' + (S.haunt.length > 1 ? 'es' : '') + ' will haunt your next dive. Lay them to rest.'));
     if (g.stats.learned && g.stats.learned.length) x.append(el('p', 'lm-learned', 'New species: ' + names(g.stats.learned)));
-    if (g.stats.grad && g.stats.grad.length) x.append(el('p', 'lm-learned', 'Learned (three recalls, back tomorrow): ' + names(g.stats.grad)));
+    if (g.stats.grad && g.stats.grad.length) x.append(el('p', 'lm-learned', 'Three recalls · review scheduled  ' + names(g.stats.grad)));
     const row = el('div', 'lm-row');
     row.append(btn('Dive again', start, 'lm-primary', 'down', 'Enter'), btn('Gear', openGear, 'lm-ghost', 'gear'), btn('Dashboard', () => showView('home'), 'lm-ghost', 'back'));
     x.append(row);
@@ -2665,10 +2847,10 @@ const Lumen = (() => {
       for (const [n, h, p] of [
         ['01', 'Light is life', 'Your lamp is your health. Every bite dims it and the water gets darker. Each floor is deeper than the last, forever.'],
         ['02', 'Cover every subject', 'Answer at least six questions per room, eight against guardians. Each active subject gets a turn. Type your answer and press Enter to strike. The bar under your light tracks progress.'],
-        ['03', 'Bet on yourself', 'Shift+Enter means sure: +2 damage, but a miss bites twice. Being sure and wrong is the mistake you remember best.'],
-        ['04', 'Mistakes teach', 'A miss shows the answer and what was off. Then recall it once more from memory to strike back. It returns later as an echo.'],
-        ['05', 'Read the creature', 'The dots over it count the turns until it strikes. On the first three floors a clean recall delays it, deeper only a surge (fast and clean). Tab lights the lantern: what the parts mean, for 1 light.'],
-        ['06', 'My cards', 'Search your collection, compare difficulty and see which cards are due. Open a card to read its explanation. Stars show how well you remember it.'],
+        ['03', 'Recall in stages', 'Copy once to study. Three spaced recalls without hints schedule a later review. Early practice still strikes, but earns no skill XP. A miss costs one learning step.'],
+        ['04', 'Get unstuck', 'Tab offers a clue when available. Press Enter twice on an empty answer to reveal it as a miss. Read the correction, press Enter, then try from memory. Shift + Esc pauses.'],
+        ['05', 'Read the creature', 'The dots count turns until a strike. A clean recall buys time on floors 1–3. Deeper, aim for a fast recall or use Bloom with ↓. Shift + Enter bets on your answer for extra damage and doubles the bite on a miss.'],
+        ['06', 'My cards', 'Open a card to check its memory level and examples. Stars on trading cards show rarity. Copies improve the finish.'],
       ]) {
         const s = el('div');
         s.append(el('small', '', n), el('h3', '', h), el('p', '', p));
@@ -2685,7 +2867,7 @@ const Lumen = (() => {
     return owned.map(c => {
       const q = gmDiveCard(c), m = gmMem(c.id), level = stars(c);
       const waiting = C.pending.includes(c.id), active = !waiting && valid(c);
-      const due = active && gmReady(c) >= 1;
+      const due = active && !!m && gmReady(c) >= 1;
       const status = waiting ? 'Waiting' : !active ? 'Paused' : !m ? 'New' : m.lrn ? 'Learning' : 'Learned';
       // Learning steps start at a placeholder difficulty of 5. Wait for a real estimate.
       const score = m?.n && !m.lrn && Number.isFinite(m.d) ? Number(m.d.toFixed(1)) : null;
@@ -2838,8 +3020,9 @@ const Lumen = (() => {
     return card;
   }
   function openCodex(deck = '', back) {
-    const all = collection().reverse();
-    const total = all.reduce((n, entry) => n + entry.level, 0);
+    const active = run()?.foe?.q;
+    const hidden = active?.phase === 'ask' ? active.id : null;
+    const all = collection().reverse().filter(e => e.c.id !== hidden);
     // numbered in the order you found them, like a set
     all.forEach((entry, i) => { entry.no = all.length - i; entry.of = all.length; });
     const holo = all.filter(e => rarityOf(e) === 4).length, myth = all.filter(e => rarityOf(e) === 5).length;
@@ -2852,6 +3035,7 @@ const Lumen = (() => {
       const header = el('div', 'lm-cards-head');
       const title = el('div');
       title.append(micro('Bestiary  ·  ' + all.length + ' cards  ·  ' + myth + ' legendary  ·  ' + holo + ' epic  ·  ' + pulled + ' copies from packs'), el('h2', '', 'My cards'));
+      if (hidden) title.append(el('small', '', 'Your current question is hidden until you answer.'));
       header.append(title, btn(back ? 'Back' : 'Close', close, 'lm-ghost small', back ? 'back' : 'x', 'Esc'));
       const tabs = el('div', 'lm-tabs');
       for (const d of ['', ...Object.keys(DECK_V)]) {
@@ -2917,6 +3101,8 @@ const Lumen = (() => {
         nav.append(btn('Collection', closeInspect, 'lm-ghost small', 'back', 'Esc'),
           btn('', () => openInspect((i - 1 + shown.length) % shown.length), 'lm-ghost small lm-round', 'left'),
           btn('', () => openInspect((i + 1) % shown.length), 'lm-ghost small lm-round', 'right'));
+        nav.children[1].setAttribute('aria-label', 'Previous card');
+        nav.children[2].setAttribute('aria-label', 'Next card');
         side.append(nav, cardDetails(entry));
         box.append(stageBox, side);
         box.onclick = e => { if (e.target === box) closeInspect(); };
@@ -2928,6 +3114,7 @@ const Lumen = (() => {
       function closeInspect() {
         if (!inspect) return;
         inspect.box.remove();
+        list.children[inspect.i]?.focus({ preventScroll: true });
         inspect = null;
       }
       function render() {
@@ -2959,12 +3146,7 @@ const Lumen = (() => {
           if (inspect) closeInspect();
           else close();
         } else if (e.key === 'Tab') {
-          const last = list.querySelector('.tc:last-child') || clear;
-          const first = header.querySelector('button');
-          if (e.shiftKey ? e.target === first : e.target === last) {
-            e.preventDefault();
-            (e.shiftKey ? last : first).focus();
-          }
+          cycleFocus(e, inspect?.box || card);
         }
       };
     }, back);
@@ -3005,7 +3187,7 @@ const Lumen = (() => {
       for (const k of [...new Set(R.relics)]) rl.append(relicEl(k));
       if (R.relics.length) card.append(rl);
       const row = el('div', 'lm-row');
-      row.append(btn('Continue', close, 'lm-primary', 'play', 'Esc'), btn('Leave the dive', () => { closeSheet(() => {}); toLobby(); }, 'lm-ghost', 'back'));
+      row.append(btn('Continue', close, 'lm-primary', 'play', 'Esc'), btn('Save & return to lobby', () => closeSheet(toLobby), 'lm-ghost', 'back'));
       const sound = btn(lsGet('root.music', 'on') === 'off' ? 'Music off' : 'Music on', () => {
         lsSet('root.music', lsGet('root.music', 'on') === 'off' ? 'on' : 'off');
         if (lsGet('root.music', 'on') === 'off') grooveStop();
@@ -3017,6 +3199,8 @@ const Lumen = (() => {
     });
   }
   function toLobby() {
+    session++;
+    busy = false;
     grooveStop();
     Q = null;
     mode = 'lobby';
@@ -3025,6 +3209,9 @@ const Lumen = (() => {
   function resume() {
     const R = run();
     if (!R) return start();
+    if (R.light <= 0) return die();
+    diveDay();
+    save();
     if (R.descend) {
       mode = 'map';
       paint();
@@ -3037,6 +3224,11 @@ const Lumen = (() => {
       if (R.foe.pack && R.foe.hp === 0 && !R.foe.q) return fight(R.foe.key, false, null, R.foe.pack);
       mode = 'fight';
       music(R.foe.boss);
+      if (R.foe.strike) {
+        busy = true;
+        paint();
+        return afterStrike();
+      }
       ask(null, true);
       return;
     }
@@ -3080,24 +3272,50 @@ const Lumen = (() => {
     }
     ui.append(main);
     ({ lobby, over, map: mapView, fight: fightView })[mode](main);
-    if (keep) ui.append(keep);
+    if (keep) {
+      ui.append(keep);
+      keep.querySelector('.lm-card').focus({ preventScroll: true });
+    }
     // a floor that ended before a reload: its pack and its adaptation are still waiting
-    if (mode === 'map' && !keep && !busy && run()?.descend) setTimeout(() => { if (!overlay && mode === 'map' && run()?.descend) openDescend(run().descend.got); }, 0);
+    if (mode === 'map' && !keep && !busy && run()?.descend) later(() => { if (!overlay && mode === 'map' && run()?.descend) openDescend(run().descend.got); }, 0);
   }
 
   /* ------------------------------------------------------------------ keys */
+  function cycleFocus(e, box) {
+    const controls = box.querySelectorAll('button:enabled, input:enabled, select:enabled, [tabindex="0"]');
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!first || e.target === box || (e.shiftKey ? e.target === first : e.target === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    }
+  }
+  // Guided typing accepts both literal spellings and the real key sequence.
+  function copyKeys(k, chord, rest) {
+    if (k === ' ' && rest.startsWith('Space')) return 'Space';
+    if (k === 'Escape' && rest.startsWith('Esc')) return 'Esc';
+    if (chord) {
+      const combo = 'C-' + k.toLowerCase();
+      return rest === combo ? combo : combo + ' ';
+    }
+    return k.length === 1 ? k : '';
+  }
   function key(e) {
     if (e.metaKey) return;
-    if (e.key === 'Tab' && mode !== 'fight') e.preventDefault();
+    if (e.repeat && (['Enter', 'Escape', 'Tab'].includes(e.key) || (overlay && !overlay.key && /^[1-9]$/.test(e.key)))) {
+      e.preventDefault();
+      return;
+    }
+    if (overlay && e.key === 'Tab') return cycleFocus(e, overlay.ov.firstChild);
+    if ((overlay || mode !== 'fight') && e.target?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
     // Option and AltGr produce printable characters such as {, ] and |.
     const altText = e.altKey && e.key.length === 1 && (overlay?.key || (!overlay && mode === 'fight'));
-    const chord = e.ctrlKey && !e.altKey && /^[a-z]$/i.test(e.key) && !overlay && mode === 'fight';
+    const chord = e.ctrlKey && !e.altKey && /^[a-z]$/i.test(e.key) && (overlay?.cls === 'discover' || (!overlay && mode === 'fight'));
     if ((e.ctrlKey || e.altKey) && e.key !== 'Backspace' && !altText && !chord) return;
     if (overlay) {
-      if (overlay.key && overlay.key(e)) return;
+      if (overlay.key && overlay.key(e, chord)) return;
       if (e.key === 'Escape' && !overlay.locked) {
         e.preventDefault();
-        closeSheet();
+        closeSheet(overlay.onClose);
         return;
       }
       if (e.key === 'Enter' && overlay.enter) {
@@ -3121,11 +3339,6 @@ const Lumen = (() => {
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !run()) {
         e.preventDefault();
         cycleDiver(e.key === 'ArrowLeft' ? -1 : 1);
-        return;
-      }
-      if (e.key === 'Enter' && !run() && !DIVERS[L().diver || 'pilot']?.[3]()) {
-        e.preventDefault();
-        flashText('That diver still sleeps. ←/→ to choose another');
         return;
       }
       if (e.key === 'Enter') {
@@ -3161,6 +3374,7 @@ const Lumen = (() => {
     const d = { ArrowRight: [1, 0], d: [1, 0], l: [1, 0], ArrowLeft: [-1, 0], a: [-1, 0], h: [-1, 0], ArrowDown: [0, 1], s: [0, 1], j: [0, 1], ArrowUp: [0, -1], w: [0, -1], k: [0, -1] }[k];
     if (d) {
       e.preventDefault();
+      root.focus({ preventScroll: true });
       cursor(step(M, M.cur || M.at, d) || M.cur || M.at);
       return;
     }
@@ -3188,7 +3402,8 @@ const Lumen = (() => {
     }
     const color = VO[DECK_V[Q.c.deck] ?? 0][3];
     // Shift+Esc always pauses; Esc pauses unless you are in the middle of an answer (then it is the key)
-    const escIsKey = (Q.phase === 'retype' || Q.phase === 'teach') && Q.text.slice(Q.pos).startsWith('Esc');
+    const escIsKey = Q.phase === 'ask' ? Q.c.keys.startsWith('<Esc>') :
+      (Q.phase === 'retype' || Q.phase === 'teach') && Q.text.slice(Q.pos).startsWith('Esc');
     if (k === 'Escape' && (e.shiftKey || (!escIsKey && (Q.phase !== 'ask' || !Q.typed)))) {
       e.preventDefault();
       openPause();
@@ -3206,27 +3421,18 @@ const Lumen = (() => {
       return;
     }
     if (Q.phase === 'retype' || Q.phase === 'teach') {
-      const rest = Q.text.slice(Q.pos);
-      // the space bar after a chord, and Esc, are keys of the answer too
-      const word = k === ' ' && rest.startsWith('Space') ? 'Space' : k === 'Escape' && rest.startsWith('Esc') ? 'Esc' : null;
+      const word = copyKeys(k, chord, Q.text.slice(Q.pos));
       if (word) {
         e.preventDefault();
         for (const ch of word) if (Q.phase !== 'done') retypeKey(ch);
-        return;
-      }
-      if (chord) {
-        e.preventDefault();
-        for (const ch of 'C-' + k.toLowerCase() + ' ') if (Q.phase !== 'done') retypeKey(ch);
-      } else if (k.length === 1) {
-        e.preventDefault();
-        retypeKey(k);
       } else if (k === 'Tab' || k === 'Enter') e.preventDefault();
       return;
     }
     if (Q.phase !== 'ask') return;
     const add = (str) => {
-      if (Q.typed.length >= 90) return;
+      if (Q.typed.length + str.length > MAX_ANSWER) return;
       if (!Q.t0) Q.t0 = performance.now();
+      Q.emptyAt = 0;
       Q.typed += str;
       snd.key(Q.typed.length);
       stage?.mote(color);
@@ -3266,8 +3472,7 @@ const Lumen = (() => {
       add('C-' + k.toLowerCase() + ' ');
       return;
     }
-    // tmux prefix, then the space bar: that is the key <Space>
-    if (k === ' ' && /C-[a-z] $/.test(Q.typed)) {
+    if (k === ' ' && (/C-[a-z] $/.test(Q.typed) || (Q.c.deck === 'nvim' && /^[\[\]]$/.test(Q.typed)))) {
       e.preventDefault();
       add('Space');
       return;
@@ -3290,6 +3495,10 @@ const Lumen = (() => {
     } catch {}
   }
   function enter() {
+    session++;
+    Q = null;
+    // Establish the statistics baseline before any answers are recorded.
+    gmTimeRec();
     clearInterval(pulse);
     pulse = setInterval(heartbeat, 1150);
     root = $('#view-lumen');
@@ -3309,6 +3518,7 @@ const Lumen = (() => {
 
   }
   function leave() {
+    session++;
     clearInterval(pulse);
     grooveStop();
     stage?.stop();

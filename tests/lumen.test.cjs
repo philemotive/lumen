@@ -1,0 +1,382 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Real decks, scheduler and combat, isolated from the server and the user's save.
+// Let the tests stop between a grade and its impact, then reload the saved state.
+function fixture(hero = {}, seed = 7) {
+  const noop = () => {}, timers = [];
+  let time = Date.UTC(2026, 8, 1, 12);
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const ctx = vm.createContext({
+    window: {}, document: { addEventListener: noop, body: { append: noop } },
+    el: () => ({ remove: noop }), DB: { cards: [] }, view: 'lumen',
+    hero: () => hero, saveHero: noop, SFX: {}, TideLab: { voices: Array(6).fill([]) },
+    grooveStart: noop, grooveStop: noop, grooveSet: noop, sfx: noop, gmXpAdd: noop,
+    toast: noop, gmQuest: noop, lsGet: (_, value) => value, clearInterval: noop, setInterval: noop, addEventListener: noop,
+    sent: s => s.replace(/^[a-z]/, ch => ch.toUpperCase()), shuffle: a => a.slice(),
+    pick: a => a[Math.floor(random() * a.length)], rand: n => Math.floor(random() * n),
+    random, performance: { now: () => time }, setTimeout: (fn, delay) => timers.push({ fn, at: time + delay }),
+  });
+  vm.runInContext('Math.random = random; Date.now = performance.now', ctx);
+  for (const file of ['vim.js', 'linux.js', 'c.js', 'c-dive.js', 'git.js', 'tmux.js', 'net.js', 'path.js',
+    'world.js', 'concepts.js', 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
+    'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js', 'js/65-lumen.js']) {
+    const filename = path.join(__dirname, '..', 'static', file);
+    vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
+  }
+  const game = vm.runInContext(`
+    buildDecks();
+    ({ Lumen, C: gmState(), gmCard, gmDayRec, gmDayMax, gmCardFix, gmReady, gmNextNew, gmOpenCards,
+      gmNewRoom, gmTimeRec, gmDueCount, gmRunAddCards, gmGrade, gmLrnOf, gmPaceLog,
+      cards: GM_DECKS.flatMap(gmPath), decks: GM_DECKS })
+  `, ctx);
+  const press = (key, modifiers) => game.Lumen.key({ key, preventDefault: noop, ...modifiers });
+  const type = s => { for (const ch of s) press(ch); };
+  function advance(ms) {
+    const end = time + ms;
+    while (timers.length) {
+      timers.sort((a, b) => a.at - b.at);
+      if (timers[0].at > end) break;
+      const timer = timers.shift();
+      time = timer.at;
+      timer.fn();
+    }
+    time = end;
+  }
+  const state = game.Lumen._state;
+  function resume(ids, taught = true) {
+    const { C } = game;
+    C.intro = ids;
+    C.lumen = { taught: taught ? Object.fromEntries(ids.map(id => [id, 1])) : {}, run: {
+      floor: 1, relics: [], picks: 0, combo: 0, best: 0, light: 12, max: 12, pearls: 0, cleared: 0,
+      map: { rooms: { a: { t: 'fight' } }, cur: 'a', at: 'a' },
+      foe: { q: { id: ids[0], phase: 'ask' }, key: 'a', traits: [], hp: 10000, max: 10000,
+        dmg: 1, charge: 4, chargeMax: 4, cleanN: 0 },
+      stats: { cards: 0, clean: 0, helped: 0, missed: 0, surge: 0, miss: [], kills: 0, rooms: 0 },
+    } };
+    press('Enter');
+    return state().run;
+  }
+  function answer() {
+    const { Q } = state();
+    const phase = Q.phase;
+    type(Q.text);
+    if (phase === 'ask') press('Enter');
+    assert.equal(Q.phase, 'done', Q.text);
+    advance(1200);
+  }
+  return { ...game, press, type, advance, state, resume, answer, reload: () => fixture(JSON.parse(JSON.stringify(hero))) };
+}
+
+test('A perfect six-card start graduates all subjects and checks them again after a real interval', () => {
+  const g = fixture(), ids = Array.from(g.gmNextNew(6), c => c.id);
+  const run = g.resume(ids, false);
+  for (let room = 0; room < 10; room++) {
+    run.foe.answers = [];
+    run.foe.studied = {};
+    for (let turn = 0; turn < 12 && run.foe.answers.length < 6; turn++) g.answer();
+    assert.equal(new Set(run.foe.answers).size, 6);
+  }
+  assert.equal(run.stats.taught.length, 6);
+  assert.equal(run.stats.clean, 60);
+  assert.equal(g.gmDayRec().q, 18);
+  assert.equal(g.gmDayRec().grad, 6);
+  assert.equal(g.C.lumen.week.due, 12);
+  assert.equal(g.gmNewRoom(), 6);
+  for (const id of ids) {
+    assert.equal(g.C.mem[id].sp, 0);
+    assert.ok(!g.gmCardFix(g.gmCard(id)));
+  }
+  g.advance(2 * 86400000);
+  for (const id of ids) assert.ok(g.gmReady(g.gmCard(id)) >= 1);
+  for (let i = 0; i < 12; i++) g.answer();
+  assert.equal(g.gmDayRec().saved, 6);
+  for (const id of ids) assert.ok(g.gmCardFix(g.gmCard(id)), id);
+});
+
+test('All shipped questions can be unlocked in curriculum order and answered in Lumen', () => {
+  const g = fixture(), { C } = g;
+  assert.ok(g.cards.length >= 648);
+  for (const deck of g.decks) {
+    let offered;
+    while ((offered = g.gmOpenCards(deck)).length) {
+      for (const c of offered) {
+        C.intro.push(c.id);
+        C.cards[c.id] = [2, 1, 3, 3];
+      }
+    }
+  }
+  assert.equal(C.intro.length, g.cards.length);
+  C.cards = {};
+  C.mem = {};
+  const ids = g.cards.map(c => c.id);
+  g.resume([ids[0]]);
+  C.lumen.taught = Object.fromEntries(ids.map(id => [id, 1]));
+  for (const [i, c] of g.cards.entries()) {
+    const q = g.state().Q;
+    assert.equal(q?.c.id, c.id);
+    assert.equal(q.phase, 'ask');
+    const notes = Object.values(q.notes || {}).filter(Boolean).map(s => s.toLowerCase());
+    assert.ok(!q.clues.some(s => notes.includes(s.toLowerCase())), c.id);
+    g.type(q.text);
+    g.press('Enter');
+    assert.equal(q.phase, 'done', c.id);
+    C.intro = [ids[i + 1] || ids[0]];
+    g.advance(1200);
+  }
+});
+
+test('Starting the time tracker preserves the daily schedule and streak totals', () => {
+  const g = fixture(), day = g.gmDayRec();
+  Object.assign(day, { q: 18, ok: 18, grad: 6, newN: 6 });
+  const before = { ...day };
+  g.gmTimeRec();
+  assert.deepEqual({ ...g.gmDayRec() }, before);
+  assert.equal(g.gmNewRoom(), 0);
+});
+
+test('A graduate after a miss waits for its delayed check even in a small deck', () => {
+  const g = fixture(), id = 'l:pwd';
+  g.resume([id]);
+  g.type('ls');
+  g.press('Enter');
+  g.press('Enter');
+  g.answer();
+  for (let i = 0; i < 50 && !g.gmDayRec().grad; i++) g.answer();
+  assert.equal(g.gmDayRec().grad, 1);
+  const card = g.gmCard(id);
+  assert.equal(g.C.mem[id].s, 0.8);
+  const last = g.C.lastQ[id];
+  for (let i = 0; i < 20; i++) g.answer();
+  assert.equal(g.C.lastQ[id], last);
+  assert.ok(g.gmReady(card) < 1);
+  g.advance(86400000);
+  assert.ok(g.gmReady(card) >= 1);
+  g.answer();
+  assert.equal(g.C.mem[id].sp, 1);
+  assert.equal(g.gmDayRec().saved, 1);
+});
+
+test('A scheduled question wins over a shoal theme after subject coverage', () => {
+  const g = fixture(), ids = g.cards.filter(c => c.deck === 'linux').slice(0, 3).map(c => c.id);
+  ids.push('n:i');
+  const run = g.resume(ids);
+  run.foe.kin = ['linux', null];
+  run.foe.answers = ['linux', 'nvim'];
+  for (const id of ids.slice(1, 3)) {
+    g.C.mem[id] = { s: 7, t: Date.UTC(2026, 8, 1, 12), n: 5, l: 0 };
+  }
+  g.C.mem['n:i'] = { s: 2, t: Date.UTC(2026, 7, 28), n: 5, l: 0 };
+  g.answer();
+  assert.equal(g.state().Q.c.id, 'n:i');
+});
+
+test('A lantern with no additional clue costs no light or recall credit', () => {
+  const g = fixture(), run = g.resume(['n::w<CR>']);
+  assert.equal(g.state().Q.clues.length, 0);
+  g.press('Tab');
+  assert.equal(run.light, 12);
+  assert.equal(g.state().Q.lantern, false);
+  g.answer();
+  assert.equal(run.stats.clean, 1);
+  assert.equal(run.stats.helped, 0);
+});
+
+test('An early repeat does not reset a learning gap, add XP or unlock more introductions', () => {
+  const g = fixture(), id = 'l:pwd';
+  g.resume([id]);
+  g.answer();
+  assert.equal(g.C.mem[id].lrn.ok, 1);
+  for (let i = 0; i < 5; i++) g.answer();
+  assert.equal(g.C.lastQ[id], 1);
+  assert.equal(g.gmDayRec().q, 1);
+  assert.equal(g.C.lumen.week.due, 0);
+  assert.equal(g.C.lumen.sxp, undefined);
+  g.answer();
+  assert.equal(g.C.mem[id].lrn.ok, 2);
+  assert.equal(g.C.lumen.week.due, 1);
+  assert.ok(g.C.lumen.sxp.linux > 0);
+  Object.assign(g.gmDayRec(), { q: 25, ok: 25, helped: 25 });
+  assert.equal(g.gmDayMax(), 6);
+  g.gmDayRec().helped = 0;
+  assert.equal(g.gmDayMax(), 7);
+});
+
+test('Lantern status, retry marker and free Echo shell hint survive reload. Aided reviews never prove mastery', () => {
+  const g = fixture(), id = 'l:pwd';
+  const run = g.resume([id]);
+  run.relics = ['echo'];
+  run.foe.q.back = true;
+  g.C.cards[id] = [1, 0, 3, 3];
+  g.C.mem[id] = { s: 1.3, t: Date.UTC(2026, 7, 29), d: 5, n: 3, l: 0, sp: 0 };
+  g.press('Tab');
+  assert.equal(run.light, 12);
+  assert.equal(run.foe.lanternUsed, true);
+  const h = g.reload();
+  h.press('Enter');
+  const { Q } = h.state();
+  assert.equal(Q.lantern, true);
+  assert.equal(Q.back, true);
+  h.type('pwd');
+  h.press('Enter', { shiftKey: true });
+  assert.equal(h.state().run.stats.helped, 1);
+  assert.equal(h.state().run.stats.bets, undefined);
+  assert.equal(h.gmDayRec().helped, 1);
+  assert.equal(h.C.lumen.week.saves, 0);
+  assert.equal(h.C.mem[id].s, 1.3);
+  assert.equal(h.C.mem[id].sp, 0);
+  assert.ok(!h.gmCardFix(h.gmCard(id)));
+  assert.equal(h.gmReady(h.gmCard(id)), 0);
+  h.advance(1200);
+  h.press('Tab');
+  assert.equal(h.state().run.light, 11);
+  h.advance(86400000);
+  assert.ok(h.gmReady(h.gmCard(id)) >= 1);
+});
+
+test('An interrupted strike lands once after reload. Leaving cancels the original timer', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  g.type('pwd');
+  g.press('Enter');
+  const { hp, strike } = run.foe;
+  assert.ok(strike.dmg > 0);
+  g.Lumen.leave();
+  g.advance(3000);
+  assert.equal(run.foe.hp, hp);
+  const h = g.reload();
+  h.press('Enter');
+  assert.equal(h.state().run.foe.hp, hp - strike.dmg);
+  assert.equal(h.state().run.foe.strike, undefined);
+  h.advance(2000);
+  assert.equal(h.state().run.foe.hp, hp - strike.dmg);
+  assert.equal(h.gmDayRec().q, 1);
+  assert.equal(h.state().Q.phase, 'ask');
+});
+
+test('Lethal mistakes stay lethal on reload, and the pearl payout is banked only once', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  run.light = 1;
+  run.pearls = 7;
+  g.type('ls');
+  g.press('Enter');
+  assert.equal(run.light, 0);
+  const h = g.reload();
+  h.press('Enter');
+  h.advance(2000);
+  assert.equal(h.state().mode, 'over');
+  assert.equal(h.state().run, null);
+  assert.equal(h.C.lumen.bank, 7);
+  assert.equal(h.C.lumen.hist.length, 1);
+});
+
+test('A held Enter cannot reveal an answer and a correction is never a second grade', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  g.press('Enter');
+  g.press('Enter', { repeat: true });
+  assert.equal(g.state().Q.phase, 'ask');
+  g.press('Enter');
+  assert.equal(g.state().Q.phase, 'wrong');
+  g.press('Enter');
+  g.answer();
+  assert.equal(run.stats.missed, 1);
+  assert.equal(g.gmDayRec().q, 1);
+  assert.equal(g.C.mem['l:pwd'].lrn.ok, 0);
+  assert.equal(run.stats.clean, 0);
+});
+
+test('Clean echoes pay once, and a clean shoal commits its reward before animation', () => {
+  const g = fixture(), id = 'l:pwd', run = g.resume([id]);
+  run.light = 3;
+  run.foe.echo = id;
+  run.echoes = [{ id, f: 0 }];
+  g.answer();
+  g.answer();
+  assert.equal(run.light, 5);
+  assert.equal(g.C.lumen.echoesRested, 1);
+  assert.equal(run.echoes.length, 0);
+  run.foe.hp = 1;
+  run.foe.pack = { n: 2, total: 2, clean: true };
+  run.foe.answers = Array(6).fill('linux');
+  g.type('pwd');
+  g.press('Enter');
+  g.advance(510);
+  assert.equal(run.foe, null);
+  assert.equal(run.relics.length, 1);
+  assert.equal(run.lastRoom.relic, run.relics[0]);
+  const h = g.reload();
+  h.press('Enter');
+  assert.equal(h.state().mode, 'map');
+  assert.equal(h.state().run.relics.length, 1);
+});
+
+test('No hidden shortcut past the daily cap, even with an empty active deck', () => {
+  const g = fixture();
+  g.gmDayRec().newN = 6;
+  g.press('Enter');
+  assert.equal(g.state().run, null);
+  assert.equal(g.gmDayRec().newN, 6);
+  assert.equal(g.C.intro.length, 0);
+});
+
+test('Vim mode, equivalent navigation, real Space and Esc keys work without accepting the wrong mapping', () => {
+  for (const [id, keys, result] of [
+    ['n:42G', [':', '4', '2'], 'done'], ['n:]<Space>', [']', ' '], 'done'],
+    ['i:<Esc>', ['Escape'], 'done'], ['n:]b', [':', 'b', 'n'], 'wrong'],
+    ['n:ZZ', [':', 'w', 'q'], 'wrong'],
+  ]) {
+    const g = fixture();
+    g.resume([id]);
+    for (const key of keys) g.press(key);
+    g.press('Enter');
+    assert.equal(g.state().Q?.phase, result, id);
+  }
+});
+
+// Optional multi-month stress test of the shared scheduler. It deliberately
+// bypasses maps and combat. One daily session clears the due queue, then uses
+// open slots and up to 40 rounds of practice. Filler turns only advance qn.
+if (process.env.LUMEN_SWEEP === '1') {
+  for (const missRate of [0, 0.15]) {
+    test('The full curriculum can settle at a simulated miss rate of ' + missRate, t => {
+      const g = fixture(), { C } = g;
+      let seed = 34, graded = 0, misses = 0, peak = 0, days = 0, settled = 0;
+      const practice = cards => {
+        for (const c of cards) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          const right = seed / 2 ** 32 >= missRate;
+          if (!right) misses++;
+          g.gmPaceLog(c, {}, right, false);
+          g.gmGrade(c.id, right, false, false, true);
+          graded++;
+        }
+      };
+      g.gmTimeRec();
+      while (days < 240 && settled < g.cards.length) {
+        days++;
+        peak = Math.max(peak, g.gmDueCount());
+        practice(C.intro.map(g.gmCard).filter(c => g.gmReady(c) >= 1));
+        for (let i = 0; i < 40; i++) {
+          const room = g.gmNewRoom(), fresh = room ? g.gmNextNew(room) : [];
+          if (fresh.length) {
+            g.gmRunAddCards(null, fresh);
+            practice(fresh);
+          }
+          const learning = C.intro.filter(g.gmLrnOf).map(g.gmCard);
+          if (!learning.length && !fresh.length) break;
+          const ready = learning.filter(c => g.gmReady(c) >= 1);
+          if (ready.length) practice(ready);
+          else C.qn++;
+        }
+        settled = C.intro.filter(id => g.gmCardFix(g.gmCard(id))).length;
+        g.advance(86400000);
+      }
+      t.diagnostic(JSON.stringify({ days, graded, misses, peak, settled }));
+      assert.equal(settled, g.cards.length);
+    });
+  }
+}

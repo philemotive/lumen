@@ -12,7 +12,8 @@ function gmStatsReset(C) {
   for (const id of C.intro) { const v = C.cards[id]; if (v) { right += v[2] || 0; tries += v[3] || 0; } }
   C.tlog = { total: 0, days: {} };
   C.sbase = { at: Date.now(), qn: C.qn || 0, right, tries };
-  if (typeof gmDayRec === 'function') { const T = gmDayRec(); T.q = 0; T.ok = 0; T.grad = 0; T.newN = 0; }
+  // The baseline is for cumulative statistics. Today's answers, introductions
+  // and graduations also drive the live schedule and must survive a reset.
   C.statsV = GM_STATS_V;
 }
 // the floor record (deepest floor, best score) starts over once too: raise GM_RECORD_V to do it again

@@ -192,16 +192,26 @@ function gmMemReview(id, g) {
 // how much a card wants to come now: above 1 it is due (the more overdue, the more)
 function gmReady(c) {
   const C = gmState(), id = c.id, last = (C.lastQ || {})[id], qn = C.qn || 0;
-  { const ml = typeof gmLrnOf === 'function' ? gmLrnOf(id) : null; if (ml) return gmLrnReady(ml, last, qn); }
-  if (last != null && qn - last < GM_QMIN) return 0;
-  const m = gmMem(id);
+  const m = gmMem(id), now = gmNow();
+  const days = m ? (now - m.t) / GM_DAY : 0;
+  // Question gaps space practice within a session. A real interval also
+  // counts, even if a small deck has not supplied eight more questions.
+  if (m?.lrn) return gmLrnReady(m, days >= 0.5 ? null : last, qn);
+  // A hint leaves the original interval intact. Give the clue time to fade
+  // before treating another answer as independent recall.
+  const elapsed = m && days >= Math.max(0.5, m.s);
+  const justHelped = m?.lastCue && now - m.lastCue < GM_DAY / 2;
+  if ((!elapsed || justHelped) && last != null && qn - last < GM_QMIN) return 0;
   if (!m) return 2.5;   // never asked
+  if (elapsed) return 1 + Math.max(0, Math.min(2, (0.9 - fsrsR(days, m.s)) * 10));
+  // A graduate with a prior miss starts at 0.8 days. Its first delayed
+  // check must not turn back into a same-session learning step.
+  if (m.sp === 0 && m.s >= 0.8) return 0;
   // still being learned: learning steps in questions (8 after a miss, 15 after a right one)
   // right three times in a row today: more of it today adds nothing, sleep does the rest. it rests until tomorrow
   if (m.s < 1) { const q3 = (C.sure3 || {})[id]; if (q3 && q3.r >= 3 && q3.n >= 3 && q3.d === gmDayNow()) return 0.1; }
   if (m.s < 1) return last == null ? 1.5 : (qn - last) / (m.l && m.s < 0.6 ? 8 : 15);
-  const R = fsrsR((gmNow() - m.t) / GM_DAY, m.s);
-  return R <= 0.9 ? 1 + Math.min(2, (0.9 - R) * 10) : Math.pow((1 - R) / 0.1, 3);
+  return Math.pow((1 - fsrsR(days, m.s)) / 0.1, 3);
 }
 // how many cards are due right now (for the bar and the home)
 const gmDueCount = () => gmLevelPool(null).filter(c => gmReady(c) >= 1).length;
@@ -236,6 +246,7 @@ function gmGrade(id, right, assisted, sure, written) {
   gmMem(id);
   // a new card learns first (42-learn.js): 3 right recalls, spread out, asked in other ways. then FSRS
   const m = (typeof gmLrnGrade === 'function' && gmLrnGrade(id, g, !!assisted)) || gmMemReview(id, g);
+  delete m.lastCue;
   v[3]++;
   if (right) v[2]++;
   // the card level shows the memory: Lv 1 under a day ... Lv 7 a hundred days and more
