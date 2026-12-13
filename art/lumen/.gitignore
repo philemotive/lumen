@@ -1,0 +1,4 @@
+# Local gameplay capture and Blender's versioned backups.
+Lumen.webm
+Battle.webm
+*.blend[0-9]*

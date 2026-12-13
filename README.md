@@ -30,6 +30,8 @@ The app opens on Lumen, the levels: an endless dive. The nav has five places: **
 - **C questions** give you the code. Read the snippet and type just the answer, such as a value, a type, or a library function. For example, a loop that reads input asks which macro signals end of input. The original lines are still available in C practice and your collection. Both Lumen and the Descent use the same questions and keep your existing card progress.
 - **Chords are real keys.** Press Ctrl+b, Ctrl+r or Esc, or type the spelling shown during study. Shift+Esc pauses a question. Esc on an empty line also pauses unless the question asks for Esc.
 - **Read the creature.** The dots over it count the turns until it strikes. On the first three floors a clean recall delays it, deeper only a surge (recalled and typed fast). Guardians enrage at half health.
+- **Look around the reef.** Drag the water to orbit the fight. Tap either creature for a close-up and tap open water to reset. The camera button cycles through three views. These movements are disabled when your system requests reduced motion.
+- **Battle controls.** Use the shortcuts or click Strike, Bet, Lantern or Bloom below your answer. Select Study notes to collapse or reopen the guide.
 - **The map** has creatures, a guardian marked by a crown, wrecks, the hermit crab, air pockets, new species, echoes and a hidden grotto. Move with hjkl or the arrows and press Enter to visit a room. Press P to use sonar, then pick a wall with 1–9 or Tab and Enter. Deep eye shows the grotto. You still need to ping it from an adjacent visited room.
 - **Echoes.** A command you miss returns a few turns later, then as a ghost room on a deeper floor. Recall it clean for +2 light. Echoes you never laid to rest haunt your next dive.
 - **Bestiary.** Every command is a species that grows with your memory of it: new, young, grown, elder, ancient, mythic. A command you have never answered is first shown and typed once, then asked from memory.
@@ -96,6 +98,18 @@ The nvim decks cannot ask for `Ctrl-W` window commands, because the browser clos
 Text files in the `custom` folder become the language "custom" in programming mode.
 
 ## Code
+
+Lumen uses WebGL 2 for the six swimming species and the reef, with Canvas for the surrounding water, light and combat effects. The game loads the meshes from `static/lumen.bin` on your machine. It switches to Canvas animals when WebGL is unavailable and follows the system setting for reduced motion. Neither Blender nor a network connection is needed to play.
+
+The editable rest poses live in [creatures.blend](art/lumen/creatures.blend). Swimming, lighting and the final burst of light run in `static/js/64-lumen-models.js`. The camera and poses in `64-lumen-battle.js` share a perspective projection with the seafloor in `64-lumen-reef.js` and the light effects in `64-lumen-scene.js`.
+
+Edit the meshes in Blender's Edit Mode. Keep the part IDs, the Light UV map and the Phase attribute. Object positions only arrange the studio. To export your changes to the game, save the file and run this command from the repository root with Blender 4.5.
+
+```
+blender -b art/lumen/creatures.blend --python-exit-code 1 -P tools/lumen_meshes.py -- --from-scene
+```
+
+To regenerate the original models from the procedural source, run `blender -b --factory-startup --python-exit-code 1 -P tools/lumen_meshes.py`. Add `-- /absolute/path/to/another.blend` to also save a fresh studio file.
 
 Undertone uses `59-instruments.js` for puzzle state, `60-ocean.js` for Canvas animation, `61-music.js` for live audio and offline rendering, `63-drift.js` for the swim and `62-undertone.js` for screens and progress. Run the puzzle and reward tests with `node --test tests/undertone.test.cjs`. Node is optional for playing.
 
