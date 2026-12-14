@@ -1540,6 +1540,25 @@ button.lm-relic:hover:not(:disabled) {
 .lm-quiz .lm-lantern {
   max-width: 100%;
 }
+.lm-q.lm-ask-p {
+  width: min(760px, 52vw);
+  gap: 8px;
+}
+.lm-scene {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ice);
+  font: 400 clamp(15px, 1.3vw, 19px) / 1.45 var(--display);
+  text-shadow: 0 1px 14px #000c;
+  text-wrap: pretty;
+}
+.lm-ask-p h2 {
+  font-size: clamp(20px, 2.1vw, 32px);
+}
+.lm-card-task {
+  opacity: 0.8;
+  font-style: italic;
+}
 .lm-snippet {
   margin: 0;
   padding: 10px 16px;
@@ -2862,4 +2881,42 @@ button.lm-relic:hover:not(:disabled) {
 }
 @media (prefers-reduced-motion: reduce) {
   .pk-tag { opacity: 1; }
+}
+
+/* hardcore: the toggle in the lobby and what ended the dive */
+.lm-hard.on {
+  color: #ffb4a8;
+  border-color: #ff7a6a88;
+  box-shadow: 0 0 18px #ff5a4a33 inset;
+}
+.lm-hard:disabled {
+  opacity: 0.55;
+}
+.lm-fatal {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 10px auto 4px;
+  padding: 12px 18px;
+  max-width: 560px;
+  border: 1px solid #ff7a6a66;
+  border-radius: 14px;
+  background: #2a060a99;
+}
+.lm-fatal p {
+  margin: 0;
+  color: var(--ice);
+}
+.lm-fatal code {
+  font: 500 17px / 1.3 var(--mono);
+}
+.lm-fatal-typed {
+  color: #ff9c8f;
+  text-decoration: line-through;
+}
+.lm-fatal-want {
+  color: #9ffcef;
+}
+.lm-fatal small {
+  opacity: 0.7;
 }

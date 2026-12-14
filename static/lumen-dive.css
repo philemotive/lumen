@@ -1069,3 +1069,62 @@
   @keyframes lm-ready { to { scale: 1.25; background: var(--gold); } }
   @keyframes lm-rise { from { opacity: 0; transform: translateY(9px) scale(.81); } }
 }
+
+/* Visited or not, at a glance. Visited rooms sink back: dark, grey, a check badge.
+   Rooms still to explore stay bright, and the ones you can reach now breathe. */
+.lm-map .lm-room.v:not(.here) {
+  opacity: 1;
+  border-style: solid;
+  border-color: #9fe9ff30;
+  background: radial-gradient(circle at 50% 40%, #0a2033, #020b16 74%);
+  box-shadow: inset 0 2px 8px #000a;
+}
+.lm-map .lm-room.v:not(.here) > .lm-ico {
+  opacity: .42;
+  filter: grayscale(.8);
+}
+.lm-map .lm-room.v.cur:not(.here) {
+  border-color: #ffffffaa;
+}
+.lm-map .lm-room:not(.v).can {
+  opacity: 1;
+  border: 2px solid currentColor;
+  animation: lm-open 2.4s ease-in-out infinite;
+}
+@keyframes lm-open {
+  50% { box-shadow: inset 0 0 12px var(--rim), 0 0 0 5px color-mix(in srgb, currentColor 22%, transparent), 0 0 26px -2px currentColor; }
+}
+.lm-visited {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  display: grid;
+  place-items: center;
+  width: clamp(13px, var(--cell) * .3, 20px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #9ffcef;
+  color: #03202a;
+  box-shadow: 0 0 0 2px #020b16, 0 0 10px #9ffcef88;
+  pointer-events: none;
+  z-index: 2;
+}
+.lm-map .lm-room .lm-visited .lm-ico {
+  width: 72%;
+  stroke-width: 3;
+  filter: none;
+}
+.lm-legend .lm-state i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+.lm-state-here i { background: #f4fffb; box-shadow: 0 0 8px #9ffcef; }
+.lm-state-v i { background: #9ffcef; box-shadow: 0 0 0 2px #020b16; }
+.lm-state-open i { border: 2px solid var(--ice, #9ffcef); }
+@media (prefers-reduced-motion: reduce) {
+  .lm-map .lm-room:not(.v).can { animation: none; }
+}

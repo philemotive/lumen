@@ -23,8 +23,10 @@ function fixture(hero = {}, seed = 7) {
     random, performance: { now: () => time }, setTimeout: (fn, delay) => timers.push({ fn, at: time + delay }),
   });
   vm.runInContext('Math.random = random; Date.now = performance.now', ctx);
+  const asks = ['linux', 'nvim', 'tmux', 'net', 'git', 'c'].map(d => 'asks/' + d + '.js')
+    .filter(f => fs.existsSync(path.join(__dirname, '..', 'static', f)));
   for (const file of ['vim.js', 'linux.js', 'c.js', 'c-dive.js', 'git.js', 'tmux.js', 'net.js', 'path.js',
-    'world.js', 'concepts.js', 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
+    'world.js', 'concepts.js', ...asks, 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
     'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js',
     'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/64-lumen-coach.js', 'js/64-lumen-training.js', 'js/65-lumen.js']) {
     const filename = path.join(__dirname, '..', 'static', file);
@@ -131,6 +133,24 @@ test('All shipped questions can be unlocked in curriculum order and answered in 
     C.intro = [ids[i + 1] || ids[0]];
     g.advance(1200);
   }
+});
+
+test('A known card is asked in other words, never the same wording twice in a row', () => {
+  const g = fixture(), id = g.gmNextNew(6)[0].id;
+  g.resume([id]);
+  const card = g.gmDiveCard(g.gmCard(id)), asks = g.Lumen.asksOf(card);
+  assert.ok(asks.length >= 4, id);
+  const shown = [];
+  for (let i = 0; i < 16; i++) {
+    const { Q } = g.state();
+    assert.equal(Q.c.id, id);
+    shown.push(Q.v);
+    if (Q.v) assert.equal(Q.ask, asks[Q.v - 1]);
+    g.answer();
+  }
+  assert.equal(shown[0], 0, 'the first recall uses the card task');
+  for (let i = 1; i < shown.length; i++) assert.notEqual(shown[i], shown[i - 1]);
+  assert.ok(new Set(shown).size >= 4, shown.join());
 });
 
 test('Starting the time tracker preserves the daily schedule and streak totals', () => {
@@ -640,3 +660,78 @@ if (process.env.LUMEN_SWEEP === '1') {
     });
   }
 }
+
+test('Hardcore: a wrong answer on a known card ends the dive, honest misses and slips do not', () => {
+  const known = { s: 7, t: Date.UTC(2026, 8, 1, 12), d: 5, n: 5, l: 0, sp: 0 };
+  const hardRun = (id, mem) => {
+    const g = fixture();
+    g.C.mem ||= {};
+    g.C.mem[id] = { ...mem };
+    const run = g.resume([id]);
+    run.hard = true;
+    return { g, run };
+  };
+
+  // A known card, typed wrong: the correction shows, then the dive ends and the card leads the next dive.
+  {
+    const { g } = hardRun('l:pwd', known);
+    assert.notEqual(g.state().Q.v, 0, 'known cards come in new words in hardcore');
+    g.type('ls');
+    g.press('Enter');
+    assert.equal(g.state().Q.fatal, true);
+    assert.equal(g.state().Q.phase, 'wrong');
+    g.press('Enter');
+    assert.equal(g.state().Q.phase, 'wrong', 'no retry after a fatal miss');
+    g.advance(3300);
+    assert.equal(g.state().mode, 'over');
+    assert.equal(g.C.lumen.log.fatal.id, 'l:pwd');
+    assert.equal(g.C.lumen.haunt[0], 'l:pwd');
+  }
+  // A reload before the end does not save the dive.
+  {
+    const { g } = hardRun('l:pwd', known);
+    g.type('ls');
+    g.press('Enter');
+    const h = g.reload();
+    h.press('Enter');
+    assert.equal(h.state().mode, 'over');
+  }
+  // "I don't know" (Enter twice) costs two light, never the dive.
+  {
+    const { g, run } = hardRun('l:pwd', known);
+    g.press('Enter');
+    g.press('Enter');
+    assert.equal(g.state().Q.phase, 'wrong');
+    assert.equal(run.light, 10);
+    assert.ok(g.state().run);
+  }
+  // A one-letter slip on a longer answer bites double but is not fatal.
+  {
+    const { g, run } = hardRun('l:ls -la', known);
+    const bite = run.foe.dmg * 2;
+    g.type('ls -lx');
+    g.press('Enter');
+    assert.ok(!g.state().Q.fatal);
+    assert.equal(run.light, 12 - bite);
+  }
+  // A card still in its learning steps is safe to get wrong.
+  {
+    const { g, run } = hardRun('l:pwd', { ...known, lrn: { ok: 1, at: Date.UTC(2026, 8, 1, 11) } });
+    g.type('ls');
+    g.press('Enter');
+    assert.ok(!g.state().Q.fatal);
+    assert.ok(g.state().run);
+    assert.ok(run.light < 12);
+  }
+});
+
+test('From floor 7 fast clean answers delay a creature only once per strike', () => {
+  for (const [floor, bitten] of [[5, false], [8, true]]) {
+    const g = fixture(), ids = Array.from(g.gmNextNew(6), c => c.id);
+    const run = g.resume(ids);
+    run.floor = floor;
+    Object.assign(run.foe, { charge: 3, chargeMax: 3 });
+    for (let i = 0; i < 8; i++) g.answer();
+    assert.equal(run.light < 12, bitten, 'floor ' + floor);
+  }
+});
