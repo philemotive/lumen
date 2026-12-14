@@ -227,11 +227,14 @@ const LumenBestiary = (() => {
     return img ? { img, sx: at[0], sy: at[1], sw: g.cell, sh: g.cell } : null;
   }
   const tile = n => tileFrame('tiles', n), prop = n => tileFrame('props', n);
+  // an item sprite (and 'pedestal') from items.webp, once the art is in the manifest under `items`
+  const ITEM_ART = { bloomburst: 'bloom', squidjet: 'jet' };   // the art names the actives like the doc does
+  const item = n => tileFrame('items', ITEM_ART[n] || n), hasItems = () => !!atlas.man?.items;
   const hasAtlas = () => atlas.state === 'ready';
   const hasPortrait = id => !!atlas.man?.species?.[id]?.portrait;
   const portraitFrames = id => atlas.man?.species?.[id]?.portrait?.frames || atlas.man?.portrait?.frames || 8;
 
   return { PLANS, TYPES, ORIGINAL, LIST, BY, get, idsOf, typeIx, lineOf, baseOf, posAt, current, fromOld, originalShape, key, zoneTier, weightOf, pool,
-    pick, strength, EVO, load, mapFrame, diverFrame, portraitFrame, tile, prop, hasAtlas, hasPortrait, portraitFrames, HEROES, ready, isHero, pickHero, levelFor, depthOf, atlas, hash };
+    pick, strength, EVO, load, mapFrame, diverFrame, portraitFrame, tile, prop, item, hasItems, hasAtlas, hasPortrait, portraitFrames, HEROES, ready, isHero, pickHero, levelFor, depthOf, atlas, hash };
 })();
 if (typeof module === 'object') module.exports = LumenBestiary;

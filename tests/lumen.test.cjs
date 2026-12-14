@@ -195,70 +195,9 @@ test('A scheduled question wins over a shoal theme after subject coverage', () =
   }
   g.C.mem['n:i'] = { s: 2, t: Date.UTC(2026, 7, 28), n: 5, l: 0 };
   g.answer();
-  assert.equal(run.foe.choice.brace.id, 'n:i');
-  assert.equal(run.foe.choice.hunt.id, 'n:i');
-  g.press('ArrowRight');
+  // no tactic fork any more: the due card simply comes next
+  assert.equal(run.foe.choice, undefined);
   assert.equal(g.state().Q.c.id, 'n:i');
-});
-
-test('A saved tactic keeps its targets, blocks a bite once and never shields the grade', () => {
-  const g = fixture(), run = g.resume(['w:hostname', 'l:pwd', 'n:i']);
-  g.answer();
-  assert.equal(g.state().Q.phase, 'choose');
-  assert.notEqual(run.foe.choice.brace.id, run.foe.choice.hunt.id);
-  const h = g.reload();
-  h.press('Enter');
-  const saved = h.state().run;
-  assert.equal(h.state().Q.phase, 'choose');
-  assert.equal(JSON.stringify(saved.foe.choice), JSON.stringify(run.foe.choice));
-  assert.equal(h.gmDayRec().q, 1);
-  h.press('ArrowLeft');
-  const id = run.foe.choice.brace.id;
-  assert.equal(h.state().Q.c.id, id);
-  h.C.lumen.training = { checked: { [id]: 1 } };
-  saved.stats.recovered = { [id]: true };
-  h.type('oops');
-  h.press('Enter', { shiftKey: true });
-  assert.equal(h.state().Q.phase, 'wrong');
-  assert.equal(saved.light, 12);
-  assert.equal(saved.stats.bets, undefined);
-  assert.equal(saved.stats.missed, 1);
-  assert.equal(saved.combo, 0);
-  assert.equal(saved.stats.recovered[id], undefined);
-  assert.equal(h.C.lumen.training.checked[id], undefined);
-  assert.equal(saved.foe.tactic, undefined);
-  assert.equal(h.gmDayRec().q, 2);
-  h.press('Enter');
-  h.answer();
-  assert.equal(h.gmDayRec().q, 2);
-  assert.equal(h.state().Q.phase, 'ask');
-});
-
-test('Hunt puts a due skill in context, keeps a valid alternative and pays only once', () => {
-  const g = fixture(), id = 'l:pwd';
-  g.C.mem = { [id]: { s: 2, d: 5, l: 0, t: Date.UTC(2026, 7, 28), n: 5 } };
-  const run = g.resume(['w:hostname', id]);
-  run.light = 5;
-  run.foe.surged = true;
-  g.answer();
-  g.press('ArrowRight');
-  const { Q } = g.state();
-  assert.equal(Q.situation.id, id);
-  assert.equal(Q.situation.answer, 'pwd');
-  assert.notEqual(Q.c.desc, Q.situation.prompt);
-  const h = g.reload();
-  h.press('Enter');
-  assert.equal(h.state().Q.situation.prompt, Q.situation.prompt);
-  h.type('pwd -P');
-  h.press('Enter');
-  assert.equal(h.state().Q.phase, 'done');
-  assert.equal(h.state().run.light, 7);
-  assert.equal(h.state().run.foe.tactic, undefined);
-  const after = h.reload();
-  after.press('Enter');
-  after.advance(1200);
-  assert.equal(after.state().run.light, 7);
-  assert.equal(after.gmDayRec().q, 2);
 });
 
 test('A recall check resumes between attempts and gives no grades or changes to a saved fight', () => {
@@ -745,16 +684,32 @@ test('A rival diver sends out its whole party, one creature after another, and t
     assert.equal(run.foe.pack.n, wave);
     assert.equal(run.foe.pack.affix, 'rival');
     assert.ok(!/^(Kindred|Haunted) /.test(run.foe.name), run.foe.name);
-    seen.push(run.foe.name);
+    seen.push(run.foe.species || run.foe.name);
     run.foe.hp = 1;
     g.answer();
     g.advance(2000);
     if (wave < 3) g.press('Enter');
   }
+  // every creature of the party is a different animal
+  if (run.foe.species) assert.equal(new Set(seen).size, seen.length, seen.join(','));
   // the last creature holds on until the room has asked its minimum, then the rival is beaten
   // (a thin test pool teaches a new card after the room; its sheet needs a real DOM)
   const step = () => { try { g.advance(2000); } catch (e) { if (!/setAttribute/.test(e.message)) throw e; } };
   for (let i = 0; i < 10 && run.foe; i++) { g.answer(); step(); }
   assert.equal(run.foe, null);
   assert.equal(run.map.rooms[key]?.d, true);
+});
+
+test('"Choose your next recall" never appears, and a choice saved by an older version is dropped', () => {
+  const g = fixture(), run = g.resume(['w:hostname', 'l:pwd', 'n:i', 'l:ls']);
+  for (let i = 0; i < 8 && run.foe; i++) {
+    g.answer();
+    assert.notEqual(g.state().Q?.phase, 'choose');
+    assert.equal(run.foe?.choice, undefined);
+  }
+  const h = fixture(), r2 = h.resume(['w:hostname', 'l:pwd', 'n:i']);
+  r2.foe.choice = { brace: { id: 'l:pwd', deck: 'linux', reason: 'x' }, hunt: { id: 'n:i', deck: 'nvim', reason: 'y' } };
+  const k = h.reload();
+  k.press('Enter');
+  assert.notEqual(k.state().Q?.phase, 'choose');
 });

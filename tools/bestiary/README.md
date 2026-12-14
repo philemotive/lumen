@@ -20,3 +20,14 @@ v/bin/python tools/bestiary/pack.py contact /tmp/fr /tmp/contact.png fish-01,ang
 Files: `geo.py` geometry/material/render helpers, `plans.py` the 14 body plans + diver, `world.py` tiles,
 `props.py` props, `build.py` Blender entry, `pack.py` shadows (baked in Pillow), seamless tiles, atlases, manifest.
 Render cost: about 5 s per species (24 renders), so the full 112 take roughly 10 minutes.
+
+## Item sprites (`items.py`, docs/isaac-items.md)
+
+Renders 27 passive + 5 active item sprites and the pedestal (128 px cells, ~8 s total, one Blender process), then packs
+`static/bestiary/items.webp` and adds the `items` entry to the manifest (other entries untouched).
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/bestiary/items.py -- render /tmp/items   # optional 3rd arg: id,id
+v/bin/python tools/bestiary/items.py pack /tmp/items static/bestiary
+v/bin/python tools/bestiary/items.py contact /tmp/items /tmp/items.png
+```

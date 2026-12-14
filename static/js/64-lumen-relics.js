@@ -36,7 +36,7 @@ const LumenRelics = (() => {
     poly: ['Polyglot wrasse', 'globe', 'The first clean answer of each subject in a room deals +2', 'common', ['subject']],
     hoard: ["Dragon's hoard", 'hoard', 'Strikes deal +1 per 8 pearls you carry (up to +4). Drawback: bites take 1 more light', 'epic', ['pearl']],
     kraken: ['Kraken heart', 'kraken', 'Clean strikes deal +1 per two in your combo (up to +5). Drawback: misses bite 2 harder', 'legendary', ['combo']],
-    glass: ['Glass jelly', 'glass', 'Every strike deals 50% more. Drawback: −3 max light', 'legendary', ['surge', 'bet']],
+    glass: ['Glass Cannon', 'glass', 'Damage +3. Drawback: −3 max light', 'legendary', ['surge', 'bet']],
     codex: ['Abyssal codex', 'codex', 'The lantern is free and hinted strikes deal full damage. Drawback: creatures strike a turn sooner', 'legendary', ['lantern']],
   };
   const ICONS = {
@@ -254,10 +254,8 @@ const LumenRelics = (() => {
       const p = api.pearls(setLevel('bet', r));
       fire(firstOf('bet'), 'set bonus +' + p + ' pearl', 'set');
     }
-    if (has('glass')) {
-      const n = Math.round((ctx.dmg + add) * 0.5);
-      if (n) bump('glass', n, '×1.5');
-    }
+    // Glass Cannon's +3 damage is a stat now (64-lumen-items.js)
+    if (has('glass') && !helped) fire('glass', '+3');
     return add;
   }
   const firstOf = tag => owned(R()).find(k => tagsOf(k).includes(tag));

@@ -86,8 +86,9 @@ const Lumen = (() => {
     start: ['start', 'down', 'Where you came down'],
     fight: ['Creature', 'fin', 'A creature of the deep. Clear it for pearls'],
     boss: ['Guardian', 'crown', 'The guardian of this floor. Beat it to dive deeper'],
+    treasure: ['Treasure', 'spark', 'A pedestal with one item. Walk onto it to take it'],
     wreck: ['Wreck', 'anchor', 'A sunken wreck: take one of two adaptations'],
-    shop: ['Hermit', 'shell', 'The hermit crab trades adaptations and light for pearls'],
+    shop: ['Hermit', 'shell', 'The hermit crab trades items, light and nets for pearls'],
     pocket: ['Air pocket', 'bubble', 'Choose the correct answers to refill your light'],
     discover: ['New species', 'spark', 'Copy a new answer, then try it from memory'],
     secret: ['Grotto', 'q', 'A hidden grotto'],
@@ -203,6 +204,16 @@ const Lumen = (() => {
   // builds, set bonuses and relic feedback live in 64-lumen-relics.js; the game runs without it
   const RX = (hook, ctx) => (typeof LumenRelics !== 'undefined' && LumenRelics[hook]?.(ctx)) || 0;
   if (typeof LumenRelics !== 'undefined') LumenRelics.install({ RELICS, RAR_W, RAR_PRICE, P, api: { run, heal, pearls, rollRelic, save, ico, sfx: (k) => sfx(k), ui: () => ui } });
+  // ITEMS (64-lumen-items.js, optional): the stat model, the pools and the active slot. Without the file
+  // the old adaptations still work through the same hooks.
+  const IM = typeof LumenItems === 'object' ? LumenItems : null;
+  if (IM) IM.install({ RELICS, P, api: {} });
+  const IT = (hook, ctx) => (IM && IM[hook]?.(ctx)) || 0;
+  const ST = () => IM ? IM.stats(run()) : { damage: nOf('organ'), light: run()?.max || 0, tempo: has('slack') ? 25 : 0, luck: 0, guard: has('shell') ? 1 : 0 };
+  const ACTIVE0 = 'bloomburst';
+  const activeOf = R => IM?.get(R?.active || ACTIVE0) || { id: ACTIVE0, name: 'Glow Bloom burst', tagline: 'Bloom!', charge: 10, icon: 'leaf', desc: 'Your next 3 clean strikes hit twice as hard and delay the creature' };
+  // every item found, over all dives (the item log)
+  const found = k => { const f = (L().items ||= {}); if (k && !f[k]) f[k] = { n: 0, floor: run()?.floor || 1 }; if (k) f[k].n++; return f; };
 
   /* ------------------------------------------------------------------ cards */
   const txt = (c) => relayKeys(c).replace(/<C-(.)>/g, 'C-$1 ').replace(/<Space>/g, 'Space').replace(/<Esc>/g, 'Esc').trim();
@@ -333,6 +344,7 @@ const Lumen = (() => {
   // The question bag (docs/question-order.md): a card asked in this run leaves the bag, the bag refills when empty.
   // Stars are snapshotted per run; a pick comes from the lowest star tier left, 1 in 5 from the next one up.
   // Miss retries, learning steps and the overdue lane may bypass the bag, each with a cap.
+  const TACTICS_ON = false;
   const BAG_STEP_GAP = 10, BAG_STEP_MAX = 2, BAG_RETRY_MAX = 2, BAG_UP = 5, BAG_OVERDUE_EVERY = 3, BAG_OVERDUE_ROOM = 2;
   function bagOf(R, full) {
     const B = R.bag && typeof R.bag === 'object' ? R.bag : (R.bag = {});   // an older run builds it lazily
@@ -450,7 +462,8 @@ const Lumen = (() => {
     }
     // Fork only where the scheduler would otherwise make a weighted pick.
     // A choice isn't an attempt, and can't replace a forced encounter.
-    if (foe === R.foe && foe.subjects.length > 1 && !foe.tacticUsed && !picked) {
+    // "Choose your next recall" (brace or hunt) is switched off: the player found it no fun.
+    if (TACTICS_ON && foe === R.foe && foe.subjects.length > 1 && !foe.tacticUsed && !picked) {
       const choice = LumenTactics.offer(foe, cand, { needsTeach, ready: gmReady, memory: gmMem });
       if (choice) {
         foe.choice = choice;
@@ -978,7 +991,7 @@ const Lumen = (() => {
     const rested = restedNow();
     S.run = { floor: 1, light: max, max, pearls: 0, sonar: gear('kit') ? 2 : 0, relics: [], combo: 0, best: 0, picks: 0, recent: [], revenge: [], cleared: 0, seed: Date.now() % 100000,
       stats: { clean: 0, helped: 0, missed: 0, surge: 0, rooms: 0, kills: 0, learned: [], miss: [], cards: 0 }, charm: gear('moon') };
-    Object.assign(S.run, { diver: dv, current: currentId(), rested, rested0: rested, hard: !!S.hard && hardOpen(), nets: WD ? WD.NETS : 0 });
+    Object.assign(S.run, { diver: dv, current: currentId(), rested, rested0: rested, hard: !!S.hard && hardOpen(), nets: WD ? WD.NETS : 0, active: ACTIVE0, itemsSeen: [] });
     if (S.training?.banked) {
       S.run.sonar += S.training.banked;
       S.training.banked = 0;
@@ -1016,13 +1029,16 @@ const Lumen = (() => {
   }
   function rollRelic(tier) {
     const R = run();
-    const keys = Object.keys(RELICS).filter((k) => (STACK.has(k) || !R.relics.includes(k)) && (!tier || RELICS[k][3] === tier));
+    const keys = Object.keys(RELICS).filter((k) => (STACK.has(k) || !R.relics.includes(k)) && !(R.itemsSeen || []).includes(k) && (!tier || RELICS[k][3] === tier));
     if (!keys.length) return 'lure';
     return keys[gmPickW(keys, (k) => RAR_W[RELICS[k][3]] * (tier === 'good' ? 1 : 1))];
   }
   function gain(k) {
     const R = run();
     R.relics.push(k);
+    if (!(R.itemsSeen ||= []).includes(k)) R.itemsSeen.push(k);
+    found(k);
+    IM?.gain(k, R);
     RX('gain', k);
     if (k === 'lure') {
       R.max += 3;
@@ -1042,7 +1058,8 @@ const Lumen = (() => {
     R.light = Math.min(R.max, R.light + n);
     return R.light - before;
   }
-  const biteCost = n => has('shell') ? Math.max(1, n - 1) : n;
+  // guard takes light off every bite, never below 1; the Abyss Mark adds one
+  const biteCost = n => Math.max(1, n + (IM ? IM.bitePlus(run()) : 0) - ST().guard);
   // BOUNTIES (64-lumen-bounties.js, optional): three goals per zone, the dive score, lamp colours
   const BN = typeof LumenBounties === 'object' ? LumenBounties : null;
   const bHost = {
@@ -1160,7 +1177,7 @@ const Lumen = (() => {
     }
     if (!bossAt) bossAt = deadEnd() || [sx + 1, sy];
     add(bossAt[0], bossAt[1], 'boss');
-    const special = ['wreck'];
+    const special = IM ? ['treasure', 'wreck'] : ['wreck'];
     // echoes of earlier misses (this dive, or haunting from the last one) return as ghost rooms
     const echoes = (R.echoes || []).filter((x) => x.f < f && valid(gmCard(x.id))).slice(0, 2);
     for (const x of echoes) special.push('echo:' + x.id);
@@ -1206,12 +1223,23 @@ const Lumen = (() => {
       }
     if (best) add(best[0], best[1], 'secret').hidden = true;
     rooms[mk(sx, sy)].v = rooms[mk(sx, sy)].d = true;
+    // items on pedestals: the treasure room, the hermit (two, with a price) and the grotto
+    if (IM)
+      for (const r of Object.values(rooms)) {
+        const pool = { treasure: 'treasure', shop: 'shop', secret: 'secret' }[r.t];
+        if (!pool) continue;
+        r.pedestals = [];
+        for (let i = 0; i < (r.t === 'shop' ? 2 : 1); i++) {
+          const id = IM.roll(pool, R);
+          if (id) r.pedestals.push(r.t === 'shop' ? { id, price: IM.priceOf(IM.get(id), f) } : { id });
+        }
+      }
     return { rooms, at: mk(sx, sy), cur: mk(sx, sy), ping: false, pinged: [] };
   }
   const room = (M, k) => M.rooms[k];
   const nbOf = (M, r) => DIRS.map(([dx, dy]) => M.rooms[mk(r.x + dx, r.y + dy)]).filter((o) => o && !o.hidden);
   const reach = (M, r) => !!r && !r.hidden && (r.v || (M.shortcut && r.t === 'boss') || nbOf(M, r).some(o => o.v));
-  const seen = (M, r) => !!r && (reach(M, r) || r.t === 'kelp' || has('eye') || (!r.hidden && gear('chart')));
+  const seen = (M, r) => !!r && (reach(M, r) || r.t === 'kelp' || has('eye') || (!r.hidden && (gear('chart') || (has('compass') && (r.t === 'boss' || r.t === 'treasure')))));
   function goRoom(key) {
     const R = run(),
       M = R.map,
@@ -1227,6 +1255,14 @@ const Lumen = (() => {
     }
     snd.move();
     if (r.t === 'kelp' && WD) return kelp(key);
+    // the chart has no walking: the guardian's item first, then the hole
+    if (r.t === 'boss' && r.d && R.descend && !worldOn()) {
+      M.at = M.cur = key;
+      const p = r.pedestals?.[0];
+      collectDrops(key);
+      if (p && !p.got && !p.swapped && takeItem(key, 0)) return;
+      return descend();
+    }
     if (key === M.at && r.t !== 'shop' && (r.d || r.t === 'start')) return;
     if (!r.d && (r.t === 'fight' || r.t === 'boss' || r.t === 'echo' || r.t === 'shoal')) {
       M.cur = key;
@@ -1278,10 +1314,18 @@ const Lumen = (() => {
     M.at = M.cur = key;
     const first = !r.v;
     r.v = true;
+    if (r.t === 'shop' && worldOn() && r.pedestals && !r.met) {
+      flashText('The hermit  ·  walk onto an item, Enter buys it  ·  Enter at the crab trades supplies');
+    }
+    if (r.t === 'treasure' && !r.d && worldOn()) flashText('Treasure room  ·  walk onto the pedestal');
     if (r.t === 'wreck' && !r.d) openWreck(r);
-    else if (r.t === 'shop') openShop(r);
+    else if (r.t === 'shop' && !(worldOn() && r.pedestals && !r.met)) openShop(r);
     else if (r.t === 'discover' && !r.d) openDiscover(r);
     else if (r.t === 'secret' && !r.d) openSecret(r);
+    // the chart has no pedestals to walk onto: the item is taken as you arrive
+    if (r.t === 'shop') r.met = true;
+    if (!worldOn() && r.pedestals && r.t !== 'shop' && (r.t === 'treasure' || r.t === 'secret') && !r.pedestals[0].got && !r.pedestals[0].swapped) takeItem(key, 0);
+    if (!worldOn()) collectDrops(key);
     if (first) save();
     paint();
     if (EV?.owns(r.t) && !r.d && !overlay) EV.open(r, key);
@@ -1363,21 +1407,53 @@ const Lumen = (() => {
   const tideReady = R => (R.combo + 1) % tideStep() === 0;
   const canBreak = R => Q?.phase === 'ask' && !Q.lantern && tideReady(R);
 
-  // bloom (the one ability, on the down arrow): ten clean answers charge it
+  // the active item (the old Bloom slot, on the down arrow): clean answers charge it. Guided answers never do.
   function chargeBloom() {
-    const R = run();
-    if (R.bloomLeft > 0 || (R.bloom || 0) >= 10) return;
+    const R = run(), it = activeOf(R);
+    if (R.bloomLeft > 0 || (R.bloom || 0) >= it.charge) return;
     R.bloom = (R.bloom || 0) + 1;
-    if (R.bloom === 10) {
+    if (R.bloom === it.charge) {
       later(() => {
-        flashText('Bloom is ready  ·  press ↓', 'gold');
+        flashText(it.name + ' is ready  ·  press ↓', 'gold');
         snd.ready();
       }, 650);
     }
   }
+  const activeReady = R => (R.bloom || 0) >= activeOf(R).charge && !(R.bloomLeft > 0);
   function startBloom() {
     const R = run();
-    if (!Q || Q.phase !== 'ask' || (R.bloom || 0) < 10 || R.bloomLeft > 0) return;
+    if (!Q || Q.phase !== 'ask' || !activeReady(R)) return;
+    const it = activeOf(R), foe = R.foe;
+    if (it.id !== ACTIVE0) {
+      if (it.id === 'kelpwrap' && !(foe && catchable(foe))) return flashText('Kelp Wrap needs a wild creature');
+      if (it.id === 'squidjet' && Q.net) return flashText('Put the net away first  ·  ↑');
+      R.bloom = 0;
+      snd.bloomIn();
+      stage?.ring?.(1.1, '#9ffcef', true);
+      flashText(it.name + '!', 'big');
+      if (it.id === 'squidjet') {
+        // the question is skipped: no grade, no miss, no turn
+        foe.q = null;
+        Q.phase = 'done';
+        Q.result = 'Skipped  ·  not graded';
+        busy = true;
+        save();
+        paint();
+        return later(() => ask(), 450);
+      }
+      if (it.id === 'flare') foe.charge = Math.min(foe.charge + foe.chargeMax, foe.chargeMax * 2);
+      else if (it.id === 'anchor') foe.charge += 2;
+      else if (it.id === 'kelpwrap') R.wrap = true;
+      else if (it.id === 'pearlbomb') {
+        const before = foe.hp;
+        foe.hp = Math.max(foe.hp - (6 + Math.floor(R.floor / 3)), Math.min(before, (!foe.pack || foe.pack.n === foe.pack.total) ? roomLeft(foe) : 0));
+        if (before > foe.hp) flashDamage(before - foe.hp);
+        if (foe.hp <= 0) { save(); return win(); }
+      }
+      save();
+      paint();
+      return;
+    }
     R.bloom = 0;
     R.bloomLeft = 3;
     snd.bloomIn();
@@ -1427,12 +1503,23 @@ const Lumen = (() => {
     fight(key, false, null, pack);
   }
   // the species a card wears: the one living in this room of the map when its type fits, else a pick from the floor's pool
-  function speciesFor(f, v, key) {
-    const type = WD.LINES[v]?.type;
-    const there = key && !/^trainer:/.test(key) ? mapSpecies(f, key) : null;
-    // the creature you saw in the room is the one you fight: the species is only the card's skin
+  function speciesFor(f, v, key, pack) {
+    const type = WD.LINES[v]?.type, used = pack?.used || [];
+    // the creature you saw in the room leads its party: the species is only the card's skin
+    const there = key && !/^trainer:/.test(key) && !used.length ? mapSpecies(f, key) : null;
     if (there && (there.type === type || BS.isHero(there.id))) return there;
+    // a party never brings the same animal twice: first one of the card's type, then any
+    for (const t of [type, null]) for (let i = 0; i < 24; i++) { const s = BS.pick(f, t); if (!used.includes(s.id)) return s; }
     return BS.pick(f, type);
+  }
+  // a small picture of a species: its rendered portrait, or the 3D animal of its line; dim: fainted
+  function speciesThumb(id, px, dim = false) {
+    const sh = id && BS?.get(id);
+    if (!sh) return null;
+    const o = BS.originalShape(id);
+    const cv = monShape(o ? o[0] : BS.typeIx(sh), o ? o[1] : 1, px, false, id);
+    if (cv && dim) cv.classList.add('dim');
+    return cv;
   }
   // the creature that lives in a room of the map: its type is the voice of the creature the map shows, so both agree
   function mapSpecies(f, key) {
@@ -1471,7 +1558,8 @@ const Lumen = (() => {
     const st = boss ? 0 : stars(first);
     wild = !!(wild && WD && !boss && !pack && !echo);
     // the species is the card's skin: same subject type when the floor has one, deeper floors hold stronger tiers
-    const spec = BS && !boss && WD ? speciesFor(f, v, key) : null;
+    const spec = BS && !boss && WD ? speciesFor(f, v, key, pack) : null;
+    if (pack && spec) (pack.used ||= []).push(spec.id);
     const wst = wild ? (spec ? spec.pos : WD.wildStage(f)) : 0;
     let hp = boss ? 20 + 2.6 * fe + late * 1.5 : (15 + fe + late * 0.5) * (0.85 + Math.random() * 0.3) * (0.9 + st * 0.05);
     if (echo) hp *= 0.7;
@@ -1556,7 +1644,7 @@ const Lumen = (() => {
     foe.subjects = subjectsOf(all);
     // An old save may refer to a workflow step that has since been paused.
     if (foe.chain?.slice(foe.phase).some(id => !all.some(card => card.id === id))) foe.chain = null;
-    if (foe.choice && !Object.values(foe.choice).every(option => all.some(card => card.id === option.id))) delete foe.choice;
+    if (foe.choice && (!TACTICS_ON || !Object.values(foe.choice).every(option => all.some(card => card.id === option.id)))) delete foe.choice;   // a saved choice from before is dropped
     const current = c || all.find(card => card.id === foe.q?.id);
     c = valid(current) ? current : foe.choice ? null : nextCard(foe, all);
     if (foe.choice) {
@@ -1617,7 +1705,7 @@ const Lumen = (() => {
     if (phase === 'teach') tip('teach', 'Type the answer once while it is shown. Next time it comes from memory.');
     else if (phase === 'ask' && foe.move && !L().seen.tip_move) tip('move', MOVES[foe.move][2]);
     else if (canBreak(R) && !L().seen.tip_tide) tip('tide', 'Tidebreak is ready. Strike for one pearl or bet for two.');
-    else if (phase === 'ask' && R.bloom >= 10 && !L().seen.tip_bloom) tip('bloom', 'Press ↓ to double your next three clean strikes. A miss ends Bloom.');
+    else if (phase === 'ask' && R.bloom >= activeOf(R).charge && !L().seen.tip_bloom) tip('bloom', 'Press ↓ to use your active item' + (activeOf(R).id === ACTIVE0 ? ': it doubles your next three clean strikes. A miss ends Bloom.' : ': ' + activeOf(R).desc + '.'));
     else if (phase === 'ask' && foe.intent && !L().seen?.tip_intent) tip('intent', 'The badge over the creature is its next move. A surge, a won bet or Bloom can counter it.');
     else if (phase === 'ask' && !foe.intent && foe.charge <= 1) tip('charge', R.hard ? 'In hardcore only Bloom delays the next strike.' : R.floor <= 3 ? 'A clean recall delays the next strike.' : R.floor < 7 ? 'A fast, clean recall delays the next strike.' : 'A fast, clean recall delays the next strike once.');
     else if (phase === 'ask') tip('first', 'Type from memory, then press Enter to strike. Shift + Esc pauses at any time.');
@@ -1704,12 +1792,14 @@ const Lumen = (() => {
     if (sure) R.stats.bets = (R.stats.bets || 0) + 1;
     if (ok) {
       const helped = Q.lantern;
+      let healed0 = 0;
+      const fire0 = (k, l) => typeof LumenRelics === 'object' && LumenRelics.fire?.(k, l);
       const charged = canBreak(R);
       if (tactic?.light) heal(tactic.light);
       if (tactic?.pearls) pearls(tactic.pearls);
       // a surge: recalled AND typed fast, measured from the moment the task appeared
       const ms = performance.now() - Q.tShown;
-      const surge = !helped && ms <= (1200 + 150 * typed.length) * (has('slack') ? 1.25 : 1);
+      const surge = !helped && ms <= (1200 + 150 * typed.length) * (IM ? IM.tempoMul(R) : has('slack') ? 1.25 : 1);
       let dmg = helped ? 2 : 3;
       if (sure && !helped) {
         dmg += betBonus();
@@ -1719,7 +1809,7 @@ const Lumen = (() => {
       if (!helped) {
         R.combo++;
         R.best = Math.max(R.best, R.combo);
-        dmg += Math.min(4, Math.floor(R.combo / tideStep())) + nOf('organ');
+        dmg += Math.min(4, Math.floor(R.combo / tideStep())) + ST().damage;
         if (surge) dmg++;
         R.stats.clean++;
         foe.cleanN++;
@@ -1744,7 +1834,8 @@ const Lumen = (() => {
       if (fx.cue) dmg = Math.max(1, dmg - 1);
       dmg += fx.bonus || 0;
       // a very fast unaided recall is a critical hit
-      const crit = !!PB && PB.isCrit({ ms, len: typed.length, helped, cue: !!fx.cue, slack: has('slack') });
+      const crit = !!PB && (PB.isCrit({ ms, len: typed.length, helped, cue: !!fx.cue, slack: has('slack') }) || (!helped && !fx.cue && ST().luck > 0 && Math.random() < 0.03 * ST().luck));
+      if (crit && has('leech')) { healed0 += heal(1); fire0('leech', '+1 light'); }
       const says = [];
       // your partner joins the strike: its own subject, a weak spot, its final shape
       const pm = WD?.partner(L());
@@ -1800,7 +1891,7 @@ const Lumen = (() => {
       Q.phase = 'done';
       foe.q = null;
       busy = true;
-      let healed = 0;
+      let healed = healed0;
       if (!helped && has('bloom') && foe.cleanN % 3 === 0) healed += heal(1);
       if (surge) {
         R.stats.surge++;
@@ -1826,6 +1917,7 @@ const Lumen = (() => {
         later(() => flashText('Echo laid to rest' + (restored ? '  ·  +' + restored + ' light' : ''), 'gold'), 300);
       }
       dmg += RX('strike', { foe, c, helped, sure, surge, charged, dmg, slow: surge && ms > 1200 + 150 * typed.length });
+      dmg += IT('strike', { r: R, c, helped });
       foe.strike = { dmg, step, helped };
       if (charged) foe.strike.tide = sure ? 2 : 1;
       bounty('recall', { ...bd, combo: R.combo });
@@ -1881,7 +1973,7 @@ const Lumen = (() => {
         later(die, 3200);
         return;
       }
-      let bite = (foe.dmg + (foe.traits.includes('venom') ? 1 : 0)) * (sure ? 2 : 1) * (foe.move === 'mimic' && c.id === foe.mimicId ? 2 : 1) * (R.hard ? 2 : 1);
+      let bite = (foe.dmg + (foe.traits.includes('venom') ? 1 : 0)) * (sure && !(has('oracle') && !foe.oracleUsed && (foe.oracleUsed = true)) ? 2 : 1) * (foe.move === 'mimic' && c.id === foe.mimicId ? 2 : 1) * (R.hard ? 2 : 1);
       const scales = !tactic?.block && has('scales') && !foe.scalesUsed;
       bite += RX('bite', { foe, sure, bite, scales, block: !!tactic?.block });
       if (scales) foe.scalesUsed = true;
@@ -2205,6 +2297,7 @@ const Lumen = (() => {
     EV?.onWin(foe);
     const got = pearls(foe.wild ? 1 + Math.floor(R.floor / 4) : (foe.boss ? 6 + R.floor : 2 + Math.floor(R.floor / 3) + (foe.traits.length ? 1 : 0)) + (has('diver') ? 1 : 0));
     if (has('remora')) heal(1);
+    if (has('magnet')) pearls(1);
     RX('clear', { foe });
     const rv = foe.pack?.affix === 'rival';
     const bonus = foe.pack ? pearls(rv ? 1 + Math.floor(R.floor / 3) : 3 + R.floor) : 0;
@@ -2243,6 +2336,7 @@ const Lumen = (() => {
         busy = false;
         if (view === 'lumen' && run()?.descend) openDescend(run().descend.got);
       }, 900 + hold);
+      if (!ui) floorClear(R);
     } else {
       snd.victory();
       later(() => {
@@ -2349,7 +2443,10 @@ const Lumen = (() => {
   }
   // a trainer's creature fights like a wild one but can't be netted or fled from
   const catchable = foe => !!(foe?.wild && !foe.trainer);
-  const netOdds = (foe, surge = false) => WD.chance({ hp: foe.hp, max: foe.max, surge, lum: foe.lum, stage: foe.wild.stage });
+  const netOdds = (foe, surge = false) => {
+    const p = Math.min(0.97, WD.chance({ hp: foe.hp, max: foe.max, surge, lum: foe.lum, stage: foe.wild.stage }) + (IM ? IM.net(run()) : 0));
+    return run()?.wrap ? Math.max(p, 0.75) : p;
+  };
   function toggleNet() {
     const R = run(), foe = R?.foe;
     if (!WD || !catchable(foe) || !Q || Q.phase !== 'ask' || busy) return;
@@ -2375,6 +2472,7 @@ const Lumen = (() => {
     const pm = WD.partner(L());
     if (pm) partnerXp(pm, WD.xpFor(pm, { deck: c.deck }));
     const p = netOdds(foe, surge);
+    R.wrap = false;
     const got = Math.random() < p;
     const wob = WD.wobbles(got, p);
     Q.net = false;
@@ -2888,6 +2986,34 @@ const Lumen = (() => {
       root.focus({ preventScroll: true });
     }
   }
+  // The stat column, like Isaac's: damage, light, tempo, luck, guard. A stat that just changed shows an arrow.
+  const STAT_ROWS = [['damage', 'Damage', 'bolt', 'Added to every clean strike'], ['light', 'Light', 'lamp', 'Your most light'], ['tempo', 'Tempo', 'clock', 'How fast counts as a surge'],
+    ['luck', 'Luck', 'leaf', 'Net holds and critical hits'], ['guard', 'Guard', 'shield', 'Light taken off each bite (a bite costs at least 1)']];
+  let statSeen = null;
+  function statCol(R) {
+    const st = ST(), val = { damage: (IM ? IM.BASE_DAMAGE : 3) + st.damage, light: st.light, tempo: 100 + st.tempo, luck: st.luck, guard: st.guard };
+    const now = Date.now(), first = !statSeen || statSeen.run !== R.seed;
+    if (first) statSeen = { run: R.seed, v: { ...val }, at: {} };
+    const col = el('div', 'lm-statcol');
+    col.setAttribute('role', 'group');
+    col.setAttribute('aria-label', 'Stats');
+    for (const [k, name, icon, what] of STAT_ROWS) {
+      if (statSeen.v[k] !== val[k]) statSeen.at[k] = { dir: val[k] > statSeen.v[k] ? 1 : -1, t: now };
+      statSeen.v[k] = val[k];
+      const ch = statSeen.at[k], age = ch ? now - ch.t : 1e9;
+      const row = el('span', 'lm-st lm-st-' + k);
+      row.title = name + ' ' + val[k] + (k === 'tempo' ? '%' : '') + '  ·  ' + what;
+      row.append(ico(icon), el('b', '', val[k] + (k === 'tempo' ? '%' : '')));
+      if (age < 2200) {
+        const ar = el('i', 'lm-st-arrow ' + (ch.dir > 0 ? 'more' : 'less'), ch.dir > 0 ? '▲' : '▼');
+        ar.style.animationDelay = -age + 'ms';
+        row.append(ar);
+        row.classList.add(ch.dir > 0 ? 'more' : 'less');
+      }
+      col.append(row);
+    }
+    return col;
+  }
   function relicEl(k, onPick, price) {
     const [name, icon, what, rar] = RELICS[k];
     const b = el(onPick ? 'button' : 'div', 'lm-relic r-' + rar);
@@ -2904,6 +3030,115 @@ const Lumen = (() => {
     snd.relic(RELICS[k][3]);
     stage?.ring(1.2, '#ffe39a', true);
     flashText(from + ' · ' + RELICS[k][0], 'gold');
+  }
+
+  /* ------------------------------------------------------------------ items on pedestals (isaac) */
+  // The big name and the small tagline at the top of the stage, like Isaac's item banner.
+  function itemBanner(it) {
+    if (!ui || typeof document === 'undefined') return;
+    document.querySelector('.lm-itembanner')?.remove();
+    const b = el('div', 'lm-itembanner r-' + IM.rarityOf(it));
+    b.setAttribute('role', 'status');
+    b.append(el('b', '', it.name), el('small', '', it.tagline));
+    document.body.append(b);   // outside the view: a repaint must not wipe it
+    setTimeout(() => b.remove(), 3200);
+  }
+  // the diver holds the item up for a second, a jingle plays, the banner shows
+  function holdUp(it) {
+    const rar = IM.rarityOf(it);
+    snd.relic(rar === 'common' ? 'rare' : rar);
+    try { [0, 7, 12, 16, 19].forEach((n, i) => tone(523 * Math.pow(2, n / 12), 0, 0.16, 'triangle', 0.03, 0.34 + i * 0.07)); } catch {}
+    stage?.ring?.(1.2, '#ffe39a', true);
+    itemBanner(it);
+    if (worldOn()) {
+      wheld = { id: it.id, t0: performance.now() };
+      busy = true;
+      wqueue = [];
+      later(() => { wheld = null; busy = false; if (mode === 'map') paint(); }, wStill() ? 600 : 1000);
+    }
+  }
+  // take what stands on a pedestal (a priced one costs pearls). A new active item swaps with the one you hold,
+  // which stays on the pedestal.
+  function takeItem(key, i = 0) {
+    const R = run(), r = R?.map?.rooms[key], p = r?.pedestals?.[i], it = IM && p && IM.get(p.id);
+    if (!it || p.got) return false;
+    if (p.price) {
+      if (R.pearls < p.price) {
+        nope();
+        flashText(it.name + '  ·  ' + p.price + ' pearls  ·  you carry ' + R.pearls);
+        return false;
+      }
+      R.pearls -= p.price;
+    }
+    found(it.id);
+    if (it.kind === 'active') {
+      const old = activeOf(R).id;
+      if (R.bloomLeft > 0) endBloom(false);
+      R.active = it.id;
+      R.bloom = 0;
+      p.id = old;
+      p.price = 0;
+      p.swapped = true;
+    } else {
+      gain(it.id);
+      p.got = true;
+    }
+    if (r.t !== 'shop' && r.pedestals.every(x => x.got)) r.d = true;
+    holdUp(it);
+    save();
+    paint();
+    return true;
+  }
+  // pickups lying on the cleared floor: pearls, light orbs, nets (walked over in the world, taken on entering in the chart)
+  const DROP = { pearl: ['pearl', 'a pearl'], orb: ['spark', 'a light orb'], net: ['net', 'a net'] };
+  function collectDrop(d) {
+    const R = run();
+    if (!d || d.got) return;
+    d.got = true;
+    let text;
+    if (d.kind === 'orb') {
+      const n = heal(1);
+      text = n ? '+1 light' : '+1 pearl';
+      if (!n) pearls(1);
+    } else if (d.kind === 'net' && WD) {
+      R.nets = (R.nets || 0) + 1;
+      text = '+1 net';
+    } else text = '+' + pearls(1 + Math.floor(R.floor / 4)) + ' pearls';
+    sfx('coin');
+    flashText(text);
+    save();
+    if (ui) { refreshWallet(R); refreshPlate(); }
+  }
+  const collectDrops = key => (run()?.map?.drops || []).filter(d => d.room === key && !d.got).forEach(collectDrop);
+  // the guardian fell: an item rises on its dais, a hole opens to the next floor, pickups wash up around the reef
+  function floorClear(R) {
+    const D = R.descend, M = R.map, C = L();
+    if (!D || D.drop) return;
+    D.drop = true;
+    (C.packs ||= []);
+    if (!D.packDone) C.packs.push(D.pack ? { floor: R.floor, pack: D.pack, packBefore: D.packBefore } : { floor: R.floor });
+    delete D.pack;
+    delete D.packBefore;
+    D.packDone = true;
+    const b = Object.values(M.rooms).find(r => r.t === 'boss');
+    if (b) {
+      b.hole = true;
+      const id = IM?.roll('boss', R);
+      if (id) b.pedestals = [{ id }];
+    }
+    const spots = Object.entries(M.rooms).filter(([, r]) => !r.hidden && r.t !== 'boss' && r.t !== 'kelp').map(([k]) => k);
+    M.drops = [];
+    for (let n = 0; n < 5 + (has('magnet') ? 2 : 0) && spots.length; n++) {
+      const t = Math.random();
+      M.drops.push({ kind: t < 0.55 ? 'pearl' : t < 0.8 || !WD ? 'orb' : 'net', room: pick(spots), got: false });
+    }
+    save();
+  }
+  // the hole in the guardian's room: down to the next floor
+  function diveDown() {
+    const R = run();
+    if (!R?.descend || mode !== 'map' || busy) return;
+    descend();
   }
   function openWreck(r) {
     if (!r.offer) {
@@ -2930,8 +3165,13 @@ const Lumen = (() => {
     });
   }
   function openSecret(r) {
-    r.d = true;
     const R = run();
+    if (r.pedestals?.length) {
+      flashText('A hidden grotto  ·  something rests on the pedestal', 'gold');
+      sfx('star');
+      return;
+    }
+    r.d = true;
     if (Math.random() < 0.6) {
       const k = rollRelic(Math.random() < 0.35 ? 'epic' : 'rare');
       getRelic(k, 'Grotto');
@@ -2947,18 +3187,27 @@ const Lumen = (() => {
     const R = run(),
       M = R.map;
     if (!r.stock) {
-      const a = rollRelic(null);
-      let b = rollRelic(null);
-      for (let i = 0; i < 12 && b === a; i++) b = rollRelic(null);
-      r.stock = [{ k: 'relic', id: a }, { k: 'relic', id: b }, { k: 'light', price: 6 }, { k: 'sonar', price: 5 }, ...(WD ? [{ k: 'net', price: WD.NET_PRICE }] : [])].map((x) => (x.k === 'relic' ? Object.assign(x, { price: RAR_PRICE[RELICS[x.id][3]] + Math.floor(R.floor / 3) }) : x));
+      // the two items stand on pedestals in the world; only a save without them (or the chart) lists relics
+      const a = r.pedestals ? null : rollRelic(null);
+      let b = r.pedestals ? null : rollRelic(null);
+      for (let i = 0; i < 12 && b === a && !r.pedestals; i++) b = rollRelic(null);
+      r.stock = [...(r.pedestals ? [] : [{ k: 'relic', id: a }, { k: 'relic', id: b }]), { k: 'light', price: 6 }, { k: 'sonar', price: 5 }, ...(WD ? [{ k: 'net', price: WD.NET_PRICE }] : [])].map((x) => (x.k === 'relic' ? Object.assign(x, { price: RAR_PRICE[RELICS[x.id][3]] + Math.floor(R.floor / 3) }) : x));
     }
     const build = (card, close) => {
       card.append(micro('Hermit crab  ·  you have ' + R.pearls + ' pearls'), el('h2', '', 'Trade'), el('p', '', pick(['Shiny things for shiny things.', 'No refunds below the thermocline.', 'Found it in a wreck. Works fine. Mostly.', 'Pearls first, then we talk.'])));
       const row = el('div', 'lm-relics');
-      r.stock.forEach((it) => {
-        const can = !it.sold && R.pearls >= it.price && !(it.k === 'light' && R.light >= R.max);
+      const list = [...(!worldOn() && r.pedestals ? r.pedestals.map((p, i) => ({ k: 'item', i, p, price: p.price })) : []), ...r.stock];
+      list.forEach((it) => {
+        const can = !it.sold && !it.p?.got && R.pearls >= it.price && !(it.k === 'light' && R.light >= R.max);
         let b;
-        if (it.k === 'relic') b = relicEl(it.id, () => buy(it), it.sold ? null : it.price);
+        if (it.k === 'item') {
+          const d = IM.get(it.p.id);
+          b = el('button', 'lm-relic r-' + IM.rarityOf(d));
+          b.type = 'button';
+          b.append(ico(d.icon), el('b', '', d.name), el('span', '', d.desc), el('small', '', it.p.got ? 'sold' : it.price + ' pearls'));
+          b.onclick = () => { if (takeItem(M.at, it.i)) { close(); } };
+          b.classList.toggle('sold', !!it.p.got);
+        } else if (it.k === 'relic') b = relicEl(it.id, () => buy(it), it.sold ? null : it.price);
         else {
           b = el('button', 'lm-relic r-common');
           b.type = 'button';
@@ -3294,8 +3543,9 @@ const Lumen = (() => {
     const below = pool.filter(c => cardStars(c) === t);
     return '★'.repeat(t + 1) + ' joins the packs when every ' + '★'.repeat(t) + ' card is in your collection  ·  ' + below.filter(c => copiesOf(c) > 0).length + ' of ' + below.length;
   }
-  function openPack(after) {
-    const R = run(), D = R.descend, C = gmState();
+  // A pack waits in the lobby (L().packs) until you open it. D is that pack: { floor, pack, packBefore }.
+  function openPack(after, D) {
+    const C = gmState();
     C.copies = C.copies || {};
     D.pack ||= rollPack();   // rolled once: a reload shows the same pack
     save();
@@ -3311,12 +3561,12 @@ const Lumen = (() => {
       save();
     }
     const build = (card, close) => {
-      card.append(micro('Floor ' + R.floor + ' cleared  ·  a pack from the deep', 'gold'), roomSummary(R));
+      card.append(micro('Floor ' + D.floor + ' cleared  ·  a pack from the deep', 'gold'));
       card.append(el('h2', '', D.packBefore ? 'Your pull' : 'A pack washed up'));
       if (!D.packBefore) {
         const pack = el('button', 'pk-pack');
         pack.type = 'button';
-        pack.append(el('i', 'pk-foil'), ico('lamp', 'pk-lamp'), el('b', '', 'Lumen'), el('small', '', 'floor ' + R.floor + '  ·  ' + D.pack.length + (D.pack.length === 1 ? ' card' : ' cards')));
+        pack.append(el('i', 'pk-foil'), ico('lamp', 'pk-lamp'), el('b', '', 'Lumen'), el('small', '', 'floor ' + D.floor + '  ·  ' + D.pack.length + (D.pack.length === 1 ? ' card' : ' cards')));
         pack.onclick = e => { e.stopPropagation(); open(); };
         card.append(pack, el('p', 'pk-goal', packGoal()), el('div', 'lm-hint', 'Enter or a click tears it open'));
         return;
@@ -3363,10 +3613,61 @@ const Lumen = (() => {
     overlay.locked = true;
     overlay.key = handler;
   }
+  // The guardian is down: no sheet. An item pedestal, pickups and the hole to the next floor are on the map.
+  // Packs from cleared floors wait in the lobby. Opening one is the old pack sheet, run for a pack of L().packs.
+  function openPacks() {
+    const C = L(), D = (C.packs || [])[0];
+    if (!D || overlay || busy) return;
+    openPack(() => {
+      C.packs.shift();
+      save();
+      closeSheet(() => {});
+      paint();
+      if (C.packs.length) later(openPacks, 120);
+    }, D);
+  }
+  // The item log: every item found over all dives, a silhouette for the rest.
+  function openItemLog() {
+    if (!IM || overlay || busy) return;
+    sheet('items', (card, close) => {
+      const got = L().items || {};
+      const n = IM.LIST.filter(it => got[it.id]).length;
+      card.append(micro('Item log  ·  ' + n + ' of ' + IM.LIST.length + ' found'), el('h2', '', 'Items'));
+      const grid = el('div', 'lm-itemlog');
+      for (const it of IM.LIST) {
+        const f = got[it.id], cell = el('div', 'lm-itemcell r-' + IM.rarityOf(it) + (f ? '' : ' lost'));
+        const art = el('span', 'lm-itemart');
+        const fr = f && BS?.item?.(it.id);
+        if (fr && ui) {
+          const cv = document.createElement('canvas');
+          cv.width = cv.height = 48;
+          cv.getContext('2d').drawImage(fr.img, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, 48, 48);
+          art.append(cv);
+        } else art.append(ico(it.icon));
+        cell.append(art, el('b', '', f ? it.name : '???'), el('small', '', f ? '"' + it.tagline + '"' : (it.kind === 'active' ? 'Active item' : 'Not found yet')));
+        if (f) cell.title = it.name + ': ' + it.desc + (f.n > 1 ? '  ·  found ' + f.n + ' times' : '');
+        grid.append(cell);
+      }
+      card.append(grid, btn('Close', close, 'lm-ghost', null, 'Esc'));
+    });
+  }
   function openDescend(got) {
     const R = run();
     R.descend ||= { got };
-    if (!R.descend.packDone) return openPack(() => { R.descend.packDone = true; save(); openDescend(got); });
+    if (!R.descend.opts || R.descend.drop) {
+      floorClear(R);
+      busy = false;
+      mode = 'map';
+      paint();
+      music(false);
+      if (!R.descend.said) {
+        R.descend.said = true;
+        snd.collect();
+        later(() => flashText('Guardian down  ·  take what it left, then find the hole', 'gold'), 400);
+      }
+      return;
+    }
+    // a save that was in the middle of the old pick sheet
     if (!R.descend.opts) {
       const o = [];
       for (let i = 0; i < 12 && o.length < 3; i++) {
@@ -3769,7 +4070,7 @@ const Lumen = (() => {
       if (WD) left.append(btn('Types', () => openTypes(), 'lm-ghost small lm-types-btn', 'school'));
       // after a clean answer: take that card out of this dive and the next
       if (R.lastClean) {
-        const kb2 = btn('I know this', knowIt, 'lm-ghost small lm-know-btn', 'check');
+        const kb2 = btn('Known', knowIt, 'lm-ghost small lm-know-btn', 'check');
         kb2.title = 'You answered the last card clean. Mark it as known: it stays out of this dive and the next one.';
         left.append(kb2);
       }
@@ -3869,10 +4170,14 @@ const Lumen = (() => {
       }
       const more = el('div', 'lm-pk-more');
       more.append(tideMeter(R), band, rel);
+      card.append(statCol(R));
       if (BN) more.append(BN.pips(R, bHost));
       pilot.append(card, more);
       wrap.append(pilot);
-    } else wrap.append(rel);
+    } else {
+      wrap.append(rel);
+      if (mode === 'map') wrap.append(statCol(R));
+    }
     return wrap;
   }
   /* ------------------------------------------------------------------ the walkable reef (pokemon) */
@@ -3887,7 +4192,7 @@ const Lumen = (() => {
   let wlive = false;
   let wcache = null, wcv = null, wraf = 0, wanim = null, wqueue = [], wsteps = 0, walert = null, wflash = 0,
     wbubbles = [], wlast = 0, wsaveT = 0, wcam = null, wT = 44, wdlg = null, wdlgText = null, wdlgShown = -1, wnpc = null,
-    wpuffs = [], wfloor = '', wfadeAt = 0;
+    wpuffs = [], wfloor = '', wfadeAt = 0, wheld = null;
   const worldOn = () => !!(LW && ui && typeof requestAnimationFrame === 'function');
   const viewOf = M => (worldOn() && M.view !== 'chart' ? 'world' : 'chart');
   const wStill = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3901,6 +4206,7 @@ const Lumen = (() => {
     const W = wcache.W;
     if (!S.props) S.props = LW.genProps(W, M, R.floor, { known: gateCards().length > 0 });
     W.props = S.props;
+    syncItems(R, W);
     if (S.tf && !R.foe && mode === 'map') worldTrainerDone(R, S);
     if (S.px == null || !LW.walkable(W, S.px, S.py)) Object.assign(S, LW.spawn(W, M), { qx: null });
     const here = LW.roomAt(W, S.px, S.py);
@@ -3924,6 +4230,53 @@ const Lumen = (() => {
       S.qf = S.qx < S.px ? 'r' : 'l';
     }
     return W;
+  }
+  // pedestals, the hole to the next floor and the floor's pickups stand on tiles of their room; the rooms hold the truth
+  function syncItems(R, W) {
+    const M = R.map, props = M.world.props;
+    if (!IM) return;
+    const find = (k, room, i) => props.find(p => p.k === k && p.room === room && p.i === i);
+    const used = new Set(props.filter(p => !p.gone).map(p => mk(p.x, p.y)));
+    const spot = (c, want) => {
+      for (const [x, y] of want) {
+        if (x < c.x0 || x > c.x1 || y < c.y0 || y > c.y1 || !LW.walkable(W, x, y) || used.has(mk(x, y))) continue;
+        used.add(mk(x, y));
+        return [x, y];
+      }
+      return null;
+    };
+    for (const [key, r] of Object.entries(M.rooms)) {
+      const c = W.rooms[key];
+      if (!c || r.hidden) continue;
+      (r.pedestals || []).forEach((ped, i) => {
+        let p = find('pedestal', key, i);
+        if (!p) {
+          const want = r.t === 'treasure' ? [[c.cx, c.cy]] : r.t === 'shop' ? [[c.cx + (i ? 1 : -1), c.cy + 1], [c.cx + (i ? 2 : -2), c.cy + 1]] : [[c.cx, c.cy + 1], [c.cx + 1, c.cy + 1], [c.cx - 1, c.cy + 1]];
+          const xy = spot(c, want);
+          if (!xy) return;
+          props.push(p = { id: 'i' + key + '/' + i, k: 'pedestal', room: key, i, x: xy[0], y: xy[1] });
+        }
+        p.item = ped.id;
+        p.price = ped.price || 0;
+        p.gone = !!ped.got;
+      });
+      if (r.hole && !find('hole', key, 0)) {
+        const xy = spot(c, [[c.cx + 2, c.cy + 1], [c.cx - 2, c.cy + 1], [c.cx, c.cy - 1]]);
+        if (xy) props.push({ id: 'h' + key, k: 'hole', room: key, i: 0, x: xy[0], y: xy[1] });
+      }
+    }
+    (M.drops || []).forEach((d, i) => {
+      let p = find('drop', d.room, i);
+      if (!p && !d.got) {
+        const c = W.rooms[d.room];
+        const free = c ? LW.spots(W, c, false).filter(([x, y]) => !used.has(mk(x, y))) : [];
+        if (!free.length) return;
+        const [x, y] = free[Math.floor(LW.hash(W.seed, i, c.cx, 77) * free.length)];
+        used.add(mk(x, y));
+        props.push(p = { id: 'd' + i, k: 'drop', room: d.room, i, x, y, kind: d.kind });
+      }
+      if (p) p.gone = !!d.got;
+    });
   }
   const worldSaveSoon = () => {
     clearTimeout(wsaveT);
@@ -3974,6 +4327,9 @@ const Lumen = (() => {
     worldSaveSoon();
     const pk = LW.propAt(W, nx, ny);
     if (pk?.k === 'item') later(() => worldPickup(pk), STEP_MS);
+    else if (pk?.k === 'pedestal') later(() => worldPedestal(pk), STEP_MS);
+    else if (pk?.k === 'drop') later(() => { if (mode === 'map' && !overlay) collectDrop(M.drops[pk.i]); }, STEP_MS);
+    else if (pk?.k === 'hole') later(() => { if (mode === 'map' && !overlay) flashText('The current pulls down here  ·  Enter dives to floor ' + (R.floor + 1)); }, STEP_MS);
     if (key !== M.at) worldEnter(key);
     else if (k === LW.KELP) worldKelp(key);
   }
@@ -4049,6 +4405,9 @@ const Lumen = (() => {
     const W = worldOf(R), S = M.world;
     const [ax, ay] = LW.ahead(S.px, S.py, S.f || 'd');
     const here = LW.roomAt(W, S.px, S.py);
+    const on = !bumped && LW.propAt(W, S.px, S.py);
+    if (on?.k === 'hole') return diveDown();
+    if (on?.k === 'pedestal') return worldPedestal(on, true);
     const pr = LW.propAt(W, ax, ay);
     if (pr && LW.solid(pr)) return pr.k === 'npc' ? worldBump() : worldProp(pr);
     if (LW.tile(W, ax, ay) === LW.FEATURE) {
@@ -4290,6 +4649,15 @@ const Lumen = (() => {
       next();
     }, nm);
   }
+  // stepping onto a pedestal takes the item; a priced one (the hermit's) asks for Enter
+  function worldPedestal(p, confirm) {
+    const R = run();
+    if (mode !== 'map' || busy || overlay || wdlg || !IM) return;
+    const ped = R.map.rooms[p.room]?.pedestals?.[p.i], it = ped && !ped.got && IM.get(ped.id);
+    if (!it) return;
+    if (ped.price && !confirm) return flashText(it.name + '  ·  ' + ped.price + ' pearls  ·  Enter buys it' + (R.pearls < ped.price ? '  ·  you carry ' + R.pearls : ''), 'gold');
+    takeItem(p.room, p.i);
+  }
   function worldPickup(it) {
     const R = run();
     if (mode !== 'map' || busy || overlay || wdlg || it.got) return;
@@ -4450,7 +4818,11 @@ const Lumen = (() => {
       partner: pm && WD.ART ? { x: qx, y: qy, f: S.qf === 'l' ? 'l' : 'r', color: VO[pm.sp]?.[3] || '#7cf2de', art: WD.ART[pm.sp], id: BS ? (BS.current(pm.species || BS.fromOld(pm.sp), pm.lvl)?.id || null) : null } : null,
       color: BN?.lamp(L()) || DIVERS[diver()][2], bubbles: wbubbles, labels, flash,
       alert: alertAt ? { x: alertAt.cx, y: alertAt.cy } : null, alertKey: walert,
-      props: S.props, puffs, tod: LW.tint(hr.getHours() + hr.getMinutes() / 60),
+      props: S.props, puffs, held: wheld ? { id: wheld.id, age: (now - wheld.t0) / 1000 } : null,
+      itemOf: id => { const it = IM?.get(id); return it ? { path: P[it.icon] || P.q, frame: BS?.item?.(id) || null, color: { common: '#9fe8ff', rare: '#7cf2de', epic: '#c9b8ff', legendary: '#ffd36e' }[IM.rarityOf(it)] } : null; },
+      pedestalFrame: () => BS?.item?.('pedestal') || null,
+      dropOf: kind => P[DROP[kind]?.[0]] || P.pearl,
+      tod: LW.tint(hr.getHours() + hr.getMinutes() / 60),
       seen: r => seen(M, r), reach: r => reach(M, r),
       known: r => r.v || r.t !== 'fight' || gear('chart') || has('eye'),
       speciesOf: c => (BS ? mapSpecies(R.floor, c.key)?.id : null),
@@ -4478,7 +4850,7 @@ const Lumen = (() => {
       chip.append(ico(here.t === 'start' ? 'down' : ROOM[here.t]?.[1] || 'q'),
         el('b', '', here.t === 'start' ? 'Where you came down' : ROOM[here.t]?.[0] || ''),
         el('span', '', bed != null ? (bed > 0 ? bed + (bed === 1 ? ' creature' : ' creatures') + ' in the kelp' : 'The kelp is quiet') :
-          M.shortcut ? 'Shortcut open  ·  G shows the guardian' : here.t === 'shop' ? 'Walk up to it  ·  Enter trades' :
+          R.descend ? 'The guardian fell  ·  take its item, then the hole' : M.shortcut ? 'Shortcut open  ·  G shows the guardian' : here.t === 'shop' ? 'Walk up to it  ·  Enter trades' :
             here.d && here.t !== 'start' ? (W_FOE.includes(here.t) ? 'Cleared' : 'Done') : here.t !== 'start' ? 'Walk up to it  ·  Enter' : 'Find the guardian to dive deeper'));
     }
     const tools = el('div', 'lm-world-tools');
@@ -4756,7 +5128,7 @@ const Lumen = (() => {
       const trade = here && (r.t === 'shop' || (r.t === 'kelp' && !r.d) || (!!EV?.owns(r.t) && !r.d));
       const bed = r.t === 'kelp' ? '  ·  ' + (r.left ?? WD?.BED_LEFT ?? 0) + ' encounters left' : '';
       info.append(ico(here ? 'lamp' : known ? ROOM[r.t][1] : 'q'), t);
-      const goal = M.shortcut ? 'Shortcut open · G selects the crown' : 'Find the guardian to dive deeper';
+      const goal = R.descend ? 'Guardian down · its item and the way down wait in its room' : M.shortcut ? 'Shortcut open · G selects the crown' : 'Find the guardian to dive deeper';
       const detail = M.shortcut && r.t === 'boss' ? 'Shortcut · 8 recalls to descend' :
         known ? ROOM[r.t][2] + (r.d && r.t === 'fight' ? ' · cleared' : '') : 'A creature, or something else';
       info.append(el('span', '', here ? (trade ? (r.t === 'shop' ? 'Trade again' : r.t === 'kelp' ? 'Search the kelp' + bed : 'Still waiting · ' + ROOM[r.t][0]) : goal) : detail + bed));
@@ -4909,10 +5281,20 @@ const Lumen = (() => {
     card.append(top);
     // a rival's party, as in a trainer battle: one light per creature, dark once it fainted
     if (foe.pack?.affix === 'rival') {
-      const party = el('div', 'lm-pk-party');
-      party.title = foe.pack.rival + ' · creature ' + foe.pack.n + ' of ' + foe.pack.total;
-      party.append(el('small', '', foe.pack.rival));
-      for (let i = 1; i <= foe.pack.total; i++) party.append(el('i', i < foe.pack.n ? 'out' : i === foe.pack.n ? 'now' : ''));
+      // the rival's whole party: fainted ones grey, the one fighting lit, the rest still hidden
+      const pk = foe.pack, party = el('div', 'lm-pk-party');
+      party.title = pk.rival + ' · creature ' + pk.n + ' of ' + pk.total;
+      party.append(el('small', '', pk.rival + '  ·  ' + (pk.total - pk.n + 1) + ' left'));
+      const row = el('div', 'lm-pk-mons');
+      for (let i = 0; i < pk.total; i++) {
+        const id = i < pk.n ? pk.used?.[i] : null;
+        const slot = el('span', 'lm-pk-mon' + (i < pk.n - 1 ? ' out' : i === pk.n - 1 ? ' now' : ' wait'));
+        const t = id && speciesThumb(id, 30, i < pk.n - 1);
+        slot.append(t || el('b', '', '?'));
+        slot.title = id ? (BS.get(id)?.name || '') + (i < pk.n - 1 ? ' · fainted' : '') : 'Not sent out yet';
+        row.append(slot);
+      }
+      party.append(row);
       card.append(party);
     }
     const sub = el('div', 'lm-pk-sub');
@@ -4988,6 +5370,19 @@ const Lumen = (() => {
       fp.append(el('div', 'lm-sig is-phase', foe.chainName + '  ·  ' + Math.min(foe.chain.length, foe.phase + 1) + '/' + foe.chain.length));
     }
     main.append(fp);
+    // the rival diver stands behind its creature, as in a trainer battle
+    if (foe.pack?.affix === 'rival' && BS?.diverFrame) {
+      const f0 = BS.diverFrame('trainer', 'd', 0);
+      if (f0) {
+        const box = el('div', 'lm-rival-diver' + (foe.pack.n === 1 ? ' enter' : ''));
+        const cv = el('canvas');
+        cv.width = cv.height = f0.sw;
+        cv.getContext('2d').drawImage(f0.img, f0.sx, f0.sy, f0.sw, f0.sh, 0, 0, f0.sw, f0.sh);
+        box.append(cv, el('small', '', foe.pack.rival));
+        box.setAttribute('aria-hidden', 'true');
+        main.append(box);
+      }
+    }
     // after the plate: the page's CSS places the plate right after the question
     if (badge) {
       main.append(badge);
@@ -5083,14 +5478,14 @@ const Lumen = (() => {
         mb.setAttribute('aria-expanded', String(movesOpen));
         if (movesOpen) movesPop(main, moves, foe);
       }
-      const ready = (R.bloom || 0) >= 10, active = R.bloomLeft > 0;
-      const bl = move('lm-bloomkey', 'leaf', 'Bloom', active ? R.bloomLeft + ' left' : ready ? 'Ready' :
-        (R.bloom || 0) + '/10', '↓', startBloom);
-      bl.disabled = !ready || active;
+      const act = activeOf(R), ready = (R.bloom || 0) >= act.charge, active = R.bloomLeft > 0;
+      const bl = move('lm-bloomkey', act.icon, act.name, active ? R.bloomLeft + ' left' : ready ? 'Ready' :
+        (R.bloom || 0) + '/' + act.charge, '↓', startBloom);
+      bl.disabled = !ready || active || (act.id === 'kelpwrap' && !catchable(foe));
       bl.classList.toggle('ready', ready);
       bl.classList.toggle('active', active);
-      bl.style.setProperty('--lm-bloom', active ? R.bloomLeft / 3 : (R.bloom || 0) / 10);
-      bl.title = 'Ten clean answers charge Bloom. Your next three clean strikes hit twice as hard and delay the creature.';
+      bl.style.setProperty('--lm-bloom', active ? R.bloomLeft / 3 : Math.min(1, (R.bloom || 0) / act.charge));
+      bl.title = 'The active item: ' + act.charge + ' clean answers charge it. ' + act.desc + '.';
       if (WD && catchable(foe)) {
         const p = Math.round(100 * netOdds(foe));
         const nb = move('lm-netkey' + (Q.net ? ' active' : ''), 'net', Q.net ? 'Net ready' : 'Net', (R.nets || 0) + ' left · ' + p + '%', '↑', toggleNet);
@@ -5357,6 +5752,8 @@ const Lumen = (() => {
       row.append(btn("What's new", openNews, 'lm-ghost lm-news-btn' + (fresh ? ' fresh' : ''), 'spark', 'N'));
     }
     if (BN) row.append(btn('Bounties', openBounties, 'lm-ghost', 'crown', 'B'));
+    if (IM) row.append(btn('Items  ·  ' + Object.keys(state.items || {}).filter(k => IM.get(k)).length + '/' + IM.LIST.length, openItemLog, 'lm-ghost lm-open-items', 'spark'));
+    if ((state.packs || []).length) row.append(btn('Card packs (' + state.packs.length + ')', openPacks, 'lm-ghost lm-open-packs', 'star'));
     if (GY()) row.append(btn('Gyms', openGyms, 'lm-ghost', 'star', 'G'));
     x.append(row);
     x.append(diverLine());
@@ -6088,7 +6485,7 @@ const Lumen = (() => {
       keep.querySelector('.lm-card').focus({ preventScroll: true });
     }
     // a floor that ended before a reload: its pack and its adaptation are still waiting
-    if (mode === 'map' && !keep && !busy && run()?.descend) later(() => { if (!overlay && mode === 'map' && run()?.descend) openDescend(run().descend.got); }, 0);
+    if (mode === 'map' && !keep && !busy && run()?.descend && !run().descend.drop) later(() => { if (!overlay && mode === 'map' && run()?.descend && !run().descend.drop) openDescend(run().descend.got); }, 0);
   }
 
   /* ------------------------------------------------------------------ keys */
@@ -6489,5 +6886,5 @@ const Lumen = (() => {
   }) : null;
   // a due recall made elsewhere (lean back): half the subject xp a typed one gives in the dive
   const skillFrom = (c, gain) => addSkillXp(c, 2 + Math.round(Math.min(30, gain) * 3));
-  return { enter, leave, key, learned, start, skillFrom, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD, _fight: (...a) => fight(...a), _next: (foe) => { const c = nextCard(foe); if (c) remember(c); return c; }, _miss: (c) => noteMiss(c), _know: () => knowIt(), _L: () => L(), _go: (k) => goRoom(k) };
+  return { enter, leave, key, learned, start, skillFrom, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD, _fight: (...a) => fight(...a), _next: (foe) => { const c = nextCard(foe); if (c) remember(c); return c; }, _miss: (c) => noteMiss(c), _know: () => knowIt(), _L: () => L(), _go: (k) => goRoom(k), _take: (k, i) => takeItem(k, i), _openPacks: () => openPacks(), _floorClear: () => { const R = run(); R.descend ||= { got: 0 }; floorClear(R); paint(); }, _dive: () => diveDown(), _use: () => startBloom(), _drop: (d) => collectDrop(d), _busy: v => { busy = v; }, _overlay: () => overlay };
 })();

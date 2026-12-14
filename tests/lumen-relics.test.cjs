@@ -167,13 +167,13 @@ test('Lantern build: Glow wick, Lamp eel and the Abyssal codex', () => {
   assert.equal(swim.chargeMax, 2);
 });
 
-test('Legendary drawbacks: Glass jelly costs max light, Kraken heart and the hoard bite harder', () => {
+test('Legendary drawbacks: Glass Cannon costs max light, Kraken heart and the hoard bite harder', () => {
   const g = fixture(), run = g.resume([g.gmNextNew(1)[0].id]);
   const max = run.max;
   run.relics.push('glass');
   g.LumenRelics.gain('glass');
   assert.equal(run.max, max - 3);
-  assert.equal(g.LumenRelics.strike({ foe: run.foe, c: {}, helped: false, dmg: 10 }), 5);
+  assert.equal(g.LumenRelics.strike({ foe: run.foe, c: {}, helped: false, dmg: 10 }), 0, 'the +3 is a stat now');
   const h = hooked(['kraken', 'hoard'], run => { run.pearls = 20; });
   assert.equal(h.R.bite({ foe: h.foe, sure: false, bite: 1 }), 3);
   assert.equal(h.R.strike({ foe: h.foe, c: {}, helped: true, dmg: 2 }), 2);

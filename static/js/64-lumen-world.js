@@ -62,7 +62,7 @@ const LumenWorld = (() => {
           for (let x = c.x0; x <= c.x1; x++) if (hash(seed, x, y, 3) > 0.1) set(x, y, KELP);
         continue;
       }
-      set(c.cx, c.cy, FEATURE);
+      if (c.t !== 'treasure') set(c.cx, c.cy, FEATURE);   // the treasure room's middle is a pedestal you walk onto
       // the corners grow coral or crumble into the rock: never on the way anywhere
       if (c.x1 - c.x0 >= 6 && c.y1 - c.y0 >= 4)
         corners.forEach(([x, y], i) => {
@@ -90,7 +90,7 @@ const LumenWorld = (() => {
   const tile = (W, x, y) => (x >= 0 && y >= 0 && x < W.w && y < W.h ? W.t[y * W.w + x] : ROCK);
   // props (signs, the clinic, trainers, gate boulders) stand on tiles and block them; pickups do not
   const solid = p => p.k === 'sign' || p.k === 'clinic' || p.k === 'npc' || (p.k === 'gate' && !p.open);
-  const propAt = (W, x, y) => (W.props || []).find(p => p.x === x && p.y === y && !(p.k === 'item' && p.got) && !(p.k === 'gate' && p.open)) || null;
+  const propAt = (W, x, y) => (W.props || []).find(p => p.x === x && p.y === y && !(p.k === 'item' && p.got) && !p.gone && !(p.k === 'gate' && p.open)) || null;
   const walkable = (W, x, y) => WALK.has(tile(W, x, y)) && !(W.props || []).some(p => p.x === x && p.y === y && solid(p));
   const blockOf = (x, y) => mk(Math.floor(x / BW), Math.floor(y / BH));
   // the room a tile belongs to: the block it lies in, if there is a chamber there
@@ -148,7 +148,7 @@ const LumenWorld = (() => {
   }
   /* ------------------------------------------------------------------ props (pure, seeded, saved by the game) */
   // free sand in a chamber that never closes a way: off the middle row and column; `strict` keeps to the outer rows
-  function spots(W, c, strict) {
+  function spots(W, c, strict) {   // exported: the game places pickups here
     const out = [];
     if (strict && c.y1 - c.y0 < 4) return out;
     for (let y = c.y0; y <= c.y1; y++)
@@ -872,6 +872,67 @@ const LumenWorld = (() => {
   // one frame. v carries the world, the floor's rooms and how to read them, the camera and the clock
 
   // a prop: sign, coral clinic, gate boulder, pickup, trainer diver
+  // an item (the sprite of the atlas, or its icon glyph while the sprites are missing), floating at cx, cy
+  function itemArt(ctx, v, id, cx, cy, size, t, still) {
+    const it = v.itemOf?.(id);
+    if (!it) return;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.8);
+    g.addColorStop(0, rgba(it.color, 0.5));
+    g.addColorStop(1, rgba(it.color, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    if (!(it.frame && blit(ctx, it.frame, cx, cy, size * 1.25))) glyph(ctx, it.path, cx, cy, size, it.color, 1.8, rgba(it.color, 0.28));
+    if (!still) {
+      const a = Math.sin(t * 3.4 + cx * 0.1) * 0.5 + 0.5;
+      ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+      ctx.fillRect(cx + size * 0.4, cy - size * 0.45 + a * 3, 3, 3);
+      ctx.fillRect(cx - size * 0.5, cy - size * 0.1 - a * 3, 2, 2);
+    }
+  }
+  // pedestals (an item floating over a stone plinth), the hole down to the next floor, washed-up pickups
+  function pickupArt(ctx, p, x, y, T, t, still, v) {
+    const cx = x + T / 2, bob = still ? 0 : Math.sin(t * 2 + p.x * 0.7) * T * 0.05;
+    if (p.k === 'pedestal') {
+      const it = v.itemOf?.(p.item);
+      const pf = v.pedestalFrame?.();
+      if (!(pf && blit(ctx, pf, cx, y + T * 0.5, T * 1.3))) plinth(ctx, cx, y + T * 0.6, T, it?.color);
+      itemArt(ctx, v, p.item, cx, y + T * 0.22 + bob, T * 0.6, t, still);
+      if (p.price) {
+        ctx.font = 'bold ' + Math.round(T * 0.26) + 'px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(8,16,24,.75)';
+        ctx.fillRect(cx - T * 0.28, y + T * 0.84, T * 0.56, T * 0.26);
+        ctx.fillStyle = '#ffd36e';
+        ctx.fillText(p.price, cx, y + T * 1.04);
+      }
+    } else if (p.k === 'hole') {
+      const r = T * 0.36;
+      const g = ctx.createRadialGradient(cx, y + T * 0.55, 0, cx, y + T * 0.55, r);
+      g.addColorStop(0, '#02070c');
+      g.addColorStop(0.7, '#0a2a3a');
+      g.addColorStop(1, 'rgba(124,242,222,.25)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, y + T * 0.58, r, r * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(159,252,239,' + (still ? 0.6 : 0.35 + Math.sin(t * 3) * 0.25).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      const col = p.kind === 'orb' ? '#9ffcef' : p.kind === 'net' ? '#ffd36e' : '#ffe3f1';
+      shadow(ctx, cx, y + T * 0.82, T * 0.16, 0.25);
+      if (p.kind === 'pearl') {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(cx, y + T * 0.55 + bob, T * 0.13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.8)';
+        ctx.fillRect(cx - T * 0.05, y + T * 0.49 + bob, T * 0.05, T * 0.05);
+      } else glyph(ctx, v.dropOf?.(p.kind) || v.icon('pearl'), cx, y + T * 0.55 + bob, T * 0.4, col, 1.6, rgba(col, 0.3));
+    }
+  }
   function propArt(ctx, p, x, y, T, t, still, v) {
     const bob = still ? 0 : Math.sin(t * 2.2 + p.x) * T * 0.04;
     if (p.k === 'sign') {
@@ -955,6 +1016,8 @@ const LumenWorld = (() => {
         ctx.fillRect(cx + T * 0.14, cy - T * 0.26, 3, 3);
         ctx.fillRect(cx - T * 0.2, cy - T * 0.1, 2, 2);
       }
+    } else if (p.k === 'pedestal' || p.k === 'hole' || p.k === 'drop') {
+      pickupArt(ctx, p, x, y, T, t, still, v);
     } else if (p.k === 'npc') {
       diver(ctx, x + T / 2, y + T / 2 + bob, T, p.f || 'd', p.beaten ? '#9aa7b3' : '#ff9b6e', t, !!p.moving, still, LOOKS[1 + (p.n || 0) % (LOOKS.length - 1)]);
     }
@@ -1131,11 +1194,18 @@ const LumenWorld = (() => {
       }
     }
     const P = v.player;
-    for (const p of v.props || []) if (!(p.k === 'item' && p.got) && !(p.k === 'gate' && p.open)) things.push({ y: p.y, z: 0.3, k: 'prop', p });
+    for (const p of v.props || []) if (!(p.k === 'item' && p.got) && !p.gone && !(p.k === 'gate' && p.open)) things.push({ y: p.y, z: 0.3, k: 'prop', p });
     things.push({ y: P.y, z: 0.5, k: 'me' });
     if (v.partner) things.push({ y: v.partner.y, z: 0.4, k: 'pal' });
     things.sort((a, b) => Math.ceil(a.y) - Math.ceil(b.y) || a.z - b.z);
     for (const o of things) {
+      if (o.k === 'me' && v.held) {
+        // Isaac's pickup pose: the item lifted above the head
+        const hx = sx(P.x) + T / 2, hy = sy(P.y) + T * 0.38 - T * 0.5 - Math.min(1, v.held.age * 4) * T * 0.35;
+        if (!(A && blit(ctx, A.diverFrame('player', 'd', 0), sx(P.x) + T / 2, sy(P.y) + T * 0.38, T * 1.9))) diver(ctx, sx(P.x) + T / 2, sy(P.y) + T / 2, T, 'd', v.color, t, false, true);
+        itemArt(ctx, v, v.held.id, hx, hy - T * 0.15, T * 1.2, t, still);
+        continue;
+      }
       if (o.k === 'me') {
         if (A && blit(ctx, A.diverFrame('player', P.f || 'd', frameOf(t, P.moving && !still)), sx(P.x) + T / 2, sy(P.y) + T * 0.38, T * 1.9)) continue;
         diver(ctx, sx(P.x) + T / 2, sy(P.y) + T / 2, T, P.f, v.color, t, P.moving, still);
@@ -1409,6 +1479,6 @@ const LumenWorld = (() => {
   }
 
   return { FRAME: LAIR, BW, BH, ROCK, SAND, PATH, KELP, CORAL, FEATURE, GAP, ODDS_BED, ODDS_PATCH, DIR,
-    hash, build, tile, walkable, solid, propAt, genProps, shut, sees, tint, partOfDay, roomAt, spawn, nearest, ahead, facing, canStep, encounter, bedFor, path, palette, draw };
+    hash, build, tile, walkable, solid, propAt, spots, genProps, shut, sees, tint, partOfDay, roomAt, spawn, nearest, ahead, facing, canStep, encounter, bedFor, path, palette, draw };
 })();
 if (typeof module === 'object') module.exports = LumenWorld;

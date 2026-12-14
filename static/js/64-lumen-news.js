@@ -3,6 +3,16 @@
 //   { v: version, title, items: [what you will notice in the game] }
 const LUMEN_NEWS = [
   {
+    v: '2.1', title: 'Items on pedestals',
+    items: [
+      'Loot is an item now, like in The Binding of Isaac. Items lie on pedestals; walk onto one and your diver holds it up, a jingle plays and a banner shows its name and a one-line tagline. What it does you learn by playing, and in the item log (Items in the lobby).',
+      'A treasure room (a gold door on a dead end) on every floor holds one item. The guardian drops one on its dais when it falls, the hermit sells two (walk onto one, Enter buys), and the secret grotto holds a rarer one. Each item shows up once per dive; quality sets how often.',
+      'A stat column shows Damage, Light, Tempo, Luck and Guard, in the fight box and on the map, with an arrow when one changes.',
+      'Bloom is now your active item (↓). Find others: Squid Jet (skips a question without a miss), Flare, Anchor Drop, Pearl Bomb, Kelp Wrap. A new active swaps with the old one, which stays on the pedestal. Clean answers charge it.',
+      'No more sheets between floors: after the guardian, pearls, light orbs and nets lie around the reef, and a hole in its room leads down. Card packs wait in the lobby (Card packs).',
+    ],
+  },
+  {
     v: '1.13', title: 'Gyms, trainers and the tide dex',
     items: [
       'Six gyms, one per subject (G in the lobby): 8 recalls of cards you have studied, no lantern, one miss allowed. Win a badge; the badge case in the lobby dims a badge when that subject piles up due cards.',
