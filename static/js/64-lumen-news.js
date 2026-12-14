@@ -3,6 +3,17 @@
 //   { v: version, title, items: [what you will notice in the game] }
 const LUMEN_NEWS = [
   {
+    v: '1.11', title: 'Into the kelp',
+    items: [
+      'Kelp beds on the map (green, swaying). Crossing one can start a wild encounter, Enter inside a bed searches it. Each bed holds 3 encounters.',
+      'Catch wild creatures: weaken one, press ↑ to ready a net, then answer clean. The weaker it is (and the faster you are) the better the net holds. → swims away for 1 light.',
+      'Your crew (C): every catch is kept between dives. Your partner swims beside you in every fight and adds damage on its own subject.',
+      'Weak spots: Shell → Pane → Modal → Branch → Packet → Pointer → Shell. A partner against the type it beats hits +1.',
+      'Partners level up with your clean answers and change shape at Lv 5 and Lv 12. The tide log tracks all 18 shapes.',
+      'Every dive starts with 3 nets. The hermit sells more.',
+    ],
+  },
+  {
     v: '1.9', title: 'The deep fights back',
     items: [
       'Creatures show their next move over their head: Bite, Guard, Wind-up, Mend or Hex, plus one signature move per species. Fast, clean answers counter them.',

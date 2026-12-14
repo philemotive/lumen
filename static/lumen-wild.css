@@ -1,0 +1,316 @@
+/* Kelp beds, wild encounters, nets and the crew (64-lumen-wild.js). */
+:root { --kelp: #8fe39a; }
+
+/* ---------------------------------------------------------------- the kelp bed on the map */
+.lm-room.t-kelp {
+  color: var(--kelp);
+  border-color: #8fe39a77;
+  background:
+    repeating-linear-gradient(100deg, transparent 0 7px, #8fe39a1f 7px 9px, transparent 9px 15px),
+    radial-gradient(120% 90% at 50% 110%, #2f7a4466, #0b2a1d55 60%, transparent);
+  overflow: visible;
+}
+.lm-room.t-kelp::before {
+  content: '';
+  position: absolute;
+  inset: 18% 12% 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#8fe39a66, #8fe39a66) 10% 100% / 2px 70% no-repeat,
+    linear-gradient(#8fe39a55, #8fe39a55) 30% 100% / 2px 90% no-repeat,
+    linear-gradient(#8fe39a66, #8fe39a66) 70% 100% / 2px 80% no-repeat,
+    linear-gradient(#8fe39a44, #8fe39a44) 90% 100% / 2px 60% no-repeat;
+  transform-origin: 50% 100%;
+  animation: lm-sway 3.2s ease-in-out infinite;
+  border-radius: 2px;
+}
+.lm-room.t-kelp.d { opacity: 0.55; }
+.lm-room.t-kelp.d::before { animation: none; opacity: 0.4; }
+.lm-room.t-kelp.rustle { animation: lm-rustle 0.16s linear 5; }
+@keyframes lm-sway { 50% { transform: skewX(-7deg); } }
+@keyframes lm-rustle {
+  25% { transform: translateX(-3px) rotate(-2deg); }
+  75% { transform: translateX(3px) rotate(2deg); }
+}
+.lm-kelp-left {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  translate: -50% 0;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+.lm-kelp-left b {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff22;
+}
+.lm-kelp-left b.on { background: var(--kelp); box-shadow: 0 0 6px var(--kelp); }
+.lm-legend .t-kelp { color: var(--kelp); }
+
+/* ---------------------------------------------------------------- the encounter wipe */
+.lm-wildwipe {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  animation: lm-wipe-flash 0.95s steps(1) forwards;
+}
+.lm-wildwipe::before,
+.lm-wildwipe::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 51%;
+  background: repeating-linear-gradient(0deg, #010812 0 14px, #031a14 14px 28px);
+  transform: scaleY(0);
+  animation: lm-wipe-bar 0.5s 0.42s cubic-bezier(.6, 0, .4, 1) forwards;
+}
+.lm-wildwipe::before { top: 0; transform-origin: top; }
+.lm-wildwipe::after { bottom: 0; transform-origin: bottom; }
+@keyframes lm-wipe-flash {
+  0%, 24% { background: #e9fff0cc; }
+  12%, 36% { background: transparent; }
+  100% { background: transparent; }
+}
+@keyframes lm-wipe-bar { to { transform: scaleY(1); } }
+
+/* ---------------------------------------------------------------- the wild fight */
+.lm-wild-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--kelp);
+}
+.lm-wild-tag .lm-ico { width: 16px; height: 16px; }
+.lm-wild-tag span { color: #cfe9d6; opacity: 0.8; }
+.lm-type {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 700 10.5px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent);
+}
+.lm-catch {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  font: 600 11.5px/1.2 var(--mono);
+  color: #d9f5e2;
+}
+.lm-catch em { font-style: normal; opacity: 0.75; }
+.lm-catch span { justify-self: end; }
+.lm-catch > i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--kelp) calc(var(--p) * 100%), #ffffff14 0);
+}
+.lm-catch.armed > i { box-shadow: 0 0 10px var(--kelp); }
+.lm-catch .edge { grid-column: 1 / -1; color: var(--gold); }
+.lm-netkey kbd, .lm-flee kbd { min-width: 22px; }
+.lm-netkey:not([disabled]) span { color: var(--kelp); }
+.lm-netkey.active {
+  border-color: var(--kelp) !important;
+  box-shadow: 0 0 0 1px var(--kelp), 0 0 20px #8fe39a55;
+}
+
+/* the net in flight: it lands, wobbles, then holds or tears */
+.lm-netthrow {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  z-index: 55;
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  color: var(--kelp);
+  pointer-events: none;
+  filter: drop-shadow(0 0 16px #8fe39a88);
+  animation:
+    lm-net-in 0.65s cubic-bezier(.2, .8, .3, 1) both,
+    lm-net-wobble 0.6s 0.7s ease-in-out var(--n);
+}
+.lm-netthrow .lm-ico { width: 100%; height: 100%; stroke-width: 1.2; }
+.lm-netthrow.held {
+  color: var(--gold);
+  animation: lm-net-held 0.9s ease-out forwards;
+  filter: drop-shadow(0 0 30px #ffd36ecc);
+}
+.lm-netthrow.torn { animation: lm-net-torn 0.5s ease-in forwards; }
+@keyframes lm-net-in {
+  from { transform: translate(-30vw, 40vh) scale(0.3) rotate(-160deg); opacity: 0; }
+  60% { opacity: 1; }
+}
+@keyframes lm-net-wobble {
+  25% { transform: rotate(-16deg); }
+  75% { transform: rotate(16deg); }
+}
+@keyframes lm-net-held {
+  30% { transform: scale(1.25); }
+  100% { transform: scale(0.9); opacity: 0; }
+}
+@keyframes lm-net-torn {
+  to { transform: scale(1.6) rotate(30deg); opacity: 0; filter: blur(3px); }
+}
+
+/* the partner on the pilot plate */
+.lm-ally {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin-top: 6px;
+  font: 600 11.5px/1.2 var(--mono);
+  color: var(--ink);
+}
+.lm-ally span { opacity: 0.8; }
+.lm-ally i {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--ink) calc(var(--p) * 100%), #ffffff14 0);
+}
+
+/* ---------------------------------------------------------------- crew, caught, evolve */
+.lm-s-crew .lm-card,
+.lm-s-caught .lm-card,
+.lm-s-evolve .lm-card {
+  width: min(760px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lm-mon {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  grid-template-rows: auto auto auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 14px;
+  text-align: left;
+  color: #e7f4ff;
+  font: inherit;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ink) 14%, #04111f), #030b16);
+  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+}
+button.lm-mon { cursor: pointer; }
+button.lm-mon:hover, button.lm-mon:focus-visible {
+  border-color: var(--ink);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ink) 30%, transparent);
+  outline: none;
+}
+.lm-mon.lum { box-shadow: inset 0 0 0 1px #fff3a6aa, 0 0 18px #fff3a633; }
+.lm-mon-art {
+  grid-row: 1 / 4;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 30%, transparent), transparent 70%);
+}
+.lm-mon-art .lm-ico { width: 30px; height: 30px; }
+.lm-mon-art[data-stage='1'] .lm-ico { width: 38px; height: 38px; }
+.lm-mon-art[data-stage='2'] .lm-ico { width: 46px; height: 46px; filter: drop-shadow(0 0 8px var(--ink)); }
+.lm-mon-top { display: flex; align-items: baseline; gap: 10px; }
+.lm-mon-top b { font: 700 16px/1.1 var(--display); }
+.lm-mon-top em { font: 700 12px/1 var(--mono); font-style: normal; color: var(--ink); }
+.lm-mon .lm-type { justify-self: start; }
+.lm-mon-xp {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--ink) calc(var(--p) * 100%), #ffffff14 0);
+}
+.lm-mon-flag {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.lm-mon.big { grid-template-columns: 76px 1fr; padding: 16px 18px; }
+.lm-mon.big .lm-mon-art { width: 76px; height: 76px; grid-row: 1 / 4; }
+.lm-mon.big > p, .lm-mon.big .lm-mon-facts { grid-column: 1 / -1; margin: 6px 0 0; }
+.lm-mon.big > p { color: #bcd2e6; font-style: italic; }
+.lm-mon-facts { display: grid; gap: 4px; font-size: 13px; }
+.lm-mon-facts > div { display: flex; gap: 10px; }
+.lm-mon-facts span { min-width: 120px; color: #8fa7bd; }
+.lm-mon-cmd code {
+  font: 600 12.5px/1.3 var(--mono);
+  color: #ffd98a;
+  background: #ffd36e1a;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.lm-crew {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.lm-tidelog { display: grid; gap: 5px; }
+.lm-tidelog-row {
+  display: grid;
+  grid-template-columns: 90px repeat(3, 1fr);
+  gap: 6px;
+  align-items: center;
+  font: 600 12px/1.2 var(--mono);
+}
+.lm-tidelog-row > span:not(.lm-type) {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #ffffff08;
+  border: 1px solid #ffffff10;
+}
+.lm-tidelog-row .caught { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.lm-tidelog-row .seen { color: #8fa7bd; }
+.lm-tidelog-row .unknown { color: #ffffff30; letter-spacing: 0.2em; }
+.lm-crew-edge { margin: 0; font-size: 12.5px; color: #8fa7bd; }
+.lm-crew-edge b { color: #e7f4ff; }
+
+.lm-morph {
+  position: relative;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  font: 800 34px/1 var(--display);
+}
+.lm-morph b { grid-area: 1 / 1; }
+.lm-morph .from { animation: lm-morph-out 1.8s ease-in forwards; }
+.lm-morph .to {
+  color: var(--ink);
+  text-shadow: 0 0 24px var(--ink);
+  opacity: 0;
+  animation: lm-morph-in 0.9s 1.5s ease-out forwards;
+}
+@keyframes lm-morph-out {
+  0%, 20%, 40%, 60% { opacity: 1; filter: none; }
+  10%, 30%, 50% { opacity: 0.4; filter: brightness(3) blur(1px); }
+  100% { opacity: 0; filter: brightness(4) blur(6px); transform: scale(1.2); }
+}
+@keyframes lm-morph-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lm-room.t-kelp::before, .lm-room.t-kelp.rustle, .lm-netthrow { animation: none; }
+  .lm-wildwipe { animation: none; background: #010812cc; }
+  .lm-wildwipe::before, .lm-wildwipe::after { animation: none; }
+  .lm-morph .from { display: none; }
+  .lm-morph .to { animation: none; opacity: 1; }
+}

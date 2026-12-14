@@ -17,6 +17,8 @@ const Lumen = (() => {
   const TOPIC = { linux: 'Linux', nvim: 'Neovim', tmux: 'tmux', net: 'Network', git: 'Git', c: 'C' };
   // creature intents (static/js/64-lumen-intents.js); without it every creature keeps the old charge
   const IX = typeof LumenIntents === 'object' ? LumenIntents : null;
+  // kelp beds, wild creatures and the crew (64-lumen-wild.js)
+  const WD = typeof LumenWild === 'object' ? LumenWild : null;
   const FOES = ['Shell jelly', 'Modal ray', 'Pane squid', 'Packet shoal', 'Branch whale', 'Pointer eel'];
   // name, hue for the water, groove style, the guardian and its animal
   const ZONES = [
@@ -84,8 +86,11 @@ const Lumen = (() => {
     secret: ['Grotto', 'q', 'A hidden grotto'],
     echo: ['Echo', 'ghost', 'A command you missed, back as a ghost. Recall it clean: +2 light'],
     shoal: ['Shoal', 'school', 'An elite pack: creatures back to back. Break it clean for a reward'],
+    kelp: ['Kelp bed', 'kelp', 'Tall kelp. Wild creatures hide in it: weaken one and net it for your crew'],
   };
   const P = {
+    kelp: 'M6 21C4 15 8 11 6 4M12 21c-1.5-6 2.5-9 .5-17M18 21c-2-5 2-8 0-14',
+    net: 'M4 5Q12 1 20 5L18 19Q12 22 6 19ZM5 10Q12 7 19 10M5.6 15Q12 12.5 18.4 15M9 3.6 9.5 20.6M15 3.6 14.5 20.6',
     fin: 'M2 12Q7 4 14 8L21 4 19 12 21 20 14 16Q7 20 2 12ZM7.5 11h.2',
     school: 'M2 9Q6 5 10 9Q6 13 2 9ZM10 9l3-2.5v5ZM11 16Q15 12 19 16Q15 20 11 16ZM19 16l3-2.5v5ZM5 17h.1M14 5h.1',
     ghost: 'M5 20V10a7 7 0 0 1 14 0v10l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2ZM9.5 10.5h.2M14.5 10.5h.2',
@@ -293,6 +298,7 @@ const Lumen = (() => {
   const roomGoal = boss => boss ? 8 : 6;
   const subjectsOf = cards => [...new Set(cards.map(c => c.deck))];
   function roomLeft(foe) {
+    if (foe.wild) return Math.max(0, 2 - foe.answers.length);
     const missing = foe.subjects.filter(d => !foe.answers.includes(d));
     return Math.max(missing.length, roomGoal(foe.boss) - foe.answers.length);
   }
@@ -873,7 +879,7 @@ const Lumen = (() => {
     const rested = restedNow();
     S.run = { floor: 1, light: max, max, pearls: 0, sonar: gear('kit') ? 2 : 0, relics: [], combo: 0, best: 0, picks: 0, recent: [], revenge: [], cleared: 0, seed: Date.now() % 100000,
       stats: { clean: 0, helped: 0, missed: 0, surge: 0, rooms: 0, kills: 0, learned: [], miss: [], cards: 0 }, charm: gear('moon') };
-    Object.assign(S.run, { diver: dv, current: currentId(), rested, rested0: rested, hard: !!S.hard && hardOpen() });
+    Object.assign(S.run, { diver: dv, current: currentId(), rested, rested0: rested, hard: !!S.hard && hardOpen(), nets: WD ? WD.NETS : 0 });
     if (S.training?.banked) {
       S.run.sonar += S.training.banked;
       S.training.banked = 0;
@@ -907,6 +913,7 @@ const Lumen = (() => {
     save();
     paint();
     music(false);
+    if (!first) later(openEvolve, 700);
   }
   function rollRelic(tier) {
     const R = run();
@@ -1079,6 +1086,13 @@ const Lumen = (() => {
         // Keep unresolved echoes through a skipped floor or a guided answer.
       }
     }
+    // kelp beds: one or two on the way (you have to cross them), one off to the side
+    if (WD) {
+      const ways = shuffle(Object.values(rooms).filter(r => r.t === 'fight' && nb(r.x, r.y).length >= 2));
+      for (const r of ways.slice(0, f >= 3 ? 2 : 1)) r.t = 'kelp';
+      const d = deadEnd();
+      if (d) add(d[0], d[1], 'kelp');
+    }
     // the grotto: an empty spot touching as many rooms as possible
     let best = null,
       bn = 1;
@@ -1098,7 +1112,7 @@ const Lumen = (() => {
   const room = (M, k) => M.rooms[k];
   const nbOf = (M, r) => DIRS.map(([dx, dy]) => M.rooms[mk(r.x + dx, r.y + dy)]).filter((o) => o && !o.hidden);
   const reach = (M, r) => !!r && !r.hidden && (r.v || (M.shortcut && r.t === 'boss') || nbOf(M, r).some(o => o.v));
-  const seen = (M, r) => !!r && (reach(M, r) || has('eye') || (!r.hidden && gear('chart')));
+  const seen = (M, r) => !!r && (reach(M, r) || r.t === 'kelp' || has('eye') || (!r.hidden && gear('chart')));
   function goRoom(key) {
     const R = run(),
       M = R.map,
@@ -1109,6 +1123,7 @@ const Lumen = (() => {
       return;
     }
     snd.move();
+    if (r.t === 'kelp' && WD) return kelp(key);
     if (key === M.at && r.t !== 'shop' && (r.d || r.t === 'start')) return;
     if (!r.d && (r.t === 'fight' || r.t === 'boss' || r.t === 'echo' || r.t === 'shoal')) {
       M.cur = key;
@@ -1121,6 +1136,38 @@ const Lumen = (() => {
       return roomQuiz(r, key);
     }
     arrive(key);
+  }
+  // a kelp bed: crossing it may start an encounter, Enter inside searches it
+  function kelp(key) {
+    const R = run(),
+      M = R.map,
+      r = M.rooms[key];
+    const searching = M.at === key && r.v;
+    M.at = M.cur = key;
+    r.v = true;
+    const hit = WD.rustle(r, searching);
+    save();
+    if (!hit) {
+      paint();
+      flashText(r.left > 0 ? (searching ? 'Only kelp  ·  Enter searches again' : 'The kelp sways  ·  Enter searches it') : 'This bed is quiet now');
+      if (!L().seen?.tip_kelp) tip('kelp', 'Wild creatures hide in kelp beds. Weaken one, press ↑ to throw a net, then recall the command clean to catch it.');
+      return;
+    }
+    busy = true;
+    paint();
+    snd.warn();
+    let wipe = null;
+    if (ui) {
+      $('.lm-room[data-k="' + key + '"]', ui)?.classList.add('rustle');
+      wipe = el('div', 'lm-wildwipe');
+      wipe.setAttribute('aria-hidden', 'true');
+      ui.append(wipe);
+    }
+    later(() => {
+      wipe?.remove();
+      busy = false;
+      fight(key, false, null, null, true);
+    }, 950);
   }
   function arrive(key) {
     const M = run().map, r = M.rooms[key];
@@ -1266,7 +1313,7 @@ const Lumen = (() => {
     pack.clean = true;
     fight(key, false, null, pack);
   }
-  function fight(key, boss, echoId, pack) {
+  function fight(key, boss, echoId, pack, wild) {
     const R = run(),
       f = R.floor,
       z = zoneOf(f);
@@ -1287,24 +1334,31 @@ const Lumen = (() => {
     const late = Math.max(0, f - 10);
     // the creature is the card: a card you know well grows into an elder of its species
     const st = boss ? 0 : stars(first);
+    wild = !!(wild && WD && !boss && !pack && !echo);
+    const wst = wild ? WD.wildStage(f) : 0;
     let hp = boss ? 20 + 2.6 * f + late * 1.5 : (15 + f + late * 0.5) * (0.85 + Math.random() * 0.3) * (0.9 + st * 0.05);
     if (echo) hp *= 0.7;
+    if (wild) hp *= 0.55 + 0.1 * wst;
     if (pack) hp *= 1.25 / pack.total;
     if (has('siren')) hp *= 0.8;
     hp = Math.max(3, Math.round(hp));
     const roll = Math.random();
-    const nT = echo || pack ? 0 : boss ? 1 + (f >= 6 ? 1 : 0) + (f >= 15 ? 1 : 0) : f <= 2 ? 0 : f <= 5 ? (roll < 0.4 ? 1 : 0) : f <= 9 ? (roll < 0.7 ? 1 : 0) : 2;
+    const nT = echo || pack || wild ? 0 : boss ? 1 + (f >= 6 ? 1 : 0) + (f >= 15 ? 1 : 0) : f <= 2 ? 0 : f <= 5 ? (roll < 0.4 ? 1 : 0) : f <= 9 ? (roll < 0.7 ? 1 : 0) : 2;
     const traits = shuffle(Object.keys(TRAITS).slice()).slice(0, nT);
     let charge = boss ? (f >= 10 ? 2 : 3) : f <= 3 ? 4 : f <= 9 ? 3 : 2;
     if (traits.includes('swift')) charge = Math.max(1, charge - 1);
     if (has('ink')) charge++;
     const dmg = 1 + Math.floor((f - 1) / 4) + Math.floor(late / 3) + (boss ? 1 : 0) + (R.hard ? 1 : 0) + (EV ? EV.biteExtra(R) : 0);
-    const name = boss ? z.boss : echo ? 'Echo of a ' + FOES[v].toLowerCase() : (traits.length ? TRAITS[traits[0]][0] + ' ' : st >= 3 ? STAR_NAME[st] + ' ' : '') + FOES[v].toLowerCase();
+    const name = boss ? z.boss : wild ? 'Wild ' + WD.nameOf(v, wst) : echo ? 'Echo of a ' + FOES[v].toLowerCase() : (traits.length ? TRAITS[traits[0]][0] + ' ' : st >= 3 ? STAR_NAME[st] + ' ' : '') + FOES[v].toLowerCase();
     // a zone guardian (every third floor) can be a workflow in phases, the others have a signature move
     const chain = boss && f % 3 === 0 ? chainFor() : null;
     R.foe = { key, boss, lum: !boss && isLum(first), pack: pack || null, kin: pack?.kin || null, chain: chain ? chain.ids : null, chainName: chain?.name, phase: 0, move: null, counter: 0, echo: echo && !pack ? echoId : null, v, deck, name: sent(name), hp, max: hp, charge, chargeMax: charge, dmg, traits, color: boss ? '#ffd36e' : echo ? '#c9b8ff' : VO[v][3], q: { id: first.id, fresh: true }, scalesUsed: false, cleanN: 0, surged: false, rhythm: false };
     R.foe.answers = answers;
     R.foe.studied = studied;
+    if (wild) {
+      R.foe.wild = { sp: v, stage: wst, lvl: WD.wildLevel(f, wst), card: first.id };
+      WD.see(L(), v, wst);
+    }
     R.foe.entry = entry;
     if (pack?.n > 1) {
       R.foe.lanternUsed = pack.lanternUsed;
@@ -1329,6 +1383,10 @@ const Lumen = (() => {
     } else if (boss) showBanner(R.foe.name, 'Guardian of floor ' + f);
     else if (pack && pack.n === 1) showBanner(pack.affix === 'haunted' ? 'A haunted shoal' : 'A kindred shoal', pack.affix === 'haunted' ? 'Your misses lead the pack' : 'Commands that look alike. Tell them apart');
     else if (echo) showBanner('An echo returns', 'You missed this one');
+    else if (wild) {
+      showBanner(R.foe.name + (R.foe.lum ? ' ✦' : ''), 'Out of the kelp  ·  weaken it, then ↑ throws a net  ·  → swims away');
+      if (!L().seen?.tip_net) tip('net', 'A wild creature. The weaker it is, the better a net holds: press ↑, then answer clean. → swims away for 1 light.');
+    }
   }
   function noCards() {
     toLobby();
@@ -1448,6 +1506,7 @@ const Lumen = (() => {
   function lantern() {
     const R = run();
     if (!Q || Q.phase !== 'ask' || Q.lantern) return;
+    if (Q.net) return flashText('The net needs an answer from memory  ·  ↑ puts it away');
     if (isDiver('free')) return flashText('The free-diver dives without a lantern');
     if (R.foe?.move === 'veil') return flashText('Ink veil  ·  the lantern is sealed');
     if (IX?.sealed(R.foe)) return flashText('Hexed  ·  the lantern is sealed');
@@ -1485,6 +1544,12 @@ const Lumen = (() => {
     const ok = correct(askAnswer(c, Q.ask), typed) || !!(Q.situation && LumenMissions.correct(Q.situation, typed));
     const fx = LF()?.resolve(Q, foe, ok, performance.now() - Q.tShown) || {};
     if (fx.cue) sure = false;
+    if (Q.net && foe.wild && ok && !Q.lantern) return throwNet(typed);
+    if (Q.net && foe.wild) {
+      Q.net = false;
+      R.nets = Math.max(0, (R.nets || 0) - 1);
+      later(() => flashText('The net tears', 'bad'), 300);
+    }
     const tactic = foe.tactic && LumenTactics.resolve(foe, c.id, ok ? Q.lantern ? 'helped' : 'clean' : 'wrong', R);
     R.stats.cards++;
     Q.sure = !!sure;
@@ -1530,6 +1595,17 @@ const Lumen = (() => {
       // a format that shows part of the answer hits softer; a speed round chain hits harder
       if (fx.cue) dmg = Math.max(1, dmg - 1);
       dmg += fx.bonus || 0;
+      // your partner joins the strike: its own subject, a weak spot, its final shape
+      const pm = WD?.partner(L());
+      if (pm && !helped) {
+        const ally = WD.assist(pm, { deck: c.deck, foeSp: foe.boss ? null : foe.v, helped });
+        dmg += ally.dmg;
+        if (ally.edge && !foe.edgeSaid) {
+          foe.edgeSaid = true;
+          later(() => flashText(WD.monName(pm) + ' finds the weak spot  ·  +1', 'gold'), 280);
+        }
+        partnerXp(pm, WD.xpFor(pm, { deck: c.deck, helped }));
+      }
       // the creature's intent can halve, revert or soak the strike
       if (foe.intent && IX) {
         const met = IX.strike(foe, { helped, surge, sure, bloom: bloomHit, ms, len: Q.text.length, hard: R.hard }, dmg);
@@ -1903,14 +1979,19 @@ const Lumen = (() => {
     }
     if (foe.chain) L().chains = Object.assign(L().chains || {}, { [foe.chainName]: (L().chains?.[foe.chainName] || 0) + 1 });
     if (r) {
-      r.d = r.v = true;
+      r.v = true;
+      if (!foe.wild) r.d = true;
       M.at = M.cur = foe.key;
     }
     R.stats.kills++;
-    R.stats.rooms++;
-    R.cleared++;
+    if (!foe.wild) {
+      R.stats.rooms++;
+      R.cleared++;
+    }
+    const pm = WD?.partner(L());
+    if (pm) partnerXp(pm, foe.boss ? 8 : foe.wild ? 3 : 4, true);
     EV?.onWin(foe);
-    const got = pearls((foe.boss ? 6 + R.floor : 2 + Math.floor(R.floor / 3) + (foe.traits.length ? 1 : 0)) + (has('diver') ? 1 : 0));
+    const got = pearls(foe.wild ? 1 + Math.floor(R.floor / 4) : (foe.boss ? 6 + R.floor : 2 + Math.floor(R.floor / 3) + (foe.traits.length ? 1 : 0)) + (has('diver') ? 1 : 0));
     if (has('remora')) heal(1);
     RX('clear', { foe });
     const bonus = foe.pack ? pearls(3 + R.floor) : 0;
@@ -1921,7 +2002,7 @@ const Lumen = (() => {
     // and only award a companion when the saved history proves a clean run.
     R.lastRoom = {
       pearls: got + bonus, relic, levels,
-      name: foe.name, v: foe.v, color: foe.color, boss: foe.boss,
+      name: foe.name, v: foe.v, color: foe.color, boss: foe.boss, wild: !!foe.wild,
       total: entry ? R.pearls - entry.pearls : null,
       clean: entry ? R.stats.clean - entry.clean : foe.pack ? null : foe.cleanN,
       flawless: !foe.lanternUsed && R.stats.missed === (entry?.missed ?? 0) && R.stats.helped === (entry?.helped ?? 0),
@@ -1958,7 +2039,7 @@ const Lumen = (() => {
         snd.collect();
         music(false);
         if (RELICS[relic]) snd.relic(RELICS[relic][3]);
-        later(swimUp, 900);
+        later(() => openEvolve() || swimUp(), 900);
       }, 800);
     }
     save();
@@ -1994,6 +2075,186 @@ const Lumen = (() => {
     overAt = performance.now();
     save();
     paint();
+  }
+  /* ------------------------------------------------------------------ wild creatures and the crew */
+  const wildHelp = () => ({ el, ico, S: L(), art: d => {
+    const svg = S('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'lm-ico' });
+    svg.append(S('path', { d }));
+    return svg;
+  }, color: sp => VO[sp][3], topic: d => TOPIC[d],
+    cardText: id => { const c = gmCard(id), d = c && gmDiveCard(c); return d ? txt(d) : ''; } });
+  // the partner grows with you: levels flash, a new shape waits for the map
+  function partnerXp(pm, n, quiet) {
+    const g = WD.grow(L(), pm, n);
+    if (g.levels && !quiet) later(() => flashText(WD.monName(pm) + '  ·  Lv ' + pm.lvl, 'gold'), 520);
+    else if (g.levels) later(() => flashText(WD.monName(pm) + ' grew to Lv ' + pm.lvl, 'gold'), 1100);
+    return g;
+  }
+  const netOdds = (foe, surge = false) => WD.chance({ hp: foe.hp, max: foe.max, surge, lum: foe.lum, stage: foe.wild.stage });
+  function toggleNet() {
+    const R = run(), foe = R?.foe;
+    if (!WD || !foe?.wild || !Q || Q.phase !== 'ask' || busy) return;
+    if (Q.lantern) return flashText('A guided answer cannot hold a net');
+    if (!Q.net && !(R.nets > 0)) return flashText('No nets left  ·  the hermit sells them');
+    Q.net = !Q.net;
+    snd.move();
+    if (Q.net) flashText('Net ready  ·  answer clean to throw it  ·  ' + Math.round(100 * netOdds(foe)) + '% hold');
+    paint();
+  }
+  // a clean answer throws the net: it wobbles, then holds or tears
+  function throwNet(typed) {
+    const R = run(), foe = R.foe, c = Q.c;
+    R.nets = Math.max(0, (R.nets || 0) - 1);
+    R.stats.cards++;
+    const ms = performance.now() - Q.tShown;
+    const surge = ms <= 1200 + 150 * typed.length;
+    grade(c, true, false, false);
+    R.stats.clean++;
+    R.combo++;
+    R.best = Math.max(R.best, R.combo);
+    foe.answers.push(c.deck);
+    const pm = WD.partner(L());
+    if (pm) partnerXp(pm, WD.xpFor(pm, { deck: c.deck }));
+    const p = netOdds(foe, surge);
+    const got = Math.random() < p;
+    const wob = WD.wobbles(got, p);
+    Q.net = false;
+    Q.result = 'Net thrown  ·  ' + Math.round(100 * p) + '% hold' + (surge ? ' · fast' : '');
+    Q.phase = 'done';
+    foe.q = null;
+    busy = true;
+    save();
+    paint();
+    let net = null;
+    if (ui) {
+      net = el('div', 'lm-netthrow');
+      net.style.setProperty('--ink', foe.color);
+      net.style.setProperty('--n', wob);
+      net.append(ico('net'));
+      ui.append(net);
+    }
+    snd.launch(1, false);
+    for (let i = 0; i < wob; i++) later(() => { try { tone(320 + 90 * i, 260 + 90 * i, 0.14, 'triangle', 0.05); } catch {} }, 700 + 600 * i);
+    later(() => {
+      net?.classList.add(got ? 'held' : 'torn');
+      if (got) caught();
+      else {
+        flashText(foe.name + ' broke free', 'bad');
+        snd.wrong();
+        later(() => {
+          net?.remove();
+          tick();
+        }, 500);
+      }
+    }, 700 + 600 * wob + 200);
+  }
+  function caught() {
+    const R = run(), foe = R.foe, S = L();
+    const m = WD.add(S, { sp: foe.wild.sp, stage: foe.wild.stage, lvl: foe.wild.lvl, card: foe.wild.card, lum: foe.lum, floor: R.floor });
+    R.stats.caught = (R.stats.caught || 0) + 1;
+    const r = R.map.rooms[foe.key];
+    if (r) {
+      r.v = true;
+      R.map.at = R.map.cur = foe.key;
+    }
+    stage?.ring(1.6, foe.color);
+    snd.victory();
+    sfx('star');
+    gmXpAdd(3);
+    R.foe = null;
+    Q = null;
+    save();
+    later(() => {
+      ui?.querySelector('.lm-netthrow')?.remove();
+      busy = false;
+      mode = 'map';
+      paint();
+      music(false);
+      openCaught(m);
+    }, 900);
+  }
+  // swim away from a wild creature: one light, no turn, no grade
+  function flee() {
+    const R = run(), foe = R?.foe;
+    if (!WD || !foe?.wild || !Q || busy || (Q.phase !== 'ask' && Q.phase !== 'teach')) return;
+    const dead = hurt(1);
+    R.foe = null;
+    Q = null;
+    save();
+    if (dead) return later(die, 600);
+    mode = 'map';
+    paint();
+    music(false);
+    flashText('You slip back into the kelp  ·  −1 light');
+  }
+  function openCaught(m) {
+    if (!ui) return false;
+    const S = L(), h = wildHelp(), first = WD.crew(S).mons.length === 1;
+    sheet('caught', (card, close) => {
+      card.append(micro(first ? 'Your first catch' : 'Caught  ·  tide log ' + WD.logCount(S) + '/18', 'gold'),
+        el('h2', '', WD.monName(m) + ' joined your crew'));
+      card.append(WD.monCard(h, m, { big: true, partnerId: WD.crew(S).partner }));
+      if (first) card.append(el('p', '', 'It is your partner now. It swims beside you in every fight, adds damage and grows with your clean answers. C opens your crew.'));
+      const row = el('div', 'lm-row');
+      if (WD.crew(S).partner !== m.id) row.append(btn('Make it your partner', () => {
+        WD.setPartner(S, m.id);
+        save();
+        sfx('coin');
+        close();
+      }, 'lm-primary', 'school', '1'));
+      row.append(btn('Continue', close, WD.crew(S).partner === m.id ? 'lm-primary' : 'lm-ghost', null, 'Esc'));
+      card.append(row);
+      if (WD.crew(S).partner !== m.id) card.querySelector('.lm-primary')?.classList.add('lm-choice');
+    });
+    return true;
+  }
+  // a new shape: shown once, on the map
+  function openEvolve() {
+    const S = L(), C = S.crew;
+    if (!WD || !ui || !C?.evolve?.length || overlay || mode !== 'map' || view !== 'lumen') return false;
+    const ev = C.evolve.shift();
+    const m = C.mons.find(x => x.id === ev.id);
+    save();
+    if (!m) return openEvolve();
+    const h = wildHelp();
+    sheet('evolve', (card, close) => {
+      card.style.setProperty('--ink', VO[m.sp][3]);
+      const morph = el('div', 'lm-morph');
+      morph.append(el('b', 'from', WD.nameOf(m.sp, ev.from)), el('b', 'to', WD.nameOf(m.sp, ev.to)));
+      card.append(micro('Lv ' + m.lvl + '  ·  a new shape', 'gold'), morph,
+        el('h2', '', WD.nameOf(m.sp, ev.from) + ' grew into ' + WD.nameOf(m.sp, ev.to)),
+        WD.monCard(h, m, { big: true, partnerId: C.partner }), btn('Continue', close, 'lm-primary', null, 'Enter'));
+    });
+    overlay.enter = () => closeSheet();
+    snd.victory(true);
+    sfx('level');
+    return true;
+  }
+  function openCrew() {
+    if (!WD || !ui) return;
+    const S = L(), C = WD.crew(S), h = wildHelp();
+    sheet('crew', (card, close) => {
+      const pm = WD.partner(S);
+      card.append(micro('Your crew  ·  ' + C.mons.length + ' caught  ·  tide log ' + WD.logCount(S) + '/18'),
+        el('h2', '', pm ? WD.monName(pm) + ' swims with you' : 'No crew yet'));
+      if (pm) card.append(WD.monCard(h, pm, { big: true, partnerId: pm.id }));
+      else card.append(el('p', '', 'Kelp beds on the map hide wild creatures. Weaken one, press ↑ to throw a net, then recall the command clean to catch it. Every dive starts with ' + WD.NETS + ' nets.'));
+      const others = C.mons.filter(m => m !== pm).sort((a, b) => b.lvl - a.lvl);
+      if (others.length) {
+        card.append(micro('Swap partner  ·  1–9'));
+        const grid = el('div', 'lm-crew');
+        for (const m of others.slice(0, 24)) grid.append(WD.monCard(h, m, { onPick: () => {
+          WD.setPartner(S, m.id);
+          save();
+          sfx('coin');
+          openCrew();
+        } }));
+        card.append(grid);
+      }
+      const edge = el('p', 'lm-crew-edge');
+      edge.append(el('b', '', 'Weak spots  '), el('span', '', 'Shell → Pane → Modal → Branch → Packet → Pointer → Shell'));
+      card.append(micro('Tide log'), WD.logEl(h), edge, btn('Close', close, 'lm-ghost', null, 'Esc'));
+    });
   }
   function learned(c) {
     const R = run();
@@ -2095,7 +2356,7 @@ const Lumen = (() => {
       const a = rollRelic(null);
       let b = rollRelic(null);
       for (let i = 0; i < 12 && b === a; i++) b = rollRelic(null);
-      r.stock = [{ k: 'relic', id: a }, { k: 'relic', id: b }, { k: 'light', price: 6 }, { k: 'sonar', price: 5 }].map((x) => (x.k === 'relic' ? Object.assign(x, { price: RAR_PRICE[RELICS[x.id][3]] + Math.floor(R.floor / 3) }) : x));
+      r.stock = [{ k: 'relic', id: a }, { k: 'relic', id: b }, { k: 'light', price: 6 }, { k: 'sonar', price: 5 }, ...(WD ? [{ k: 'net', price: WD.NET_PRICE }] : [])].map((x) => (x.k === 'relic' ? Object.assign(x, { price: RAR_PRICE[RELICS[x.id][3]] + Math.floor(R.floor / 3) }) : x));
     }
     const build = (card, close) => {
       card.append(micro('Hermit crab  ·  you have ' + R.pearls + ' pearls'), el('h2', '', 'Trade'), el('p', '', pick(['Shiny things for shiny things.', 'No refunds below the thermocline.', 'Found it in a wreck. Works fine. Mostly.', 'Pearls first, then we talk.'])));
@@ -2107,7 +2368,9 @@ const Lumen = (() => {
         else {
           b = el('button', 'lm-relic r-common');
           b.type = 'button';
-          b.append(ico(it.k === 'light' ? 'lamp' : 'sonar'), el('b', '', it.k === 'light' ? '+4 light' : 'Sonar ping'), el('span', '', it.k === 'light' ? 'Refill your lamp' : 'Find a hidden grotto: ping a wall next to a room you visited'), el('small', '', it.price + ' pearls'));
+          const [i, t, d] = { light: ['lamp', '+4 light', 'Refill your lamp'], sonar: ['sonar', 'Sonar ping', 'Find a hidden grotto: ping a wall next to a room you visited'],
+            net: ['net', '+2 nets', 'Catch wild creatures from kelp beds for your crew'] }[it.k];
+          b.append(ico(i), el('b', '', t), el('span', '', d), el('small', '', it.price + ' pearls'));
           b.onclick = () => buy(it);
         }
         if (it.sold) b.classList.add('sold');
@@ -2125,6 +2388,10 @@ const Lumen = (() => {
       } else if (it.k === 'light') {
         heal(4);
         it.price += 4;
+        sfx('coin');
+      } else if (it.k === 'net') {
+        R.nets = (R.nets || 0) + 2;
+        it.price += 2;
         sfx('coin');
       } else {
         R.sonar++;
@@ -2612,7 +2879,7 @@ const Lumen = (() => {
     refreshWallet(run());
     page.classList.add('lm-cleared');
     const banner = el('div', 'lm-clear');
-    const label = last.flawless ? 'Flawless' : boss ? 'Guardian defeated' : 'Room clear';
+    const label = last.flawless ? 'Flawless' : boss ? 'Guardian defeated' : last.wild ? 'Chased off' : 'Room clear';
     const payout = micro('+' + (last.total ?? last.pearls) + ' pearls' + (last.total == null ? '' : ' this room'), 'gold');
     payout.prepend(ico('pearl'));
     banner.setAttribute('role', 'status');
@@ -2703,6 +2970,7 @@ const Lumen = (() => {
     left.append(where);
     if (mode === 'map') left.append(btn('My cards', () => openCodex(), 'lm-ghost small', 'book'));
     if (mode === 'map') left.append(btn('Missions', openMissions, 'lm-ghost small lm-open-missions', 'anchor', 'M'));
+    if (mode === 'map' && WD) left.append(btn('Crew', openCrew, 'lm-ghost small', 'school', 'C'));
     if (mode === 'fight' && Q) {
       if (typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const camera = btn('', () => stage?.camera?.(), 'lm-round lm-camera');
@@ -2719,7 +2987,11 @@ const Lumen = (() => {
     }
     const mid = el('div', 'lm-hud-m');
     if (mode !== 'fight') mid.append(lightBar(R));
-    if (mode === 'fight' && Q && R.foe) {
+    if (mode === 'fight' && Q && R.foe?.wild) {
+      const tag = el('div', 'lm-round-progress lm-wild-tag');
+      tag.append(ico('kelp'), el('b', '', 'Wild'), el('span', '', 'weaken it · ↑ net · → swim away'));
+      mid.append(tag);
+    } else if (mode === 'fight' && Q && R.foe) {
       const { answers, subjects, boss } = R.foe;
       const progress = el('div', 'lm-round-progress');
       const goal = roomGoal(boss);
@@ -2752,6 +3024,12 @@ const Lumen = (() => {
     if (mode !== 'fight') right.append(band);
     if (BN) right.append(BN.scoreEl(R, bHost));
     right.append(pe, so);
+    if (WD && R.nets != null) {
+      const ne = el('span', 'lm-stat lm-nets');
+      ne.append(ico('net'), el('b', '', String(R.nets)), el('small', '', R.nets === 1 ? 'net' : 'nets'));
+      ne.title = 'nets: catch wild creatures from kelp beds (↑ in a wild fight). The hermit sells more';
+      right.append(ne);
+    }
     if (EV) right.append(...EV.hud(R));
     const rel = el('div', 'lm-relicbar');
     const counts = {};
@@ -2773,10 +3051,21 @@ const Lumen = (() => {
       const pilot = el('div', 'lm-pilot');
       pilot.style.setProperty('--ink', DIVERS[diver()][2]);
       const name = el('b', '', DIVERS[diver()][0]);
-      name.prepend(ico(R.companion != null ? 'school' : 'fin'));
-      if (R.companion != null) name.title = FOES[R.companion] + ' is swimming with you after a flawless clear.';
+      const pm = WD?.partner(L());
+      name.prepend(ico(pm || R.companion != null ? 'school' : 'fin'));
+      if (pm) name.title = WD.monName(pm) + ' (Lv ' + pm.lvl + ') swims with you. Clean answers in ' + TOPIC[WD.LINES[pm.sp].deck] + ' hit harder.';
+      else if (R.companion != null) name.title = FOES[R.companion] + ' is swimming with you after a flawless clear.';
       name.append(band);
       pilot.append(name, lightBar(R), tideMeter(R), rel);
+      if (pm) {
+        const ally = el('div', 'lm-ally');
+        ally.style.setProperty('--ink', VO[pm.sp][3]);
+        const bar = el('i');
+        bar.style.setProperty('--p', (pm.xp / WD.need(pm.lvl)).toFixed(3));
+        ally.append(el('b', '', WD.monName(pm)), el('span', '', 'Lv ' + pm.lvl), bar);
+        ally.title = name.title;
+        pilot.append(ally);
+      }
       if (BN) pilot.append(BN.pips(R, bHost));
       wrap.append(pilot);
     } else wrap.append(rel);
@@ -2849,6 +3138,12 @@ const Lumen = (() => {
         else if (r.d && r.t === 'fight') b.append(ico('check'));
         else if (known) b.append(ico(ROOM[r.t][1]));
         else b.append(el('span', 'lm-qm', '?'));
+        if (r.t === 'kelp') {
+          const left = r.left ?? WD?.BED_LEFT ?? 0;
+          const pips = el('i', 'lm-kelp-left');
+          for (let i = 0; i < (WD?.BED_LEFT || 0); i++) pips.append(el('b', i < left ? 'on' : ''));
+          b.append(pips);
+        }
         // a visited room wears a badge, whatever it was: the open ones are the ones left to explore
         if (r.v && !here && r.t !== 'start') {
           const badge = el('i', 'lm-visited');
@@ -2918,7 +3213,7 @@ const Lumen = (() => {
       s.append(el('i'), el('span', '', label));
       legend.append(s);
     }
-    for (const t of ['fight', 'boss', 'echo', 'wreck', 'shop', 'pocket', 'discover', ...(EV ? EV.legend(M).filter(t => Object.values(M.rooms).some(r => r.t === t && seen(M, r))) : [])]) {
+    for (const t of ['fight', 'boss', 'echo', 'wreck', 'shop', 'pocket', 'discover', ...(Object.values(M.rooms).some(r => r.t === 'kelp') ? ['kelp'] : []), ...(EV ? EV.legend(M).filter(t => Object.values(M.rooms).some(r => r.t === t && seen(M, r))) : [])]) {
       const s = el('span', 't-' + t);
       s.append(ico(ROOM[t][1]), el('span', '', ROOM[t][0]));
       legend.append(s);
@@ -2927,6 +3222,7 @@ const Lumen = (() => {
     if (M.ping) keys.append(kb('1–9', 'scan'), kb('Tab', 'select'), kb('Enter', 'scan selection'), kb('Esc', 'cancel'));
     else keys.append(kb('hjkl / arrows', 'move'), kb('Enter', 'visit'));
     if (BN && !M.ping) keys.append(kb('B', 'bounties'));
+    if (WD && !M.ping) keys.append(kb('C', 'crew'));
     if (M.shortcut && !M.ping) keys.append(kb('G', 'guardian shortcut'));
     box.append(legend, keys);
     main.append(box);
@@ -2944,7 +3240,7 @@ const Lumen = (() => {
       const streak = last.breaks ? '  ·  ' + last.breaks + (last.breaks === 1 ? ' Tidebreak' : ' Tidebreaks') : '';
       trophy.append(ring, label, el('b', '', last.name));
       if (last.clean != null) trophy.append(el('span', '', last.clean + ' clean' + streak));
-      if (last.flawless) {
+      if (last.flawless && !WD?.partner(L())) {
         const ally = el('small', '', 'Joins your next fight');
         ally.prepend(ico('school'));
         trophy.append(ally);
@@ -2981,12 +3277,13 @@ const Lumen = (() => {
         here = key === M.at;
       info.replaceChildren();
       const t = el('b', '', here ? 'You are here' : known ? ROOM[r.t][0] : 'Unknown room');
-      const trade = here && (r.t === 'shop' || (!!EV?.owns(r.t) && !r.d));
+      const trade = here && (r.t === 'shop' || (r.t === 'kelp' && !r.d) || (!!EV?.owns(r.t) && !r.d));
+      const bed = r.t === 'kelp' ? '  ·  ' + (r.left ?? WD?.BED_LEFT ?? 0) + ' encounters left' : '';
       info.append(ico(here ? 'lamp' : known ? ROOM[r.t][1] : 'q'), t);
       const goal = M.shortcut ? 'Shortcut open · G selects the crown' : 'Find the guardian to dive deeper';
       const detail = M.shortcut && r.t === 'boss' ? 'Shortcut · 8 recalls to descend' :
         known ? ROOM[r.t][2] + (r.d && r.t === 'fight' ? ' · cleared' : '') : 'A creature, or something else';
-      info.append(el('span', '', here ? (trade ? (r.t === 'shop' ? 'Trade again' : 'Still waiting · ' + ROOM[r.t][0]) : goal) : detail));
+      info.append(el('span', '', here ? (trade ? (r.t === 'shop' ? 'Trade again' : r.t === 'kelp' ? 'Search the kelp' + bed : 'Still waiting · ' + ROOM[r.t][0]) : goal) : detail + bed));
       if (!here || trade) info.append(el('kbd', '', can ? 'Enter' : 'out of reach'));
       info.classList.toggle('ok', can && (!here || trade));
     }
@@ -3119,7 +3416,7 @@ const Lumen = (() => {
     const fp = el('div', 'lm-plate' + (foe.boss ? ' is-boss' : '') + (foe.echo ? ' is-echo' : ''));
     fp.style.setProperty('--ink', foe.color);
     const name = el('b', '', foe.name);
-    name.prepend(ico(foe.boss ? 'crown' : foe.echo ? 'ghost' : foe.pack ? 'school' : 'fin'));
+    name.prepend(ico(foe.boss ? 'crown' : foe.echo ? 'ghost' : foe.pack ? 'school' : foe.wild ? 'kelp' : 'fin'));
     fp.append(name);
     if (foe.pack) {
       const dots = el('div', 'lm-packdots');
@@ -3134,6 +3431,17 @@ const Lumen = (() => {
     hpRow.append(hp, el('small'));
     setHealth(hpRow, foe);
     fp.append(hpRow);
+    if (WD && foe.wild) {
+      const w = el('div', 'lm-catch' + (Q?.net ? ' armed' : ''));
+      const p = netOdds(foe);
+      w.append(WD.typeChip(wildHelp(), foe.wild.sp), el('em', '', 'Lv ' + foe.wild.lvl), el('span', '', 'Net hold ' + Math.round(100 * p) + '%'));
+      const bar = el('i');
+      bar.style.setProperty('--p', p.toFixed(3));
+      w.append(bar);
+      const pm = WD.partner(L());
+      if (pm && WD.beats(pm.sp, foe.wild.sp)) w.append(el('small', 'edge', WD.monName(pm) + ' has the edge'));
+      fp.append(w);
+    }
     let badge = null;
     const view = { el, ico, cost: biteCost, hard: !!R.hard, len: Q?.text?.length, elapsed: Q?.tShown != null ? performance.now() - Q.tShown : 0 };
     if (foe.intent && IX) {
@@ -3255,7 +3563,7 @@ const Lumen = (() => {
       const strike = move('lm-strike', primed ? 'wave' : 'bolt', primed ? 'Tidebreak' : 'Strike', '', 'Enter', () => submit(false));
       strike.title = (primed ? 'Recall cleanly for a pearl.' : 'Strike with your answer.') +
         ' Enter twice on a blank line to reveal it and count a miss.';
-      if (!Q.lantern && foe.tactic?.kind !== 'brace' && !IX?.noBet(foe) && !LF()?.cue(Q)) {
+      if (!Q.lantern && !foe.wild && foe.tactic?.kind !== 'brace' && !IX?.noBet(foe) && !LF()?.cue(Q)) {
         const bet = move('lm-bet', 'spark', 'Bet +' + betBonus(), primed ? '+2 pearls · Bite ×2' : 'Bite ×2', '⇧ Enter', () => submit(true));
         bet.title = 'Risk a double bite for +' + betBonus() + ' damage' + (primed ? ' and two pearls.' : '.');
       }
@@ -3274,6 +3582,14 @@ const Lumen = (() => {
       bl.classList.toggle('active', active);
       bl.style.setProperty('--lm-bloom', active ? R.bloomLeft / 3 : (R.bloom || 0) / 10);
       bl.title = 'Ten clean answers charge Bloom. Your next three clean strikes hit twice as hard and delay the creature.';
+      if (WD && foe.wild) {
+        const p = Math.round(100 * netOdds(foe));
+        const nb = move('lm-netkey' + (Q.net ? ' active' : ''), 'net', Q.net ? 'Net ready' : 'Net', (R.nets || 0) + ' left · ' + p + '%', '↑', toggleNet);
+        nb.disabled = (!Q.net && !(R.nets > 0)) || Q.lantern;
+        nb.title = 'Throw a net with your next answer. A clean recall throws it; the weaker the creature, the better it holds (' + p + '% now, more when fast).';
+        const run = move('lm-flee', 'arrow', 'Swim away', '−1 light', '→', flee);
+        run.title = 'Leave this wild creature. Costs 1 light, no grade.';
+      }
     }
     else if (Q.phase === 'wrong') move('lm-retry', 'reset', 'Recall again', 'Strike back for ' + (isDiver('echo') ? 2 : 1), 'Enter', startRetype);
     else if (Q.phase === 'retype') keys.append(kb('type', 'From memory · a wrong key shows that letter'));
@@ -3521,6 +3837,10 @@ const Lumen = (() => {
     row.append(btn('Missions', openMissions, 'lm-ghost lm-open-missions', 'anchor', 'M'));
     row.append(btn('My cards', () => openCodex(), 'lm-ghost', 'star'));
     row.append(btn('Gear', () => openGear(), 'lm-ghost', 'gear'));
+    if (WD) {
+      const n = WD.crew(state).mons.length;
+      row.append(btn(n ? 'Crew  ·  ' + n : 'Crew', openCrew, 'lm-ghost', 'school', 'C'));
+    }
     if (NEWS()) {
       const fresh = L().news !== NEWS()[0].v;
       row.append(btn("What's new", openNews, 'lm-ghost lm-news-btn' + (fresh ? ' fresh' : ''), 'spark', 'N'));
@@ -4081,11 +4401,21 @@ const Lumen = (() => {
     mode = 'lobby';
     paint();
   }
+  // a dive saved before kelp beds existed: hand out the nets and grow a bed on the open floor
+  function kelpUpgrade(R) {
+    if (!WD || !R.map) return;
+    if (R.nets == null) R.nets = WD.NETS;
+    const rooms = Object.values(R.map.rooms);
+    if (rooms.some(r => r.t === 'kelp')) return;
+    const open = shuffle(rooms.filter(r => r.t === 'fight' && !r.v && !r.d && !r.hidden && mk(r.x, r.y) !== R.foe?.key));
+    if (open[0]) open[0].t = 'kelp';
+  }
   function resume() {
     const R = run();
     if (!R) return start();
     // a hardcore mistake stays fatal across a reload or a trip to another page
     if (R.light <= 0 || R.fatal) return die();
+    kelpUpgrade(R);
     diveDay();
     save();
     if (R.descend) {
@@ -4135,8 +4465,10 @@ const Lumen = (() => {
       const v = DECK_V[Q.c.deck] ?? 0;
       orb = { n: Q.phase === 'ask' ? Q.typed.length : Q.pos, phase: Q.phase === 'teach' ? 'retype' : Q.phase, color: VO[v][3], combo: R.combo, ready: canBreak(R) };
     }
-    const companion = mode === 'fight' && R.foe && R.companion != null
-      ? { v: R.companion, color: VO[R.companion][3] } : null;
+    const pm = WD?.partner(L());
+    const ally = pm ? pm.sp : R.companion;
+    const companion = mode === 'fight' && R.foe && ally != null
+      ? { v: ally, color: VO[ally][3] } : null;
     return { mode, hue: z.hue, seed: z.seed, dark: darkOf(R.floor), light: R.light / R.max, color: BN?.lamp(L()) || DIVERS[diver()][2], pilot: 1, companion, foe, orb, bloom: R.bloomLeft > 0 };
   }
   function paint() {
@@ -4227,6 +4559,11 @@ const Lumen = (() => {
     if (BN && e.key.toLowerCase() === 'b' && (mode === 'lobby' || mode === 'map') && !(mode === 'map' && run()?.map?.ping)) {
       e.preventDefault();
       if (!e.repeat) openBounties();
+      return;
+    }
+    if (WD && e.key.toLowerCase() === 'c' && (mode === 'lobby' || mode === 'map') && !(mode === 'map' && run()?.map?.ping)) {
+      e.preventDefault();
+      if (!e.repeat) openCrew();
       return;
     }
     if (e.key.toLowerCase() === 'm' && (mode === 'lobby' || mode === 'map')) {
@@ -4380,6 +4717,16 @@ const Lumen = (() => {
       startBloom();
       return;
     }
+    if (k === 'ArrowUp' && run().foe?.wild) {
+      e.preventDefault();
+      toggleNet();
+      return;
+    }
+    if (k === 'ArrowRight' && run().foe?.wild && !Q.typed) {
+      e.preventDefault();
+      flee();
+      return;
+    }
     if (k === 'Backspace') {
       e.preventDefault();
       if (!Q.typed) return;
@@ -4474,5 +4821,5 @@ const Lumen = (() => {
       newFloor(false);
     },
   }) : null;
-  return { enter, leave, key, learned, start, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R) };
+  return { enter, leave, key, learned, start, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD };
 })();
