@@ -1,0 +1,114 @@
+/* Bounties, dive score and lamp colours (64-lumen-bounties.js). */
+
+/* A chosen lamp colour tints the light bar; the scene uses it for the diver and its trail. */
+#view-lumen[data-lamp] .lm-light:not(.low) .lm-light-bar i {
+  background: linear-gradient(90deg, var(--lmb-lamp), #fff7cf);
+  box-shadow: 0 0 14px var(--lmb-lamp);
+}
+#view-lumen[data-lamp] .lm-light:not(.low) > .lm-ico { color: var(--lmb-lamp); }
+
+/* Live score in the HUD */
+.lmb-score .lm-ico { color: var(--gold); }
+.lmb-score.best b { color: var(--gold); text-shadow: 0 0 10px #ffd36e88; }
+
+/* The map panel */
+.lmb-panel {
+  display: grid;
+  gap: 5px;
+  width: min(560px, 100%);
+  margin-inline: auto;
+  padding: 9px 12px;
+  border: 1px solid #89f4ea2e;
+  border-radius: 12px;
+  background: #04182eb8;
+  font-size: 13px;
+}
+.lmb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lmb-head b { color: var(--gold); letter-spacing: .06em; font-size: 12px; text-transform: uppercase; }
+.lmb-head small { opacity: .7; }
+.lmb-row {
+  display: grid;
+  grid-template-columns: 16px 1fr 70px 38px auto;
+  align-items: center;
+  gap: 8px;
+  color: #daedf1;
+}
+.lmb-row .lm-ico { width: 15px; height: 15px; color: var(--gold); }
+.lmb-row small { text-align: right; font-variant-numeric: tabular-nums; }
+.lmb-row em { font-style: normal; font-size: 11px; color: var(--gold); opacity: .85; white-space: nowrap; }
+.lmb-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--gold) calc(var(--p) * 100%), #ffffff1c 0);
+}
+.lmb-row.done { opacity: .62; }
+.lmb-row.done span { text-decoration: line-through; text-decoration-color: #ffd36e99; }
+.lmb-row.bad small { color: var(--coral); }
+.lmb-panel.fresh { border-color: #ffd36e88; }
+
+/* Fight: one pip per bounty */
+.lmb-pips { display: flex; gap: 5px; align-items: center; }
+.lmb-pips i {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  border: 1px solid #ffd36e99;
+  background: conic-gradient(var(--gold) calc(var(--p) * 360deg), transparent 0);
+}
+.lmb-pips i.done { box-shadow: 0 0 8px var(--gold); }
+
+/* Completion: a gold card that rises over the scene */
+.lmb-done {
+  position: fixed;
+  left: 50%;
+  top: 18%;
+  z-index: 30;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 12px 22px;
+  border: 1px solid #ffd36e;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at top, #3a2c0fee, #0a1626ee);
+  box-shadow: 0 0 40px #ffd36e55;
+  color: #fff7df;
+  pointer-events: none;
+  text-align: center;
+}
+.lmb-done small { color: var(--gold); letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
+.lmb-done b { font: italic 400 22px/1.15 Georgia, serif; }
+.lmb-done em { font-style: normal; font-size: 12px; color: var(--ice); }
+@media (prefers-reduced-motion: no-preference) {
+  .lmb-done { animation: lmb-rise 3.2s ease-out forwards; }
+  .lmb-panel.fresh { animation: lmb-glow 1.6s ease-out; }
+}
+@keyframes lmb-rise {
+  0% { opacity: 0; transform: translateY(16px) scale(.9); }
+  10% { opacity: 1; transform: none; box-shadow: 0 0 80px #ffd36e; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-14px); }
+}
+@keyframes lmb-glow { 0% { box-shadow: 0 0 34px #ffd36e77; } }
+
+/* Death screen */
+.lmb-over { display: grid; gap: 6px; margin: 8px auto; width: min(420px, 100%); }
+.lmb-over .lmb-head b { font-size: 26px; letter-spacing: 0; text-transform: none; }
+.lmb-over.best .lmb-head span { color: var(--gold); font-weight: 600; }
+.lmb-parts { display: grid; gap: 2px; font-size: 13px; }
+.lmb-parts div { display: flex; justify-content: space-between; gap: 12px; opacity: .85; }
+.lmb-over p { font-size: 12px; color: var(--gold); margin: 0; }
+
+/* Board: lamp colours */
+.lmb-lamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.lmb-lamp { display: grid; justify-items: center; gap: 3px; padding: 9px 6px; border-radius: 10px; border: 1px solid #ffffff22; background: #04182e; color: inherit; cursor: pointer; }
+.lmb-lamp i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: 0 0 12px var(--c); }
+.lmb-lamp small { opacity: .7; font-size: 11px; }
+.lmb-lamp.on { border-color: var(--c); }
+.lmb-lamp.locked { opacity: .45; cursor: default; }
+.lmb-lamp.locked i { filter: grayscale(1); box-shadow: none; }
+.lmb-bests { font-size: 13px; color: var(--gold); }
+
+@media (max-width: 640px) {
+  .lmb-row { grid-template-columns: 14px 1fr 44px 34px; }
+  .lmb-row em { display: none; }
+}

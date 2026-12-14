@@ -1,0 +1,101 @@
+/* Lumen builds: legendary adaptations, tags, set bonuses, the relic pulse and its label. */
+.r-legendary { color: #ff9ee0; }
+.lm-relic.rx-legend {
+  background: linear-gradient(135deg, #ff9ee01f, #9ad8ff14 55%, #ffd36e1a);
+  box-shadow: inset 0 0 0 1px #ff9ee055, 0 0 28px #ff9ee022;
+}
+.lm-relic.rx-opens { box-shadow: inset 0 0 0 1px #ffd36e88, 0 0 22px #ffd36e2a; }
+.rx-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.rx-tag {
+  font: 700 10.5px/1 var(--mono, monospace);
+  font-style: normal;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--foam2, #cfe);
+  border: 1px solid var(--hair, #ffffff22);
+  background: #04142466;
+}
+.rx-tag.on { color: #1d1520; background: var(--gold, #ffd36e); border-color: transparent; }
+.lm-relic .rx-syn { color: var(--gold, #ffd36e); font-size: 12px; line-height: 1.35; }
+
+/* the bar during a fight and on the map */
+.lm-relicbar [data-relic] { cursor: help; transition: box-shadow .2s, border-color .2s; }
+.lm-relicbar [data-relic]:focus-visible { outline: 2px solid var(--gold, #ffd36e); outline-offset: 1px; }
+.lm-relicbar .rx-set { border-color: #ffd36e88; box-shadow: inset 0 0 6px #ffd36e44; }
+.lm-relicbar .r-legendary { border-color: #ff9ee088; }
+.lm-relicbar .rx-fire { animation: rx-fire .9s ease-out; border-color: currentColor; background: color-mix(in srgb, currentColor 30%, #041424); }
+.lm-relicbar .rx-sets {
+  font: 700 10px/1 var(--mono, monospace);
+  font-style: normal;
+  align-self: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: #1d1520;
+  background: var(--gold, #ffd36e);
+  white-space: nowrap;
+}
+@keyframes rx-fire {
+  0% { scale: 1; filter: brightness(1); }
+  25% { scale: 1.35; filter: brightness(1.9) drop-shadow(0 0 6px currentColor); }
+  100% { scale: 1; filter: brightness(1); }
+}
+
+/* the labels that float up from the bar */
+.rx-pops {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  transform: translateY(-100%);
+}
+.rx-pops.free { left: 50%; top: 30%; transform: translateX(-50%); align-items: center; }
+.rx-pop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  background: #031426e6;
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  font: 700 12.5px 'Red Hat Text', sans-serif;
+  animation: rx-pop 1.7s ease forwards;
+  animation-delay: calc(var(--i, 0) * 90ms);
+  opacity: 0;
+}
+.rx-pop span { color: var(--foam, #eff); }
+.rx-pop .lm-ico { width: 15px; height: 15px; }
+.rx-pop.set { border-color: var(--gold, #ffd36e); }
+.rx-pop.set span { color: var(--gold, #ffd36e); }
+.rx-pop.bad span { color: #ff9a9a; }
+@keyframes rx-pop {
+  0% { opacity: 0; translate: 0 8px; }
+  12% { opacity: 1; translate: 0 0; }
+  75% { opacity: 1; }
+  100% { opacity: 0; translate: 0 -14px; }
+}
+
+/* guardian pick and pause */
+.rx-pickbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.rx-reroll kbd { margin-left: 8px; }
+.rx-buildsum {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #ffd36e44;
+  color: var(--foam2, #cfe);
+  font-size: 13px;
+}
+.rx-buildsum b { color: var(--gold, #ffd36e); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-relicbar .rx-fire { animation: none; box-shadow: 0 0 0 2px currentColor; }
+  .rx-pop { animation: rx-pop-still 1.7s linear forwards; }
+  @keyframes rx-pop-still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+}

@@ -1,0 +1,106 @@
+/* Creature intents: the next move as a badge over the creature, and its counter on the plate. */
+.lx-badge {
+  position: fixed;
+  top: max(72px, 9.5vh);
+  right: calc(var(--hud-side, 24px) + var(--hud-width, 300px) + 14px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  padding: 7px 12px 6px;
+  border-radius: 14px;
+  border: 1px solid #bef3ff55;
+  background: linear-gradient(180deg, #0a2a44e6, #041526e6);
+  box-shadow: 0 8px 20px #01081466, inset 0 1px #e3feff2b;
+  color: #dff7ff;
+  text-shadow: 0 1px 4px #010613;
+  pointer-events: none;
+  animation: lx-in .32s cubic-bezier(.2,.9,.3,1.3);
+}
+.lx-badge.float {
+  right: auto;
+  translate: -50% calc(-100% - clamp(46px, 9vh, 96px));
+  transition: left .12s linear, top .12s linear;
+}
+.lx-badge.float::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: #041526;
+  border: solid #bef3ff55;
+  border-width: 0 1px 1px 0;
+}
+.lx-face {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lx-face .lm-ico { width: 24px; height: 24px; filter: drop-shadow(0 0 6px currentColor); }
+.lx-face b { font: 800 24px/1 var(--display, sans-serif); }
+.lx-turns { font: 650 11px/1 var(--mono, monospace); opacity: .8; }
+.lx-name { font: 700 11px/1.2 'Red Hat Text', sans-serif; letter-spacing: .06em; text-transform: uppercase; opacity: .9; }
+.lx-badge.danger { border-color: #ff8b9a99; color: #ffd0d6; }
+.lx-badge.danger .lx-face { color: #ff9aab; }
+.lx-badge.big { border-color: #ff5d74; box-shadow: 0 0 22px #ff5d7455, inset 0 1px #ffe3e72b; }
+.lx-badge.big .lx-face b { font-size: 30px; }
+.lx-badge.countered { border-color: var(--ice, #9ffcef); color: var(--ice, #9ffcef); }
+.lx-badge.countered .lx-face { color: var(--ice, #9ffcef); opacity: .45; text-decoration: line-through; }
+.lx-stamp {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  rotate: -9deg;
+  padding: 2px 8px;
+  border: 2px solid var(--ice, #9ffcef);
+  border-radius: 6px;
+  background: #031326e0;
+  color: var(--ice, #9ffcef);
+  font: 900 14px/1.1 var(--display, sans-serif);
+  font-style: normal;
+  white-space: nowrap;
+  text-transform: uppercase;
+  animation: lx-stamp .28s cubic-bezier(.2,.9,.3,1.4);
+}
+.lx-stamp.meh { border-color: var(--gold, #ffd36e); color: var(--gold, #ffd36e); }
+/* Timeout: the fuse burns down while you think. */
+.lx-fuse {
+  width: 100%;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: #ff9aab;
+  transform-origin: left;
+  animation: lx-fuse var(--lx-t, 6s) linear var(--lx-d, 0ms) forwards;
+}
+.lm-plate .lx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  font: 650 12px/1.3 'Red Hat Text', sans-serif;
+  color: #e4f8ff;
+  animation: lm-prompt .3s ease-out;
+}
+.lx-row > b { display: flex; align-items: center; gap: 5px; color: #ffc2cb; }
+.lx-row > b .lm-ico { width: 15px; height: 15px; }
+.lx-row > small { opacity: .82; }
+.lx-chips { display: flex; gap: 5px; width: 100%; }
+.lx-chip { padding: 1px 7px; border-radius: 9px; font-size: 11px; border: 1px solid currentColor; }
+.lx-chip.shield { color: var(--ice, #9ffcef); }
+.lx-chip.hex { color: #c9b8ff; }
+@keyframes lx-in { from { opacity: 0; scale: .7; } }
+@keyframes lx-stamp { from { opacity: 0; scale: 1.8; } }
+@keyframes lx-fuse { to { transform: scaleX(0); background: #ff5d74; } }
+@media (prefers-reduced-motion: reduce) {
+  .lx-badge, .lx-stamp, .lm-plate .lx-row { animation: none; }
+  .lx-badge.float { transition: none; }
+  .lx-fuse { animation: none; opacity: .6; }
+}

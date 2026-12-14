@@ -17,7 +17,7 @@ function fixture(extraFiles = []) {
   });
   for (const file of ['c.js', 'c-dive.js', ...extraFiles, 'world.js', 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js',
     'js/35-run.js', 'js/42-learn.js', 'js/57-pace.js', 'js/58-relay.js',
-    'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/65-lumen.js']) {
+    'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/64-lumen-intents.js', 'js/64-lumen-relics.js', 'js/65-lumen.js']) {
     const filename = path.join(__dirname, '..', 'static', file);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
   }

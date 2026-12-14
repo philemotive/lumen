@@ -1,0 +1,144 @@
+/* Lumen event rooms (static/js/64-lumen-events.js): trial, altar, vault, rapids, castaway */
+#view-lumen {
+  --ev-trial: #ffcf7a;
+  --ev-altar: #ff6f8e;
+  --ev-vault: #8fe3a2;
+  --ev-rapids: #6fc8ff;
+  --ev-castaway: #e8d9b8;
+}
+
+/* the map: each event wears its own colour, the open ones breathe */
+.lm-room.t-trial { color: var(--ev-trial); border-color: color-mix(in srgb, var(--ev-trial) 55%, transparent); }
+.lm-room.t-altar {
+  color: var(--ev-altar);
+  border-color: color-mix(in srgb, var(--ev-altar) 55%, transparent);
+  background: radial-gradient(circle at 50% 70%, #4a0f26, #12081a);
+}
+.lm-room.t-vault { color: var(--ev-vault); border-color: color-mix(in srgb, var(--ev-vault) 45%, transparent); border-style: double; border-width: 3px; }
+.lm-room.t-rapids {
+  color: var(--ev-rapids);
+  border-color: color-mix(in srgb, var(--ev-rapids) 55%, transparent);
+  background: repeating-linear-gradient(160deg, #0a2a48 0 8px, #06182c 8px 16px);
+}
+.lm-room.t-castaway { color: var(--ev-castaway); border-color: color-mix(in srgb, var(--ev-castaway) 45%, transparent); }
+.lm-room.ev-open:not(.here) { animation: lm-ev-breathe 2.8s ease-in-out infinite; }
+.lm-room.t-vault.keyed {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px #ffd36e33, 0 0 28px #ffd36e66;
+}
+.lm-room.t-vault.keyed::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+}
+@keyframes lm-ev-breathe {
+  50% { box-shadow: 0 0 24px color-mix(in srgb, currentColor 40%, transparent); }
+}
+.lm-legend .t-trial { color: var(--ev-trial); }
+.lm-legend .t-altar { color: var(--ev-altar); }
+.lm-legend .t-vault { color: var(--ev-vault); }
+.lm-legend .t-rapids { color: var(--ev-rapids); }
+.lm-legend .t-castaway { color: var(--ev-castaway); }
+
+/* the hud: keys and curses */
+.lm-ev-keys { color: var(--gold); }
+.lm-ev-curse {
+  color: var(--ev-altar);
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: #ff6f8e1a;
+  border: 1px solid #ff6f8e55;
+}
+
+/* the sheets */
+.lm-s-ev .lm-card { position: relative; }
+.lm-s-ev .lm-micro .lm-ico { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.lm-s-ev.ev-trial .lm-card { border-color: #ffcf7a55; }
+.lm-s-ev.ev-altar .lm-card { border-color: #ff6f8e55; background: linear-gradient(180deg, #2a0a1cf0, #0c0614f2); }
+.lm-s-ev.ev-vault .lm-card { border-color: #8fe3a255; }
+.lm-s-ev.ev-rapids .lm-card { border-color: #6fc8ff55; }
+.lm-s-ev.ev-castaway .lm-card { border-color: #e8d9b855; }
+.lm-s-ev.ev-trial.won .lm-card { box-shadow: 0 40px 120px #000a, 0 0 60px #ffcf7a44; }
+
+.lm-ev-pips { display: flex; gap: 6px; align-items: center; }
+.lm-ev-pips i { width: 22px; height: 6px; border-radius: 3px; background: #ffffff22; }
+.lm-ev-pips i.done { background: var(--ev-trial); }
+.lm-ev-pips i.now { background: #ffffff88; }
+.lm-ev-pips b { margin-left: 10px; font: 600 12px var(--mono); color: var(--foam2); }
+.lm-ev-q h2 { font-size: clamp(24px, 2.6vw, 34px); }
+.lm-ev-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: #ffffff14;
+  overflow: hidden;
+}
+.lm-ev-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff9a6f, var(--ev-trial));
+  transform-origin: left;
+  animation: lm-ev-sand linear forwards;
+}
+.lm-ev-bar.late i { background: #ff6f8e; }
+.lm-s-ev.ev-trial:has(.lm-ev-result) .lm-ev-bar i { animation-play-state: paused; }
+@keyframes lm-ev-sand { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.lm-ev-typed {
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--hair, #ffffff22);
+  background: #00000033;
+  font: 600 clamp(20px, 2.2vw, 28px) var(--mono);
+  color: var(--foam);
+  white-space: pre-wrap;
+}
+.lm-ev-typed .caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--ev-trial);
+  animation: lm-ev-blink 1s steps(1) infinite;
+}
+.lm-ev-typed.ok { border-color: #8fe3a2aa; }
+.lm-ev-typed.bad { border-color: #ff6f8eaa; }
+.lm-ev-typed.ok .caret, .lm-ev-typed.bad .caret { display: none; }
+@keyframes lm-ev-blink { 50% { opacity: 0; } }
+.lm-ev-result { font-weight: 600; }
+.lm-ev-result.ok { color: #8fe3a2; }
+.lm-ev-result.bad { color: #ffb0c0; }
+.lm-ev-result code { color: var(--gold); font: 600 1.1em var(--mono); margin-left: 4px; }
+
+.lm-ev-deals .lm-ev-deal { flex-direction: column; align-items: stretch; gap: 12px; color: var(--foam); }
+.lm-ev-deal kbd { align-self: flex-start; }
+.lm-ev-cursed, .lm-ev-gift { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; }
+.lm-ev-cursed > :not(.lm-ico), .lm-ev-gift > :not(.lm-ico) { grid-column: 2; }
+.lm-ev-cursed .lm-ico, .lm-ev-gift .lm-ico { grid-row: span 3; width: 28px; height: 28px; }
+.lm-ev-cursed { color: var(--ev-altar); padding-bottom: 10px; border-bottom: 1px dashed #ff6f8e55; }
+.lm-ev-cursed b { color: var(--ev-altar); }
+.lm-ev-gift { color: var(--gold); }
+
+.lm-ev-log {
+  margin: 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--ev-castaway);
+  background: #e8d9b80d;
+  border-radius: 0 14px 14px 0;
+  font-style: italic;
+  color: var(--foam);
+}
+.lm-ev-log p { margin: 0 0 6px; }
+.lm-ev-cmd span { font-family: var(--mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-room.ev-open:not(.here) { animation: none; }
+  .lm-ev-bar i { animation-timing-function: steps(10, end); }
+  .lm-ev-typed .caret { animation: none; }
+}
