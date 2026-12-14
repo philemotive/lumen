@@ -27,6 +27,16 @@ The [October 2026 PC and console rankings](https://newzoo.com/articles/october-2
 
 Room health can stop falling when the remaining questions still need an answer. Tidebreak always pays its pearl on contact, even in that case. Copying, guided answers and corrections cannot trigger it. Early independent practice can build a combo, with the same limits on daily credit and skill XP as before. In a six-answer room with a fresh combo and no Angler fang, six clean answers add two pearls, or four with two winning bets. The effect on store purchases over many dives still needs playtesting.
 
+## Learning through play
+
+The combat choice happens after Lumen applies subject coverage, cooldowns and scheduled reviews. A required rematch or guardian step still takes priority. With a single eligible card, Brace and Hunt share that target. The save keeps the offered cards and the chosen tactic. A wrong answer while braced still records the miss. A guided Hunt earns no bonus.
+
+The [mission bank](../static/js/64-lumen-missions.js) contains 41 simulated tasks with 108 steps. A task may change a command’s arguments. For example, a player who studied `git add notes.txt` must select the approved file `cargo.csv` while keeping a draft out of the commit. The game checks a set of accepted spellings and displays a scripted result. Hunts and personal rechecks can borrow a situation only when its answer matches the studied command.
+
+The [personal check](../static/js/64-lumen-coach.js) prioritizes unresolved mistakes, hints and difficult cards. It separates attempts with other skills, avoiding prompts with the same answer. A single skill gets one practice turn. The report distinguishes first attempts, later recoveries and skills to revisit. These results belong to practice. The shared scheduler still requires its own delayed review.
+
+The first successful multi-step mission without help or clean second pass each day opens an optional guardian shortcut. The player trades the chance to explore and collect more gear for an earlier eight-answer battle. The tests cover the saved choice, reward limits and starting the fight. Whether players retain more on a later day still needs playtesting.
+
 ## Learning rationale
 
 Repeated retrieval improved delayed vocabulary recall in [Karpicke and Roediger (2008)](https://pubmed.ncbi.nlm.nih.gov/18276894/). Lumen uses a guided introduction followed by attempts from memory. In a discovery, the second lap hides the answer and supplies the next letter after a mistake. Both laps are ungraded.

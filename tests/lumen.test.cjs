@@ -25,13 +25,14 @@ function fixture(hero = {}, seed = 7) {
   vm.runInContext('Math.random = random; Date.now = performance.now', ctx);
   for (const file of ['vim.js', 'linux.js', 'c.js', 'c-dive.js', 'git.js', 'tmux.js', 'net.js', 'path.js',
     'world.js', 'concepts.js', 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
-    'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js', 'js/65-lumen.js']) {
+    'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js',
+    'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/64-lumen-coach.js', 'js/64-lumen-training.js', 'js/65-lumen.js']) {
     const filename = path.join(__dirname, '..', 'static', file);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
   }
   const game = vm.runInContext(`
     buildDecks();
-    ({ Lumen, C: gmState(), gmCard, gmDayRec, gmDayMax, gmCardFix, gmReady, gmNextNew, gmOpenCards,
+    ({ Lumen, LumenTraining, LumenCoach, gmDiveCard, C: gmState(), gmCard, gmDayRec, gmDayMax, gmCardFix, gmReady, gmNextNew, gmOpenCards,
       gmNewRoom, gmTimeRec, gmDueCount, gmRunAddCards, gmGrade, gmLrnOf, gmPaceLog,
       cards: GM_DECKS.flatMap(gmPath), decks: GM_DECKS })
   `, ctx);
@@ -63,6 +64,7 @@ function fixture(hero = {}, seed = 7) {
     return state().run;
   }
   function answer() {
+    if (state().Q?.phase === 'choose') press('ArrowLeft');
     const { Q } = state();
     const phase = Q.phase;
     type(Q.text);
@@ -173,7 +175,132 @@ test('A scheduled question wins over a shoal theme after subject coverage', () =
   }
   g.C.mem['n:i'] = { s: 2, t: Date.UTC(2026, 7, 28), n: 5, l: 0 };
   g.answer();
+  assert.equal(run.foe.choice.brace.id, 'n:i');
+  assert.equal(run.foe.choice.hunt.id, 'n:i');
+  g.press('ArrowRight');
   assert.equal(g.state().Q.c.id, 'n:i');
+});
+
+test('A saved tactic keeps its targets, blocks a bite once and never shields the grade', () => {
+  const g = fixture(), run = g.resume(['w:hostname', 'l:pwd', 'n:i']);
+  g.answer();
+  assert.equal(g.state().Q.phase, 'choose');
+  assert.notEqual(run.foe.choice.brace.id, run.foe.choice.hunt.id);
+  const h = g.reload();
+  h.press('Enter');
+  const saved = h.state().run;
+  assert.equal(h.state().Q.phase, 'choose');
+  assert.equal(JSON.stringify(saved.foe.choice), JSON.stringify(run.foe.choice));
+  assert.equal(h.gmDayRec().q, 1);
+  h.press('ArrowLeft');
+  const id = run.foe.choice.brace.id;
+  assert.equal(h.state().Q.c.id, id);
+  h.C.lumen.training = { checked: { [id]: 1 } };
+  saved.stats.recovered = { [id]: true };
+  h.type('oops');
+  h.press('Enter', { shiftKey: true });
+  assert.equal(h.state().Q.phase, 'wrong');
+  assert.equal(saved.light, 12);
+  assert.equal(saved.stats.bets, undefined);
+  assert.equal(saved.stats.missed, 1);
+  assert.equal(saved.combo, 0);
+  assert.equal(saved.stats.recovered[id], undefined);
+  assert.equal(h.C.lumen.training.checked[id], undefined);
+  assert.equal(saved.foe.tactic, undefined);
+  assert.equal(h.gmDayRec().q, 2);
+  h.press('Enter');
+  h.answer();
+  assert.equal(h.gmDayRec().q, 2);
+  assert.equal(h.state().Q.phase, 'ask');
+});
+
+test('Hunt puts a due skill in context, keeps a valid alternative and pays only once', () => {
+  const g = fixture(), id = 'l:pwd';
+  g.C.mem = { [id]: { s: 2, d: 5, l: 0, t: Date.UTC(2026, 7, 28), n: 5 } };
+  const run = g.resume(['w:hostname', id]);
+  run.light = 5;
+  run.foe.surged = true;
+  g.answer();
+  g.press('ArrowRight');
+  const { Q } = g.state();
+  assert.equal(Q.situation.id, id);
+  assert.equal(Q.situation.answer, 'pwd');
+  assert.notEqual(Q.c.desc, Q.situation.prompt);
+  const h = g.reload();
+  h.press('Enter');
+  assert.equal(h.state().Q.situation.prompt, Q.situation.prompt);
+  h.type('pwd -P');
+  h.press('Enter');
+  assert.equal(h.state().Q.phase, 'done');
+  assert.equal(h.state().run.light, 7);
+  assert.equal(h.state().run.foe.tactic, undefined);
+  const after = h.reload();
+  after.press('Enter');
+  after.advance(1200);
+  assert.equal(after.state().run.light, 7);
+  assert.equal(after.gmDayRec().q, 2);
+});
+
+test('A recall check resumes between attempts and gives no grades or changes to a saved fight', () => {
+  const g = fixture(), ids = ['w:hostname', 'l:pwd', 'n:i', 't:tmux'];
+  const run = g.resume(ids);
+  run.stats.miss = ['n:i'];
+  const schedule = g => JSON.stringify([g.C.mem, g.C.lastQ, g.C.qn, g.gmDayRec().q,
+    g.C.intro, g.C.lumen.run.foe, g.C.lumen.run.light, g.C.lumen.run.picks]);
+  const before = schedule(g);
+  const plan = g => g.LumenTraining.plan(ids.map(id => g.gmDiveCard(g.gmCard(id))), g.C, 7, g.gmReady);
+  const practice = plan(g);
+  assert.ok(practice.relevant(practice.routes[0]));
+  const round = { coach: practice.coach, history: [] };
+  assert.equal(g.LumenCoach.current(round.coach).card.id, 'n:i');
+  round.history.push(g.LumenCoach.answer(round.coach, false));
+  g.LumenTraining.checkpoint(g.C.lumen, round);
+  const h = g.reload(), S = h.C.lumen, resumed = plan(h).resume;
+  assert.equal(resumed.coach.index, 1);
+  assert.equal(resumed.coach.total, 8);
+  assert.notEqual(h.LumenCoach.current(resumed.coach).card.id, 'n:i');
+  while (resumed.history.length < resumed.coach.total) {
+    resumed.history.push(h.LumenCoach.answer(resumed.coach, true));
+  }
+  const prize = h.LumenTraining.finish(S, resumed, 7);
+  assert.equal(prize.clean, 4);
+  assert.equal(h.LumenCoach.summary(resumed.coach).recovered, 1);
+  assert.equal(S.training.checked['n:i'], 7);
+  assert.equal(S.training.draft, undefined);
+  assert.equal(S.run.map.shortcut, true);
+  assert.equal(S.run.sonar, 1);
+  assert.equal(h.LumenTraining.finish(S, resumed, 7), undefined);
+  assert.equal(schedule(h), before);
+  assert.equal(S.run.stats.recovered, undefined);
+});
+
+test('A multi-step mission banks one optional guardian shortcut, and preserves the full fight', () => {
+  const g = fixture(), { C, LumenTraining: training } = g;
+  const cards = g.gmNextNew(6).map(g.gmDiveCard);
+  const job = training.plan(cards, C, 33, g.gmReady).routes.find(job => job.id === 'terminals');
+  const S = C.lumen ||= {};
+  const solve = mark => training.finish(S, { job, history: [mark, 'clean'] }, 33);
+  assert.equal(solve('helped').won, false);
+  assert.equal(solve('miss').shortcut, false);
+  assert.equal(S.training.banked, undefined);
+  assert.equal(solve('clean').shortcut, true);
+  assert.equal(solve('clean').earned, false);
+  assert.equal(S.training.banked, 1);
+  assert.equal(C.intro.length, 0);
+  g.press('Enter');
+  const R = g.state().run;
+  assert.equal(R.sonar, 1);
+  assert.equal(R.map.shortcut, true);
+  assert.equal(S.training.shortcut, undefined);
+  const start = R.map.at;
+  g.press('g');
+  assert.equal(R.map.at, start);
+  assert.equal(R.map.rooms[R.map.cur].t, 'boss');
+  assert.equal(R.stats.rooms, 0);
+  g.press('Enter');
+  assert.equal(R.foe.boss, true);
+  assert.equal(R.foe.answers.length, 0);
+  assert.equal(g.gmDayRec().q, 0);
 });
 
 test('A lantern with no additional clue costs no light or recall credit', () => {

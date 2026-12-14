@@ -143,6 +143,7 @@ const Lumen = (() => {
 
   /* ------------------------------------------------------------------ state */
   let root, ui, stage, canvas, mode = 'lobby', Q = null, busy = false, overlay = null, overAt = 0;
+  let training, returnMode;
   let notesOpen = true;
   // Leaving the stage invalidates pending transitions. The save owns
   // unfinished strikes, so an old animation can never advance a new fight.
@@ -210,6 +211,15 @@ const Lumen = (() => {
       }
     }
     return false;
+  }
+  // When the player typed a different real command, explain that distinction
+  // while the mistake is still on screen. Values in C need their own snippet.
+  function confusedWith(c, typed) {
+    if (!typed?.trim() || c.deck === 'c') return '';
+    const text = norm(typed);
+    const other = DECKS[c.deck].cards.find(x => x.id !== c.id && !x.own &&
+      (c.deck !== 'nvim' || c.ctx === x.ctx) && spellings(x).some(k => norm(k) === text));
+    return other ? 'You used ' + text + ' — ' + other.desc : '';
   }
   // a card you have never answered is taught first (shown, typed once), never asked blind
   const unseen = (c) => !gmMem(c.id) && !gmLrnOf(c.id);
@@ -298,6 +308,15 @@ const Lumen = (() => {
     if (cur('mixed') && R.lastDeck) {
       const other = cand.filter((c) => c.deck !== R.lastDeck);
       if (other.length) cand = other;
+    }
+    // Fork only where the scheduler would otherwise make a weighted pick.
+    // A choice isn't an attempt, and can't replace a forced encounter.
+    if (foe === R.foe && foe.subjects.length > 1 && !foe.tacticUsed) {
+      const choice = LumenTactics.offer(foe, cand, { needsTeach, ready: gmReady, memory: gmMem });
+      if (choice) {
+        foe.choice = choice;
+        return null;
+      }
     }
     const deck = foe?.deck;
     const i = gmPickW(cand, (c) => gmCardWeight(c) * (deck && c.deck === deck ? 2.4 : 1) + 0.0001);
@@ -789,6 +808,11 @@ const Lumen = (() => {
   }
 
   /* ------------------------------------------------------------------ the run */
+  function starterCards(cards) {
+    const C = gmState(), waiting = C.pending.map(gmCard).filter(c => valid(c) && !C.intro.includes(c.id));
+    return gmDayBlock() ? [] : waiting.concat(gmNextNew(GM_DECKS.length).filter(valid).slice(0, gmNewRoom()))
+      .slice(0, Math.min(gmDayStartLeft(), GM_DECKS.length - cards));
+  }
   function start() {
     const S = L();
     if (run()) return resume();
@@ -796,9 +820,7 @@ const Lumen = (() => {
     if (!DIVERS[dv][3]()) return flashText('That diver still sleeps. Use ← or → to choose another.');
     const n = pool().length;
     if (n < 3) {
-      const C = gmState(), waiting = C.pending.map(gmCard).filter(c => valid(c) && !C.intro.includes(c.id));
-      const first = gmDayBlock() ? [] : waiting.concat(gmNextNew(GM_DECKS.length).filter(valid).slice(0, gmNewRoom()))
-        .slice(0, Math.min(gmDayStartLeft(), GM_DECKS.length - n));
+      const first = starterCards(n);
       if (n + first.length < 3) {
         toast('A dive needs 3 active commands. Resume paused cards or come back when new cards open.');
         return;
@@ -812,6 +834,10 @@ const Lumen = (() => {
     S.run = { floor: 1, light: max, max, pearls: 0, sonar: gear('kit') ? 2 : 0, relics: [], combo: 0, best: 0, picks: 0, recent: [], revenge: [], cleared: 0, seed: Date.now() % 100000,
       stats: { clean: 0, helped: 0, missed: 0, surge: 0, rooms: 0, kills: 0, learned: [], miss: [], cards: 0 }, charm: gear('moon') };
     Object.assign(S.run, { diver: dv, current: currentId(), rested, rested0: rested });
+    if (S.training?.banked) {
+      S.run.sonar += S.training.banked;
+      S.training.banked = 0;
+    }
     if (gear('lamp')) gain(rollRelic(null));
     if (S.boon && S.boon !== 'light') gain(S.boon);
     S.boon = null;
@@ -827,6 +853,10 @@ const Lumen = (() => {
   function newFloor(first) {
     const R = run();
     R.map = genMap(R);
+    if (L().training?.shortcut) {
+      R.map.shortcut = true;
+      delete L().training.shortcut;
+    }
     R.lastRoom = null;
     R.cleared = 0;
     R.foe = null;
@@ -995,8 +1025,8 @@ const Lumen = (() => {
   }
   const room = (M, k) => M.rooms[k];
   const nbOf = (M, r) => DIRS.map(([dx, dy]) => M.rooms[mk(r.x + dx, r.y + dy)]).filter((o) => o && !o.hidden);
-  const reach = (M, r) => !!r && !r.hidden && (r.v || nbOf(M, r).some((o) => o.v));
-  const seen = (M, r) => !!r && (!r.hidden || has('eye')) && (r.v || nbOf(M, r).some((o) => o.v) || has('eye') || gear('chart'));
+  const reach = (M, r) => !!r && !r.hidden && (r.v || (M.shortcut && r.t === 'boss') || nbOf(M, r).some(o => o.v));
+  const seen = (M, r) => !!r && (reach(M, r) || has('eye') || (!r.hidden && gear('chart')));
   function goRoom(key) {
     const R = run(),
       M = R.map,
@@ -1229,7 +1259,16 @@ const Lumen = (() => {
     toLobby();
     toast('Your dive is saved. Resume a paused card to continue.');
   }
-  // a question. resumed: the same card again after a reload or a pause (no free skips)
+  function chooseTactic(kind) {
+    const foe = run()?.foe;
+    if (busy || overlay || Q?.phase !== 'choose' || !foe?.choice) return;
+    const card = LumenTactics.choose(foe, kind, pool());
+    if (!card) delete foe.choice;
+    root?.focus({ preventScroll: true });
+    snd.move();
+    ask(card);
+  }
+  // Resume the same card after reloading or pausing.
   function ask(c, resumed) {
     const R = run(),
       foe = R.foe;
@@ -1239,9 +1278,19 @@ const Lumen = (() => {
     foe.subjects = subjectsOf(all);
     // An old save may refer to a workflow step that has since been paused.
     if (foe.chain?.slice(foe.phase).some(id => !all.some(card => card.id === id))) foe.chain = null;
+    if (foe.choice && !Object.values(foe.choice).every(option => all.some(card => card.id === option.id))) delete foe.choice;
     const current = c || all.find(card => card.id === foe.q?.id);
-    c = gmDiveCard(valid(current) ? current : nextCard(foe, all));
+    c = valid(current) ? current : foe.choice ? null : nextCard(foe, all);
+    if (foe.choice) {
+      Q = { phase: 'choose' };
+      busy = false;
+      save();
+      paint();
+      return;
+    }
+    c = gmDiveCard(c);
     if (!c) return noCards();
+    if (foe.tactic && foe.tactic.id !== c.id) delete foe.tactic;
     const fresh = !resumed || foe.q?.fresh || foe.q?.id !== c.id;
     const phase = needsTeach(c) ? 'teach' : foe.q && foe.q.id === c.id && foe.q.phase === 'retype' ? 'retype' : 'ask';
     const rd = gmReady(c), m = gmMem(c.id), saved = fresh ? null : foe.q;
@@ -1252,6 +1301,16 @@ const Lumen = (() => {
       due: rd >= 1 && !!m && !m.lrn, practice: !!m && rd < 1 };
     Q.notes = learningNotes(c);
     Q.clues = lanternLines(c, Q.notes);
+    // A hunt can ask for the same skill in a new situation. Keep the
+    // original card and answer, including its existing review deadline.
+    if (foe.tactic?.kind === 'hunt' && m && phase === 'ask') {
+      const step = LumenMissions.situation(all, c.id, Q.text, R.stats.rooms);
+      if (step) {
+        Q.situation = step;
+        Q.notes = null;
+        Q.clues = step.hint && !solutionPattern(c).test(step.hint) ? [step.hint] : [];
+      }
+    }
     R.backId = null;
     foe.q = { id: c.id, phase, shown, lantern: Q.lantern, back: Q.back };
     if (fresh) remember(c);
@@ -1324,14 +1383,17 @@ const Lumen = (() => {
       flashText('Enter again to reveal · counts as a miss' + (R.floor >= 3 && R.light > 1 ? ' · −1 light' : ''));
       return;
     }
-    sure = !!sure && !Q.lantern;
-    const ok = correct(c, typed);
+    sure = !!sure && !Q.lantern && foe.tactic?.kind !== 'brace';
+    const ok = correct(c, typed) || !!(Q.situation && LumenMissions.correct(Q.situation, typed));
+    const tactic = foe.tactic && LumenTactics.resolve(foe, c.id, ok ? Q.lantern ? 'helped' : 'clean' : 'wrong', R);
     R.stats.cards++;
     Q.sure = !!sure;
     if (sure) R.stats.bets = (R.stats.bets || 0) + 1;
     if (ok) {
       const helped = Q.lantern;
       const charged = canBreak(R);
+      if (tactic?.light) heal(tactic.light);
+      if (tactic?.pearls) pearls(tactic.pearls);
       // a surge: recalled AND typed fast, measured from the moment the task appeared
       const ms = performance.now() - Q.tShown;
       const surge = !helped && ms <= (1200 + 150 * typed.length) * (has('slack') ? 1.25 : 1);
@@ -1409,6 +1471,10 @@ const Lumen = (() => {
       paint();
       const power = helped ? 0.8 : sure ? 1.4 : surge ? 1.25 : 1.1;
       const t = stage ? releaseStrike(power, helped ? '#ffd36e' : foe.color, sure, surge, charged) : 500;
+      if (tactic?.light || tactic?.pearls) {
+        const gain = tactic.light ? '+' + tactic.light + ' light' : '+1 pearl';
+        later(() => flashText('Hunt  ·  ' + gain, 'gold'), t - 60);
+      }
       if (sure && !charged) later(() => flashText('Bet won  +' + betBonus(), 'gold'), t - 60);
       const ann = !helped && [...ANNOUNCE].reverse().find(([n]) => R.combo === n);
       if (ann) {
@@ -1437,13 +1503,14 @@ const Lumen = (() => {
       snd.wrong();
       let dead = false;
       const bite = (foe.dmg + (foe.traits.includes('venom') ? 1 : 0)) * (sure ? 2 : 1) * (foe.move === 'mimic' && c.id === foe.mimicId ? 2 : 1);
-      const blocked = has('scales') && !foe.scalesUsed;
-      if (blocked) foe.scalesUsed = true;
-      else dead = hurt(bite);
+      const scales = !tactic?.block && has('scales') && !foe.scalesUsed;
+      if (scales) foe.scalesUsed = true;
+      else if (!tactic?.block) dead = hurt(bite);
       if (foe.traits.includes('regen')) foe.hp = Math.min(foe.max, foe.hp + 2);
       save();
       paint();
-      if (blocked) flashText('Mirror scales · no bite');
+      if (tactic?.block) flashText('Braced · bite blocked');
+      else if (scales) flashText('Mirror scales · no bite');
       else if (sure) flashText('Bet lost  ·  −' + biteCost(bite) + ' light', 'bad');
       tip('miss', 'Read it, then press Enter and recall it once more from memory to strike back.');
       if (dead) {
@@ -1457,6 +1524,7 @@ const Lumen = (() => {
     const R = run(),
       foe = R.foe,
       c = Q.c;
+    if (foe.tactic) LumenTactics.resolve(foe, c.id, 'reveal', R);
     R.combo = 0;
     grooveSet(1);
     R.stats.missed++;
@@ -1479,6 +1547,7 @@ const Lumen = (() => {
   function noteMiss(c) {
     const R = run();
     if (R.stats.recovered) delete R.stats.recovered[c.id];
+    if (L().training?.checked) delete L().training.checked[c.id];
     R.revenge = (R.revenge || []).filter((x) => x.id !== c.id).concat({ id: c.id, at: (R.picks || 0) + (cur('undertow') ? 2 : 3) + rand(2) });
     if (!R.stats.miss.includes(c.id)) R.stats.miss.push(c.id);
     // it comes back as an echo on a deeper floor
@@ -2415,6 +2484,7 @@ const Lumen = (() => {
     where.append(el('b', '', z.name), el('span', '', 'Floor ' + R.floor + '  ·  ' + depthOf(R).toLocaleString('en') + ' m'));
     left.append(where);
     if (mode === 'map') left.append(btn('My cards', () => openCodex(), 'lm-ghost small', 'book'));
+    if (mode === 'map') left.append(btn('Missions', openMissions, 'lm-ghost small lm-open-missions', 'anchor', 'M'));
     if (mode === 'fight' && Q) {
       if (typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const camera = btn('', () => stage?.camera?.(), 'lm-round lm-camera');
@@ -2426,7 +2496,7 @@ const Lumen = (() => {
         left.append(camera);
       }
       const reset = resetButton(resetAnswer);
-      reset.disabled = Q.phase === 'done';
+      reset.disabled = Q.phase === 'done' || Q.phase === 'choose';
       left.append(reset);
     }
     const mid = el('div', 'lm-hud-m');
@@ -2438,7 +2508,7 @@ const Lumen = (() => {
       progress.append(el('b', '', Math.min(answers.length, goal) + '/' + goal));
       for (const d of subjects) {
         const done = answers.includes(d);
-        const label = el('span', done ? 'done' : d === Q.c.deck ? 'current' : '', TOPIC[d]);
+        const label = el('span', done ? 'done' : d === Q.c?.deck ? 'current' : '', TOPIC[d]);
         label.style.setProperty('--ink', VO[DECK_V[d]][3]);
         progress.append(label);
       }
@@ -2614,8 +2684,13 @@ const Lumen = (() => {
     const keys = el('div', 'lm-keys');
     if (M.ping) keys.append(kb('1–9', 'scan'), kb('Tab', 'select'), kb('Enter', 'scan selection'), kb('Esc', 'cancel'));
     else keys.append(kb('hjkl / arrows', 'move'), kb('Enter', 'visit'));
+    if (M.shortcut && !M.ping) keys.append(kb('G', 'guardian shortcut'));
     box.append(legend, keys);
     main.append(box);
+    if (!M.ping) {
+      const feature = training.feature();
+      if (feature) main.append(feature);
+    }
     if (!M.ping && R.lastRoom?.name) {
       const last = R.lastRoom;
       const trophy = el('aside', 'lm-trophy');
@@ -2643,6 +2718,7 @@ const Lumen = (() => {
     if (!r) return;
     const moved = M.cur !== key;
     M.cur = key;
+    if (!ui) return;
     const b = $('.lm-room[data-k="' + key + '"]', ui);
     if (b) {
       ui.querySelectorAll('.lm-room.cur, .door.aim').forEach((e) => e.classList.remove('cur', 'aim'));
@@ -2664,7 +2740,10 @@ const Lumen = (() => {
       const t = el('b', '', here ? 'You are here' : known ? ROOM[r.t][0] : 'Unknown room');
       const trade = here && r.t === 'shop';
       info.append(ico(here ? 'lamp' : known ? ROOM[r.t][1] : 'q'), t);
-      info.append(el('span', '', here ? (trade ? 'Trade again' : 'Find the guardian to dive deeper') : known ? ROOM[r.t][2] + (r.d && r.t === 'fight' ? ' · cleared' : '') : 'A creature, or something else'));
+      const goal = M.shortcut ? 'Shortcut open · G selects the crown' : 'Find the guardian to dive deeper';
+      const detail = M.shortcut && r.t === 'boss' ? 'Shortcut · 8 recalls to descend' :
+        known ? ROOM[r.t][2] + (r.d && r.t === 'fight' ? ' · cleared' : '') : 'A creature, or something else';
+      info.append(el('span', '', here ? (trade ? 'Trade again' : goal) : detail));
       if (!here || trade) info.append(el('kbd', '', can ? 'Enter' : 'out of reach'));
       info.classList.toggle('ok', can && (!here || trade));
     }
@@ -2712,14 +2791,38 @@ const Lumen = (() => {
       line.classList.add('shake');
     }
   }
+  function tacticView(main, R, foe) {
+    const q = el('div', 'lm-q');
+    const same = foe.choice.brace.id === foe.choice.hunt.id;
+    q.append(micro('Once this room', 'lm-tag'), el('h2', '', same ? 'Choose your tactic' : 'Choose your next recall'));
+    main.append(q);
+    rivalPlate(main, foe);
+    const pair = el('div', 'lm-tactics');
+    for (const kind of ['brace', 'hunt']) {
+      const { deck, reason } = foe.choice[kind], shield = kind === 'brace';
+      const gain = R.light === R.max ? '1 pearl' : Math.min(2, R.max - R.light) + ' light';
+      const b = el('button', 'lm-tactic ' + kind);
+      b.type = 'button';
+      b.style.setProperty('--ink', VO[DECK_V[deck]][3]);
+      const label = micro(shield ? 'Brace' : 'Hunt');
+      label.prepend(ico(shield ? 'shield' : 'sonar'));
+      label.append(el('kbd', '', shield ? '←' : '→'));
+      b.append(label, el('b', '', TOPIC[deck] + ' · ' + reason),
+        el('span', '', shield ? 'Block a bite on a miss. No bet this turn.' : 'Recall unaided for +' + gain + '.'));
+      b.onclick = () => chooseTactic(kind);
+      pair.append(b);
+    }
+    main.append(pair, miniMap());
+  }
   function fightView(main) {
     const R = run(),
       foe = R.foe;
     if (!Q) return;
-    const c = Q.c,
-      v = DECK_V[c.deck] ?? 0;
     main.classList.add('lm-fightpage');
     main.dataset.phase = Q.phase;
+    if (Q.phase === 'choose') return tacticView(main, R, foe);
+    const c = Q.c,
+      v = DECK_V[c.deck] ?? 0;
     if (canBreak(R)) main.classList.add('lm-primed');
     if (foe.strike?.tide) {
       const award = el('div', 'lm-tide-award');
@@ -2743,7 +2846,15 @@ const Lumen = (() => {
     if (Q.phase !== 'teach') tag.append(starsEl(st));
     if (Q.back) tag.append(el('span', 'lm-new', 'back again'));
     q.append(tag);
-    questionEl(q, c);
+    if (Q.situation) {
+      q.append(el('h2', '', Q.situation.prompt));
+      if (Q.situation.context) q.append(el('pre', 'lm-snippet', Q.situation.context));
+    } else questionEl(q, c);
+    if (foe.tactic && !Q.lantern) {
+      const gain = R.light >= R.max ? '1 pearl' : Math.min(2, R.max - R.light) + ' light';
+      q.append(el('span', 'lm-tactic-bonus', foe.tactic.kind === 'brace' ?
+        'Braced · bite blocked on a miss · no bet' : 'Hunt · +' + gain + ' for an unaided recall'));
+    }
     if (Q.lantern && Q.phase === 'ask') {
       const lan = el('div', 'lm-lantern');
       lan.append(ico('lamp'));
@@ -2753,7 +2864,11 @@ const Lumen = (() => {
       q.append(lan);
     }
     main.append(q);
-    // the creature's plate
+    rivalPlate(main, foe);
+    answerView(main, R, foe, c);
+  }
+  function rivalPlate(main, foe) {
+    const R = run();
     const fp = el('div', 'lm-plate' + (foe.boss ? ' is-boss' : '') + (foe.echo ? ' is-echo' : ''));
     fp.style.setProperty('--ink', foe.color);
     const name = el('b', '', foe.name);
@@ -2804,7 +2919,8 @@ const Lumen = (() => {
       fp.append(tr);
     }
     main.append(fp);
-    // your answer
+  }
+  function answerView(main, R, foe, c) {
     const line = el('div', 'lm-line ' + Q.phase);
     const words = el('div', 'lm-words');
     if (Q.phase === 'ask') {
@@ -2832,7 +2948,10 @@ const Lumen = (() => {
       const ex = el('div', 'lm-explain');
       const why = !Q.quiz && !c.quiz && nameEl(c);
       if (why) ex.append(why);
-      if (c.w && c.w !== Q.notes?.use) ex.append(el('p', '', sent(c.w)));
+      const mixup = Q.typed && confusedWith(c, Q.typed);
+      if (mixup) ex.append(el('p', 'lm-mixup', mixup));
+      if (Q.situation) ex.append(el('p', '', Q.situation.result));
+      else if (c.w && c.w !== Q.notes?.use) ex.append(el('p', '', sent(c.w)));
       if (c.parts && c.parts.length) {
         const parts = el('div', 'lm-parts');
         for (const [k, what] of c.parts.slice(0, 3)) {
@@ -2871,7 +2990,7 @@ const Lumen = (() => {
       const strike = move('lm-strike', primed ? 'wave' : 'bolt', primed ? 'Tidebreak' : 'Strike', '', 'Enter', () => submit(false));
       strike.title = (primed ? 'Recall cleanly for a pearl.' : 'Strike with your answer.') +
         ' Enter twice on a blank line to reveal it and count a miss.';
-      if (!Q.lantern) {
+      if (!Q.lantern && foe.tactic?.kind !== 'brace') {
         const bet = move('lm-bet', 'spark', 'Bet +' + betBonus(), primed ? '+2 pearls · Bite ×2' : 'Bite ×2', '⇧ Enter', () => submit(true));
         bet.title = 'Risk a double bite for +' + betBonus() + ' damage' + (primed ? ' and two pearls.' : '.');
       }
@@ -3024,6 +3143,44 @@ const Lumen = (() => {
     const ks = Object.keys(RELICS).filter((k) => RELICS[k][3] !== 'common');
     return pick(ks);
   };
+  function openMissions() {
+    if (busy || overlay || mode === 'map' && run().map.ping) return;
+    sheet('missions', (card, close) => {
+      overlay.enter = training.board(card, close);
+    });
+  }
+  function setupTraining() {
+    // Practice has its own cursor. The dive, including an unfinished strike,
+    // remains intact even if the player launches a mission from the lobby.
+    return LumenTraining.mount({
+      ui, stage, btn, ico, micro, topic: topicOf, names: TOPIC, voice: DECK_V, labels: VO,
+      correct, text: txt, confusedWith, state: L, save, snd, later,
+      focus: () => root.focus({ preventScroll: true }),
+      cards() {
+        const cards = pool();
+        return cards.length || gmState().intro.length ? cards : starterCards(0);
+      },
+      start() {
+        session++;
+        if (mode !== 'training') returnMode = mode;
+        mode = root.dataset.mode = 'training';
+        overlay = null;
+        ui.scrollTop = 0;
+        if (run()) music(false);
+        else grooveStart('surf', false);
+      },
+      returnLabel: () => returnMode === 'map' ? 'Back to map' : 'Back to lobby',
+      exit(board) {
+        session++;
+        mode = returnMode;
+        if (mode === 'map') music(false);
+        else grooveStop();
+        paint();
+        root.focus({ preventScroll: true });
+        if (board) openMissions();
+      },
+    });
+  }
   function lobby(main) {
     const state = L(),
       R = run();
@@ -3031,7 +3188,11 @@ const Lumen = (() => {
     const due = all.filter(c => !unseen(c) && gmReady(c) >= 1).length,
       lrn = all.filter(c => gmLrnOf(c.id)).length;
     const block = gmDayBlock();
-    const next = !state.runs && !R ? 'Study a command, then type it from memory to strike. Cover every subject to clear the room.' :
+    const unresolved = (R?.stats.miss || []).filter(id => !R.stats.recovered?.[id] &&
+      all.some(c => c.id === id) && state.training?.checked?.[id] !== gmDayNow()).length;
+    const next = unresolved ? unresolved + (unresolved === 1 ? ' missed command needs' : ' missed commands need') +
+      ' another try. Open Missions for a short recall check.' :
+      !state.runs && !R ? 'Learn commands in the dive or try a short mission with a real task.' :
       block?.k === 'due' ? 'Review due cards to open new discoveries.' :
       block?.k === 'day' ? nextReview(all) || 'Today’s new cards are in. Keep practising or come back tomorrow.' :
       !all.length ? 'Start with guided practice across six subjects.' :
@@ -3043,9 +3204,9 @@ const Lumen = (() => {
     x.append(el('p', 'lm-copy', next));
     const row = el('div', 'lm-row');
     row.append(btn(R ? 'Continue  ·  ' + depthOf(R).toLocaleString('en') + ' m' : 'Dive', () => (R ? resume() : start()), 'lm-primary', 'down', 'Enter'));
+    row.append(btn('Missions', openMissions, 'lm-ghost lm-open-missions', 'anchor', 'M'));
     row.append(btn('My cards', () => openCodex(), 'lm-ghost', 'star'));
     row.append(btn('Gear', () => openGear(), 'lm-ghost', 'gear'));
-    row.append(btn('How it works', () => openHelp(), 'lm-ghost', 'book'));
     x.append(row);
     x.append(diverLine());
     main.append(x);
@@ -3227,7 +3388,9 @@ const Lumen = (() => {
         ['05', 'Read the creature', 'The dots count turns until a strike. A clean recall buys time on floors 1–3. Deeper, aim for a fast recall or use Bloom with ↓. Shift + Enter bets on your answer for extra damage and doubles the bite on a miss.'],
         ['06', 'Tidebreak', 'Every third clean recall releases Tidebreak and earns one pearl. A winning bet earns two instead. Angler fang shortens the streak to two. Study and hints preserve your streak. A miss resets it.'],
         ['07', 'Swim together', 'Clear a room without a miss or a hint and the creature swims beside you through the next fight. Watch it send light to your Tidebreak.'],
-        ['08', 'My cards', 'Open a card to check its memory level and examples. Stars on trading cards show rarity. Copies improve the finish.'],
+        ['08', 'Brace or hunt', 'When the arrows appear, ← blocks a bite on a wrong answer and disables betting. → rewards an unaided answer with up to two light, or a pearl if full. Your answer still counts as usual.'],
+        ['09', 'Missions', 'Press M in the lobby or on the map. Solve a multi-step mission unaided or get every second recall right to open a daily shortcut. Press G to select the guardian. Practice costs no light and leaves your review schedule alone.'],
+        ['10', 'My cards', 'Open a card to check its memory level and examples. Stars on trading cards show rarity. Copies improve the finish.'],
       ]) {
         const s = el('div');
         s.append(el('small', '', n), el('h3', '', h), el('p', '', p));
@@ -3617,6 +3780,7 @@ const Lumen = (() => {
   }
 
   function scene() {
+    if (mode === 'training') return training.scene();
     const R = run();
     if (mode === 'lobby' || mode === 'over' || !R) {
       const selected = R ? diver() : L().diver;
@@ -3630,7 +3794,7 @@ const Lumen = (() => {
       : mode === 'map' && R.lastRoom?.name && !R.map.ping && innerWidth >= 1100 && innerHeight >= 600
         ? { v: R.lastRoom.v, color: R.lastRoom.color, boss: R.lastRoom.boss } : null;
     let orb = null;
-    if (mode === 'fight' && Q) {
+    if (mode === 'fight' && Q?.c) {
       const v = DECK_V[Q.c.deck] ?? 0;
       orb = { n: Q.phase === 'ask' ? Q.typed.length : Q.pos, phase: Q.phase === 'teach' ? 'retype' : Q.phase, color: VO[v][3], combo: R.combo, ready: canBreak(R) };
     }
@@ -3640,6 +3804,7 @@ const Lumen = (() => {
   }
   function paint() {
     if (!ui) return;
+    if (mode === 'training') return training.render();
     const main = el('div', 'lm-page');
     root.dataset.mode = mode;
     const keep = overlay ? overlay.ov : null;
@@ -3651,6 +3816,7 @@ const Lumen = (() => {
       brand.append(ico('lamp'), el('span', '', 'typeahead'));
       const nav = el('nav', 'lm-nav');
       nav.setAttribute('aria-label', 'Main');
+      if (mode === 'lobby') nav.append(btn('How it works', openHelp, 'lm-ghost small', 'book'));
       nav.append(btn('Learn', () => showView('learnhub'), 'lm-ghost small', 'book'), btn('Coach', () => showView('plan'), 'lm-ghost small lm-coach', 'star'),
         btn('Today', () => showView('home'), 'lm-ghost small'), btn('More', () => showView('more'), 'lm-ghost small'));
       top.append(brand, nav);
@@ -3687,6 +3853,7 @@ const Lumen = (() => {
   }
   function key(e) {
     if (e.metaKey) return;
+    if (mode === 'training') return training.key(e);
     if (e.repeat && (['Enter', 'Escape', 'Tab'].includes(e.key) || (overlay && !overlay.key && /^[1-9]$/.test(e.key)))) {
       e.preventDefault();
       return;
@@ -3717,6 +3884,11 @@ const Lumen = (() => {
           opts[n - 1].click();
         }
       }
+      return;
+    }
+    if (e.key.toLowerCase() === 'm' && (mode === 'lobby' || mode === 'map')) {
+      e.preventDefault();
+      if (!e.repeat) openMissions();
       return;
     }
     if (mode === 'lobby' || mode === 'over') {
@@ -3769,6 +3941,12 @@ const Lumen = (() => {
       goRoom(M.cur || M.at);
       return;
     }
+    if (k.toLowerCase() === 'g' && M.shortcut) {
+      e.preventDefault();
+      root?.focus({ preventScroll: true });
+      cursor(Object.keys(M.rooms).find(key => M.rooms[key].t === 'boss'));
+      return;
+    }
     if (k === 'p' && R.sonar > 0) {
       e.preventDefault();
       M.ping = true;
@@ -3784,6 +3962,16 @@ const Lumen = (() => {
     const k = e.key;
     if (!Q || busy) {
       if (k.length === 1 || k === 'Tab' || k === 'Enter') e.preventDefault();
+      return;
+    }
+    if (Q.phase === 'choose') {
+      if (k === 'Escape') { e.preventDefault(); openPause(); return; }
+      if (k === 'Tab') return;
+      if ((k === 'Enter' || k === ' ') && e.target?.tagName === 'BUTTON') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (k === 'ArrowLeft' || k === '1' || k === 'Enter') chooseTactic('brace');
+      else if (k === 'ArrowRight' || k === '2') chooseTactic('hunt');
       return;
     }
     const color = VO[DECK_V[Q.c.deck] ?? 0][3];
@@ -3897,6 +4085,7 @@ const Lumen = (() => {
     }
     stage?.stop();
     stage = LumenScene.mount(canvas, scene, snd.call);
+    training = setupTraining();
     overlay = null;
     busy = false;
     mode = 'lobby';
@@ -3909,6 +4098,8 @@ const Lumen = (() => {
     grooveStop();
     stage?.stop();
     stage = null;
+    training?.stop();
+    training = null;
     overlay = null;
     busy = false;
     Q = null;
