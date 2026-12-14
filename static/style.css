@@ -2888,11 +2888,11 @@ button.pz-seg:hover { border-color: var(--err); }
 .du-thinking { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 16px 0 6px; border: 0; background: none; cursor: pointer; width: 100%; font: inherit; }
 .du-thinking .gc-back { width: min(150px, calc(20% - 10px)); min-width: 96px; height: 170px; display: grid; place-items: center; font-size: 34px; animation: none; opacity: .55; filter: saturate(.6); }
 .du-think-ring { position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; display: grid; place-content: center; text-align: center; color: #fff;
-  background: radial-gradient(circle, rgba(8, 12, 24, .92) 60%, transparent 61%), conic-gradient(var(--gold) var(--p, 0%), rgba(255, 255, 255, .12) 0); animation: du-ring var(--t, 2s) linear forwards; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+  background: radial-gradient(circle, rgba(8, 12, 24, .92) 60%, transparent 61%), conic-gradient(var(--gold) var(--du-p, 0%), rgba(255, 255, 255, .12) 0); animation: du-ring var(--t, 2s) linear forwards; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
 .du-think-ring b { font-family: var(--display); font-size: 20px; text-transform: uppercase; letter-spacing: .08em; }
 .du-think-ring small { font-size: 11px; color: #cbd5e1; }
-@property --p { syntax: '<percentage>'; initial-value: 0%; inherits: false; }
-@keyframes du-ring { to { --p: 100%; } }
+@property --du-p { syntax: '<percentage>'; initial-value: 0%; inherits: false; }
+@keyframes du-ring { to { --du-p: 100%; } }
 #view-levels .du-hand.dealt .gc { animation: du-deal .5s cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: calc(var(--k, 0) * 90ms); }
 @keyframes du-deal { from { opacity: 0; transform: translateY(40px) rotateY(80deg) scale(.85); } }
 .gm-think-btn { border: 1px solid var(--line2); background: var(--bg3); color: var(--mid); border-radius: 99px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
@@ -2900,7 +2900,7 @@ button.pz-seg:hover { border-color: var(--err); }
 @media (prefers-reduced-motion: reduce) { .du-think-ring, #view-levels .du-hand.dealt .gc { animation: none; } }
 
 /* think: no timer (∞) pulses instead of filling. hard mode: write the answer, no cards */
-.du-think-ring.open { animation: du-ring-pulse 1.8s ease-in-out infinite; --p: 100%; background: radial-gradient(circle, rgba(8, 12, 24, .92) 60%, transparent 61%), conic-gradient(var(--gold) 100%, transparent 0); }
+.du-think-ring.open { animation: du-ring-pulse 1.8s ease-in-out infinite; --du-p: 100%; background: radial-gradient(circle, rgba(8, 12, 24, .92) 60%, transparent 61%), conic-gradient(var(--gold) 100%, transparent 0); }
 @keyframes du-ring-pulse { 50% { transform: scale(1.06); box-shadow: 0 0 34px rgba(251, 191, 36, .45); } }
 .gm-write-btn.on { color: #1a1205; background: var(--gold); border-color: var(--gold); font-weight: 700; }
 .du-write { margin: 18px auto 6px; max-width: 720px; padding: 18px 20px; border-radius: 16px; background: rgba(8, 12, 24, .72); border: 2px solid rgba(251, 191, 36, .55); box-shadow: 0 0 0 4px rgba(251, 191, 36, .08), 0 14px 40px rgba(0, 0, 0, .45); }

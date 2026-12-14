@@ -113,7 +113,7 @@
   grid-column: 1 / -1;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--kelp) calc(var(--p) * 100%), #ffffff14 0);
+  background: linear-gradient(90deg, var(--kelp) calc(var(--hold) * 100%), #ffffff14 0);
 }
 .lm-catch.armed > i { box-shadow: 0 0 10px var(--kelp); }
 .lm-catch .edge { grid-column: 1 / -1; color: var(--gold); }
@@ -177,7 +177,7 @@
   grid-column: 1 / -1;
   height: 3px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--ink) calc(var(--p) * 100%), #ffffff14 0);
+  background: linear-gradient(90deg, var(--ink) calc(var(--xp, var(--hold)) * 100%), #ffffff14 0);
 }
 
 /* ---------------------------------------------------------------- crew, caught, evolve */
@@ -233,7 +233,7 @@ button.lm-mon:hover, button.lm-mon:focus-visible {
 .lm-mon-xp {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--ink) calc(var(--p) * 100%), #ffffff14 0);
+  background: linear-gradient(90deg, var(--ink) calc(var(--xp, 0) * 100%), #ffffff14 0);
 }
 .lm-mon-flag {
   position: absolute;
@@ -314,3 +314,40 @@ button.lm-mon:hover, button.lm-mon:focus-visible {
   .lm-morph .from { display: none; }
   .lm-morph .to { animation: none; opacity: 1; }
 }
+
+/* ---------------------------------------------------------------- crew shapes and the evolution line */
+.lm-mon-art .lm-mon-shape { display: block; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ink) 60%, transparent)); }
+.lm-evoline {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 0 4px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: #ffffff08;
+  border: 1px solid #ffffff12;
+}
+.lm-evoline-cell {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  min-width: 86px;
+  opacity: .62;
+}
+.lm-evoline-cell b { font-size: 12px; font-weight: 700; color: #dfeaf2; }
+.lm-evoline-cell.now {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--ink) 26%, transparent), transparent 72%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 70%, transparent);
+}
+.lm-evoline-cell.now b { color: var(--ink); }
+.lm-evoline-cell.unknown b { color: #7d8b97; letter-spacing: .1em; }
+.lm-evoline-cell .lm-ico { width: 40px; height: 40px; color: var(--ink); }
+.lm-evoline-cell.unknown .lm-ico { color: #0b1824; }
+.lm-evoline-step { display: grid; justify-items: center; color: #7d8b97; font-size: 11px; }
+.lm-evoline-step i { font-style: normal; font-size: 18px; line-height: 1; }
+.lm-evoline-step.done { color: var(--ink); }

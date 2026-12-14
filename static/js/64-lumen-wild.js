@@ -6,6 +6,8 @@
 // at levels 5 and 12. Pure rules live here; 65-lumen.js wires them into the dive.
 'use strict';
 const LumenWild = (() => {
+  // the bestiary (64-lumen-bestiary.js): 112 species. Without it the 18 old shapes work as before.
+  const BS = typeof LumenBestiary === 'object' ? LumenBestiary : null;
   // one line of three shapes per species, in the order of the creature voices:
   // linux, nvim, tmux, net, git, c
   const LINES = [
@@ -38,7 +40,13 @@ const LumenWild = (() => {
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
   const stageOf = lvl => (lvl >= EVOLVE[1] ? 2 : lvl >= EVOLVE[0] ? 1 : 0);
-  const nameOf = (sp, stage) => LINES[sp].names[stage];
+  const nameOf = (sp, stage, species) => (BS && species && BS.get(species)?.name) || LINES[sp].names[Math.min(2, stage)];
+  // a crew mon keeps the base of its line (m.species); the shape it wears follows its level
+  const specOf = m => (BS && m.species ? BS.current(m.species, m.lvl) : null);
+  const posOf = m => (BS && m.species ? BS.posAt(m.species, m.lvl) : stageOf(m.lvl));
+  const evoOf = m => (BS && m.species && BS.get(m.species) ? BS.get(m.species).evo : EVOLVE);
+  const nameAt = (m, pos) => { const b = BS && m.species ? BS.lineOf(m.species)[pos] : null; return b ? b.name : nameOf(m.sp, pos); };
+  const keyAt = (m, pos) => { const b = BS && m.species ? BS.lineOf(m.species)[pos] : null; return b ? BS.key(b.id) : m.sp + ':' + pos; };
   const beats = (a, b) => a != null && b != null && BEATS[a] === b;
   const weakTo = sp => +Object.keys(BEATS).find(k => BEATS[k] === sp);
   // xp to the next level grows slowly: a partner levels every room or two early on
@@ -51,7 +59,7 @@ const LumenWild = (() => {
     return 0;
   }
   // a wild level always fits its shape: a young one you catch is still young
-const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((EVOLVE[stage] || 31) - 1, 1 + Math.floor(floor / 2) + stage * 2));
+const wildLevel = (floor, stage, ev = EVOLVE) => Math.max(ev[stage - 1] || 1, Math.min((ev[stage] || 31) - 1, 1 + Math.floor(floor / 2) + stage * 2));
   // a weak creature, a fast answer and a rare shape all change the odds
   function chance({ hp, max, surge, lum, stage = 0 }) {
     const worn = 1 - clamp(hp / Math.max(1, max), 0, 1);
@@ -76,20 +84,30 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
   // ------------------------------------------------------------------ the crew, kept between dives
   function crew(S) {
     S.crew ||= { mons: [], partner: null, seen: {}, caught: {}, n: 0 };
+    // old crew mons {sp, lvl} become variants 1-3 of the matching body plan
+    if (BS) for (const m of S.crew.mons) if (!m.species) m.species = BS.fromOld(m.sp) || undefined;
     return S.crew;
   }
   const partner = S => {
     const C = S.crew;
     return C && C.mons.find(m => m.id === C.partner) || null;
   };
-  function see(S, sp, stage) {
-    crew(S).seen[sp + ':' + stage] = 1;
+  function see(S, sp, stage, species) {
+    crew(S).seen[BS && species && BS.get(species) ? BS.key(species) : sp + ':' + stage] = 1;
   }
-  function add(S, { sp, stage = 0, lvl = 1, card, lum = false, floor = 1, at = Date.now() }) {
+  function add(S, { sp, stage = 0, lvl = 1, card, lum = false, floor = 1, at = Date.now(), species }) {
     const C = crew(S);
-    const m = { id: 'm' + (++C.n) + '-' + (at % 100000), sp, lvl: Math.max(lvl, EVOLVE[stage - 1] || 1), xp: 0, card: card || null, lum: !!lum, floor, at, wins: 0 };
+    // a species id names the shape; the mon keeps the base of its line and a level inside that shape
+    let base;
+    if (BS) {
+      const s = BS.get(species) || BS.get(BS.fromOld(sp));
+      if (s) { base = s.line[0]; stage = s.pos; if (species) sp = BS.typeIx(s); }
+    }
+    const ev = base ? BS.get(base).evo : EVOLVE;
+    const m = { id: 'm' + (++C.n) + '-' + (at % 100000), sp, lvl: Math.max(lvl, ev[stage - 1] || 1), xp: 0, card: card || null, lum: !!lum, floor, at, wins: 0 };
+    if (base) m.species = base;
     C.mons.push(m);
-    for (let s = 0; s <= stageOf(m.lvl); s++) C.seen[sp + ':' + s] = C.caught[sp + ':' + s] = 1;
+    for (let s = 0; s <= posOf(m); s++) C.seen[keyAt(m, s)] = C.caught[keyAt(m, s)] = 1;
     if (!C.partner) C.partner = m.id;
     return m;
   }
@@ -105,7 +123,7 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
   // xp in, levels and a new shape out
   function grow(S, m, n) {
     if (!m || n <= 0) return { levels: 0, evolved: false };
-    const before = stageOf(m.lvl);
+    const before = posOf(m);
     let levels = 0;
     m.xp += n;
     while (m.lvl < 50 && m.xp >= need(m.lvl)) {
@@ -113,20 +131,21 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
       m.lvl++;
       levels++;
     }
-    const after = stageOf(m.lvl);
+    const after = posOf(m);
     if (after > before) {
       const C = crew(S);
-      C.seen[m.sp + ':' + after] = C.caught[m.sp + ':' + after] = 1;
+      C.seen[keyAt(m, after)] = C.caught[keyAt(m, after)] = 1;
       (C.evolve ||= []).push({ id: m.id, from: before, to: after });
     }
     return { levels, evolved: after > before };
   }
+  const finalShape = m => (BS && m.species ? posOf(m) >= 1 && posOf(m) === BS.get(m.species).line.length - 1 : stageOf(m.lvl) >= 2);
   // what the partner adds to a clean strike: its own subject, a weak spot, its shape
   function assist(m, { deck, foeSp, helped }) {
     if (!m || helped) return { dmg: 0, own: false, edge: false };
     const own = LINES[m.sp].deck === deck;
     const edge = beats(m.sp, foeSp);
-    return { dmg: (own ? 1 : 0) + (edge ? 1 : 0) + (stageOf(m.lvl) >= 2 ? 1 : 0), own, edge };
+    return { dmg: (own ? 1 : 0) + (edge ? 1 : 0) + (finalShape(m) ? 1 : 0), own, edge };
   }
   const xpFor = (m, { deck, helped }) => (helped || !m ? 0 : LINES[m.sp].deck === deck ? 2 : 1);
 
@@ -137,10 +156,10 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
     return t;
   }
   function monName(m) {
-    return nameOf(m.sp, stageOf(m.lvl));
+    return nameOf(m.sp, posOf(m), specOf(m)?.id);
   }
   function monCard(h, m, { big = false, partnerId, onPick } = {}) {
-    const st = stageOf(m.lvl), line = LINES[m.sp];
+    const st = posOf(m), line = LINES[m.sp], sps = BS && m.species ? BS.lineOf(m.species) : null, cur = sps?.[st];
     const b = h.el(onPick ? 'button' : 'div', 'lm-mon' + (big ? ' big' : '') + (m.id === partnerId ? ' partner' : '') + (m.lum ? ' lum' : ''));
     if (onPick) {
       b.type = 'button';
@@ -149,18 +168,35 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
     }
     b.style.setProperty('--ink', h.color(m.sp));
     const art = h.el('div', 'lm-mon-art');
-    art.append(h.art(ART[m.sp]));
+    art.append(h.shape?.(m.sp, st, big ? 76 : 52, false, cur?.id) || h.art(ART[m.sp]));
     art.dataset.stage = st;
     const top = h.el('div', 'lm-mon-top');
     top.append(h.el('b', '', monName(m) + (m.lum ? ' ✦' : '')), h.el('em', '', 'Lv ' + m.lvl));
     const bar = h.el('i', 'lm-mon-xp');
-    bar.style.setProperty('--p', (m.xp / need(m.lvl)).toFixed(3));
+    bar.style.setProperty('--xp', (m.xp / need(m.lvl)).toFixed(3));
     b.append(art, top, typeChip(h, m.sp), bar);
     if (m.id === partnerId) b.append(h.el('span', 'lm-mon-flag', 'Partner'));
     if (big) {
-      b.append(h.el('p', '', line.lore[st]));
+      b.append(h.el('p', '', cur ? cur.lore : line.lore[Math.min(2, st)]));
+      // the whole line: where it came from, what it is now, what it can still become
+      const evo = h.el('div', 'lm-evoline');
+      const ev = evoOf(m);
+      for (let s = 0; s < (sps ? sps.length : 3); s++) {
+        if (s) {
+          const step = h.el('span', 'lm-evoline-step' + (st >= s ? ' done' : ''));
+          step.append(h.el('i', '', '→'), h.el('small', '', 'Lv ' + ev[s - 1]));
+          evo.append(step);
+        }
+        const k = keyAt(m, s);
+        const known = s <= st || !!h.S.crew?.seen?.[k] || !!h.S.crew?.caught?.[k];
+        const cell = h.el('div', 'lm-evoline-cell' + (s === st ? ' now' : '') + (known ? '' : ' unknown'));
+        cell.append(h.shape?.(m.sp, s, 64, !known, sps?.[s]?.id) || h.art(ART[m.sp]), h.el('b', '', known ? nameAt(m, s) : '???'));
+        cell.title = s === st ? 'Now' : s < st ? 'Its earlier shape' : known ? 'Changes into this at Lv ' + EVOLVE[s - 1] : 'Not met yet';
+        evo.append(cell);
+      }
+      b.append(evo);
       const facts = h.el('div', 'lm-mon-facts');
-      const next = EVOLVE.find(l => l > m.lvl);
+      const next = ev.find(l => l > m.lvl);
       const fact = (k, v) => {
         const row = h.el('div');
         row.append(h.el('span', '', k), h.el('b', '', v));
@@ -168,8 +204,8 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
       };
       fact('Strong against', LINES[BEATS[m.sp]].type + ' creatures · +1 damage');
       fact('Own subject', h.topic(line.deck) + ' answers · +1 damage, double xp');
-      if (st >= 2) fact('Final shape', '+1 damage on every clean strike');
-      else fact('Changes shape', 'at Lv ' + next + ' into ' + (crewSeen(h.S, m.sp, st + 1) ? nameOf(m.sp, st + 1) : '???'));
+      if (finalShape(m)) fact('Final shape', '+1 damage on every clean strike');
+      else if (next) fact('Changes shape', 'at Lv ' + next + ' into ' + (h.S.crew?.seen?.[keyAt(m, st + 1)] ? nameAt(m, st + 1) : '???'));
       fact('Next level', (need(m.lvl) - m.xp) + ' xp · clean answers in fights');
       if (m.card && h.cardText(m.card)) {
         const row = h.el('div', 'lm-mon-cmd');
@@ -185,6 +221,20 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
   function logEl(h) {
     const C = crew(h.S);
     const box = h.el('div', 'lm-tidelog');
+    if (BS) {
+      for (const plan of BS.PLANS) {
+        const row = h.el('div', 'lm-tidelog-row');
+        const cs = BS.LIST.filter(x => x.plan === plan);
+        row.append(h.el('b', 'lm-tidelog-plan', plan));
+        for (const x of cs) {
+          const k = BS.key(x.id), cell = h.el('span', C.caught[k] ? 'caught' : C.seen[k] ? 'seen' : 'unknown', C.caught[k] || C.seen[k] ? x.name : '???');
+          cell.title = C.caught[k] ? 'Caught' : C.seen[k] ? 'Seen, not caught yet' : 'Not met yet';
+          row.append(cell);
+        }
+        box.append(row);
+      }
+      return box;
+    }
     LINES.forEach((line, sp) => {
       const row = h.el('div', 'lm-tidelog-row');
       row.style.setProperty('--ink', h.color(sp));
@@ -201,8 +251,113 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
   }
   const logCount = S => Object.keys(crew(S).caught).length;
 
+  // ------------------------------------------------------------------ party of six, box, dex
+  const PARTY = 6, TOTAL = BS ? BS.LIST.length : LINES.length * 3;
+  const party = S => crew(S).mons.slice(0, PARTY);
+  const box = S => crew(S).mons.slice(PARTY);
+  // swap a creature with its neighbour: the first six are the party, the rest wait in the box
+  function moveMon(S, id, delta) {
+    const a = crew(S).mons, i = a.findIndex(m => m.id === id), j = clamp(i + delta, 0, a.length - 1);
+    if (i < 0 || i === j) return false;
+    [a[i], a[j]] = [a[j], a[i]];
+    return true;
+  }
+  // seen, caught and mastered shapes; isMastered(cardId) tells whether a card is stable in FSRS
+  function dexStats(S, isMastered) {
+    const C = crew(S), mastered = {};
+    if (isMastered) for (const m of C.mons) if (m.card && isMastered(m.card)) for (let s = 0; s <= posOf(m); s++) mastered[keyAt(m, s)] = 1;
+    const seen = Object.keys(C.seen).length, caught = Object.keys(C.caught).length;
+    return { seen: Math.max(seen, caught), caught, mastered: Object.keys(mastered).length, total: TOTAL, pct: Math.round(100 * caught / TOTAL), marks: mastered };
+  }
+  const dexLine = d => 'Seen ' + d.seen + ' · Caught ' + d.caught + ' · ' + d.pct + '%';
+  const dexNo = (sp, st) => String(sp * 3 + st + 1).padStart(3, '0');
+  const dexNoOf = id => String(BS.LIST.findIndex(x => x.id === id) + 1).padStart(3, '0');
+  // dexState(S, sp, st, marks) for the old shapes, dexState(S, speciesId, marks) for the bestiary
+  const dexState = (S, sp, st, marks = {}) => {
+    const k = typeof sp === 'string' ? BS.key(sp) : sp + ':' + st, C = crew(S);
+    if (typeof sp === 'string') marks = st || {};
+    return marks[k] ? 'mastered' : C.caught[k] ? 'caught' : C.seen[k] ? 'seen' : 'unknown';
+  };
+  // the dex grid and an entry page; h comes from 65-lumen.js, onOpen(sp, st) shows the entry
+  function dexGrid(h, marks, onOpen) {
+    const grid = h.el('div', 'lm-dex');
+    if (BS) {
+      for (const x of BS.LIST) {
+        const state = dexState(h.S, x.id, marks), sp = BS.typeIx(x);
+        const c = h.el('button', 'lm-dex-cell ' + state + ' lm-choice');
+        c.type = 'button';
+        c.style.setProperty('--ink', h.color(sp));
+        const art = h.el('div', 'lm-mon-art');
+        art.dataset.stage = x.pos;
+        art.append(h.shape?.(sp, x.pos, 44, state === 'unknown', x.id) || h.art(ART[sp]));
+        c.append(h.el('span', 'no', '#' + dexNoOf(x.id)), art, h.el('b', '', state === 'unknown' ? '???' : x.name));
+        c.onclick = () => onOpen(x.id);
+        grid.append(c);
+      }
+      return grid;
+    }
+    LINES.forEach((line, sp) => {
+      for (let st = 0; st < 3; st++) {
+        const state = dexState(h.S, sp, st, marks);
+        const c = h.el('button', 'lm-dex-cell ' + state + ' lm-choice');
+        c.type = 'button';
+        c.style.setProperty('--ink', h.color(sp));
+        const art = h.el('div', 'lm-mon-art');
+        art.dataset.stage = st;
+        art.append(h.art(ART[sp]));
+        c.append(h.el('span', 'no', '#' + dexNo(sp, st)), art, h.el('b', '', state === 'unknown' ? '???' : line.names[st]));
+        c.onclick = () => onOpen(sp, st);
+        grid.append(c);
+      }
+    });
+    return grid;
+  }
+  function dexEntryId(h, id, marks) {
+    const x = BS.get(id), sp = BS.typeIx(x), line = LINES[sp], state = dexState(h.S, id, marks), known = state !== 'unknown';
+    const box = h.el('div', 'lm-dex-entry ' + state);
+    box.style.setProperty('--ink', h.color(sp));
+    const art = h.el('div', 'lm-mon-art');
+    art.dataset.stage = x.pos;
+    art.append(h.shape?.(sp, x.pos, 120, !known, id) || h.art(ART[sp]));
+    box.append(art, h.el('div', 'no', '#' + dexNoOf(id) + '  ·  ' + (known ? x.type : '???') + '  ·  ' + state));
+    box.append(h.el('h3', '', known ? x.name : '???'));
+    box.append(h.el('p', '', known ? x.lore : 'Not met yet. It lives from floor ' + x.floors[0] + ' down, among ' + h.topic(line.deck) + ' commands.'));
+    const facts = h.el('div', 'lm-mon-facts');
+    const fact = (k, v) => { const r = h.el('div'); r.append(h.el('span', '', k), h.el('b', '', v)); facts.append(r); };
+    fact('Stands for', h.topic(line.deck) + ' commands');
+    fact('Depth', 'tier ' + x.tier + (known ? '  ·  ' + x.rarity : ''));
+    if (x.pos > 0) fact('Grows from', BS.get(x.line[x.pos - 1]).name + ' at Lv ' + x.evo[x.pos - 1]);
+    if (x.pos < x.line.length - 1) fact('Changes into', (h.S.crew?.seen?.[BS.key(x.line[x.pos + 1])] ? BS.get(x.line[x.pos + 1]).name : '???') + ' at Lv ' + x.evo[x.pos]);
+    if (known) fact('Strong against', LINES[BEATS[sp]].type);
+    for (const m of crew(h.S).mons.filter(m => m.species === x.line[0] && m.card && posOf(m) >= x.pos).slice(0, 3)) if (h.cardText(m.card)) fact('Caught with', h.cardText(m.card));
+    box.append(facts);
+    return box;
+  }
+  function dexEntry(h, sp, st, marks) {
+    if (BS && typeof sp === 'string') return dexEntryId(h, sp, st);
+    const line = LINES[sp], state = dexState(h.S, sp, st, marks), known = state !== 'unknown';
+    const box = h.el('div', 'lm-dex-entry ' + state);
+    box.style.setProperty('--ink', h.color(sp));
+    const art = h.el('div', 'lm-mon-art');
+    art.dataset.stage = st;
+    art.append(h.art(ART[sp]));
+    const mine = crew(h.S).mons.filter(m => m.sp === sp && m.card && posOf(m) >= st);
+    box.append(art, h.el('div', 'no', '#' + dexNo(sp, st) + '  ·  ' + (known ? line.type : '???') + '  ·  ' + state));
+    box.append(h.el('h3', '', known ? line.names[st] : '???'));
+    box.append(h.el('p', '', known ? line.lore[st] : 'Not met yet. Find it in the kelp of ' + h.topic(line.deck) + ' floors.'));
+    const facts = h.el('div', 'lm-mon-facts');
+    const fact = (k, v) => { const r = h.el('div'); r.append(h.el('span', '', k), h.el('b', '', v)); facts.append(r); };
+    fact('Stands for', h.topic(line.deck) + ' commands');
+    fact('Shape', st === 0 ? 'young' : st === 1 ? 'grown, from Lv ' + EVOLVE[0] : 'final, from Lv ' + EVOLVE[1]);
+    if (known) fact('Strong against', LINES[BEATS[sp]].type);
+    for (const m of mine.slice(0, 3)) if (h.cardText(m.card)) fact('Caught with', h.cardText(m.card));
+    box.append(facts);
+    return box;
+  }
+
   return { LINES, BEATS, EVOLVE, NETS, NET_PRICE, BED_LEFT, stageOf, nameOf, beats, weakTo, need, wildStage, wildLevel,
     chance, wobbles, rustle, crew, partner, see, add, setPartner, release, grow, assist, xpFor, monName, monCard, logEl,
-    logCount, typeChip, ART };
+    logCount, typeChip, ART, PARTY, TOTAL, party, box, moveMon, dexStats, dexLine, dexNo, dexNoOf, dexState, dexGrid, dexEntry,
+    specOf, posOf, evoOf, nameAt, keyAt, finalShape, BS };
 })();
 if (typeof module === 'object') module.exports = LumenWild;

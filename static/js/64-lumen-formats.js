@@ -11,6 +11,7 @@
 //   speed  SPEED ROUND  elites and guardians: three known cards under a timer bar. Each clean answer in
 //                       time chains +1, +2, +3 damage. Too slow or a miss breaks the chain (no extra cost).
 //
+// fix and gap are switched off: every question is answered from memory. Their code stays for reference.
 // Honesty for the scheduler: fix and gap show most of the answer, so they are cues. They only appear on
 // known cards that are not due (practice, where a right answer moves no schedule), deal one less damage
 // and cannot be bet on. If a saved cue question is resumed after the card fell due, it grades as guided.
@@ -255,9 +256,10 @@ const LumenFormats = (() => {
       foe.speed = { left: 3, chain: 0 };
       return { k: 'speed', id: c.id, n: 1, ms: SPEED_MS(Q.text.length) };
     }
-    const cue = Q.practice && !Q.due;
+    // fix and gap show the answer on screen (with a typo or a blank): the player wants every question
+    // from memory, so they are never chosen. What made this shows no part of the answer and stays.
     const w = { plain: 5 };
-    const kinds = eligible(c).filter(k => cue || !CUE.has(k));
+    const kinds = eligible(c).filter(k => !CUE.has(k));
     for (const k of kinds) w[k] = k === 'gap' ? 1.5 : 2;
     // creatures have their tastes: echoes and mimics show your miss broken, kindred shoals the sibling's
     // flag, the packet shoal and the branch whale (net, git) and the ink veil the output
@@ -278,7 +280,7 @@ const LumenFormats = (() => {
     if (!api || !Q?.c || Q.phase !== 'ask' || Q.situation) return;
     const c = Q.c;
     let f = null;
-    if (!fresh) f = saved?.f && saved.f.id === c.id && LABEL[saved.f.k] ? saved.f : null;
+    if (!fresh) f = saved?.f && saved.f.id === c.id && LABEL[saved.f.k] && !CUE.has(saved.f.k) ? saved.f : null;
     else {
       f = choose(Q, foe, R, rng);
       R.fmtLast = f ? f.k : 'plain';

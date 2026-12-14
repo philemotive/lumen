@@ -1,0 +1,3418 @@
+{
+ "fish-01": {
+  "plan": "fish",
+  "variant": 1,
+  "style": 0,
+  "size": 0.774,
+  "shape": {
+   "len": 1.031,
+   "h": 0.339,
+   "w": 0.141,
+   "tail": 0.421,
+   "dorsal": 0.43,
+   "pect": 0.177,
+   "eye": 0.085,
+   "snout": 0.036
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#4d5661",
+   "belly": "#9298a3",
+   "accent": "#41565a",
+   "glow": "#62ebff"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.42,
+  "seed": 347592
+ },
+ "fish-02": {
+  "plan": "fish",
+  "variant": 2,
+  "style": 1,
+  "size": 0.897,
+  "shape": {
+   "len": 1.521,
+   "h": 0.444,
+   "w": 0.248,
+   "tail": 0.215,
+   "dorsal": 0.343,
+   "pect": 0.229,
+   "eye": 0.059,
+   "snout": 0.195
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#4a4e60",
+   "belly": "#8f90a1",
+   "accent": "#5c5844",
+   "glow": "#2bff9e"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.45,
+  "seed": 847305
+ },
+ "fish-03": {
+  "plan": "fish",
+  "variant": 3,
+  "style": 2,
+  "size": 0.928,
+  "shape": {
+   "len": 1.473,
+   "h": 0.255,
+   "w": 0.261,
+   "tail": 0.201,
+   "dorsal": 0.243,
+   "pect": 0.166,
+   "eye": 0.07,
+   "snout": 0.175
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#404f53",
+   "belly": "#7d888d",
+   "accent": "#3b4640",
+   "glow": "#f641ff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.48,
+  "seed": 539834
+ },
+ "fish-04": {
+  "plan": "fish",
+  "variant": 4,
+  "style": 3,
+  "size": 0.971,
+  "shape": {
+   "len": 1.578,
+   "h": 0.428,
+   "w": 0.227,
+   "tail": 0.447,
+   "dorsal": 0.419,
+   "pect": 0.12,
+   "eye": 0.054,
+   "snout": 0.197
+  },
+  "armor": 0.362,
+  "spikes": 3,
+  "palette": {
+   "base": "#33384b",
+   "belly": "#6d6e82",
+   "accent": "#504b39",
+   "glow": "#ffc83e"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.39,
+  "seed": 323521
+ },
+ "fish-05": {
+  "plan": "fish",
+  "variant": 5,
+  "style": 0,
+  "size": 1.125,
+  "shape": {
+   "len": 1.643,
+   "h": 0.515,
+   "w": 0.288,
+   "tail": 0.249,
+   "dorsal": 0.22,
+   "pect": 0.13,
+   "eye": 0.057,
+   "snout": 0.087
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#2e3947",
+   "belly": "#656c7a",
+   "accent": "#47423d",
+   "glow": "#36efff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.39,
+  "seed": 842927
+ },
+ "fish-06": {
+  "plan": "fish",
+  "variant": 6,
+  "style": 1,
+  "size": 1.219,
+  "shape": {
+   "len": 1.155,
+   "h": 0.336,
+   "w": 0.27,
+   "tail": 0.393,
+   "dorsal": 0.247,
+   "pect": 0.253,
+   "eye": 0.064,
+   "snout": 0.052
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#2e3f49",
+   "belly": "#67737e",
+   "accent": "#3b302a",
+   "glow": "#7cffce"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.35,
+  "seed": 600608
+ },
+ "fish-07": {
+  "plan": "fish",
+  "variant": 7,
+  "style": 2,
+  "size": 1.268,
+  "shape": {
+   "len": 1.631,
+   "h": 0.391,
+   "w": 0.232,
+   "tail": 0.405,
+   "dorsal": 0.192,
+   "pect": 0.144,
+   "eye": 0.087,
+   "snout": 0.086
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#243138",
+   "belly": "#525c64",
+   "accent": "#403b38",
+   "glow": "#fd2cff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.46,
+  "seed": 41843
+ },
+ "fish-08": {
+  "plan": "fish",
+  "variant": 8,
+  "style": 3,
+  "size": 1.335,
+  "shape": {
+   "len": 1.025,
+   "h": 0.41,
+   "w": 0.147,
+   "tail": 0.331,
+   "dorsal": 0.218,
+   "pect": 0.157,
+   "eye": 0.069,
+   "snout": 0.038
+  },
+  "armor": 1.0,
+  "spikes": 10,
+  "palette": {
+   "base": "#292f32",
+   "belly": "#52565b",
+   "accent": "#2f2e34",
+   "glow": "#ffcf55"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.49,
+  "seed": 969471
+ },
+ "angler-01": {
+  "plan": "angler",
+  "variant": 1,
+  "style": 0,
+  "size": 0.783,
+  "shape": {
+   "len": 0.881,
+   "h": 0.588,
+   "w": 0.676,
+   "jaw": 0.529,
+   "lure": 0.464,
+   "tail": 0.252,
+   "eye": 0.072,
+   "fin": 0.375
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#483e61",
+   "belly": "#9186a3",
+   "accent": "#675767",
+   "glow": "#61ffd4"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lure",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.44,
+  "seed": 26834
+ },
+ "angler-02": {
+  "plan": "angler",
+  "variant": 2,
+  "style": 1,
+  "size": 0.948,
+  "shape": {
+   "len": 1.194,
+   "h": 0.863,
+   "w": 0.607,
+   "jaw": 0.491,
+   "lure": 0.96,
+   "tail": 0.172,
+   "eye": 0.055,
+   "fin": 0.346
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#484a5d",
+   "belly": "#8d8c9d",
+   "accent": "#4b4a3b",
+   "glow": "#ff5fa7"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lure",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.29,
+  "seed": 748378
+ },
+ "angler-03": {
+  "plan": "angler",
+  "variant": 3,
+  "style": 2,
+  "size": 1.017,
+  "shape": {
+   "len": 0.949,
+   "h": 0.834,
+   "w": 0.579,
+   "jaw": 0.523,
+   "lure": 0.415,
+   "tail": 0.209,
+   "eye": 0.081,
+   "fin": 0.241
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#524d64",
+   "belly": "#9b94a8",
+   "accent": "#564257",
+   "glow": "#4fff4a"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lure",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.45,
+  "seed": 557
+ },
+ "angler-04": {
+  "plan": "angler",
+  "variant": 4,
+  "style": 3,
+  "size": 1.05,
+  "shape": {
+   "len": 1.098,
+   "h": 0.679,
+   "w": 0.547,
+   "jaw": 0.391,
+   "lure": 0.626,
+   "tail": 0.274,
+   "eye": 0.07,
+   "fin": 0.311
+  },
+  "armor": 0.362,
+  "spikes": 5,
+  "palette": {
+   "base": "#3a4458",
+   "belly": "#7c8196",
+   "accent": "#545d62",
+   "glow": "#ffe65c"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lure+spots",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.3,
+  "seed": 688308
+ },
+ "angler-05": {
+  "plan": "angler",
+  "variant": 5,
+  "style": 0,
+  "size": 1.116,
+  "shape": {
+   "len": 0.964,
+   "h": 0.812,
+   "w": 0.68,
+   "jaw": 0.4,
+   "lure": 0.816,
+   "tail": 0.29,
+   "eye": 0.089,
+   "fin": 0.393
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#383549",
+   "belly": "#726d7e",
+   "accent": "#38434a",
+   "glow": "#2ffdff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lure",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.42,
+  "seed": 546236
+ },
+ "angler-06": {
+  "plan": "angler",
+  "variant": 6,
+  "style": 1,
+  "size": 1.272,
+  "shape": {
+   "len": 0.977,
+   "h": 0.747,
+   "w": 0.609,
+   "jaw": 0.566,
+   "lure": 0.572,
+   "tail": 0.221,
+   "eye": 0.05,
+   "fin": 0.223
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#3d3f4a",
+   "belly": "#74747f",
+   "accent": "#314043",
+   "glow": "#ff63c9"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lure+spots",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.44,
+  "seed": 490773
+ },
+ "angler-07": {
+  "plan": "angler",
+  "variant": 7,
+  "style": 2,
+  "size": 1.447,
+  "shape": {
+   "len": 0.851,
+   "h": 0.647,
+   "w": 0.522,
+   "jaw": 0.335,
+   "lure": 0.651,
+   "tail": 0.225,
+   "eye": 0.077,
+   "fin": 0.248
+  },
+  "armor": 0.831,
+  "spikes": 7,
+  "palette": {
+   "base": "#37333e",
+   "belly": "#68636d",
+   "accent": "#252534",
+   "glow": "#a1ff72"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lure",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.46,
+  "seed": 865127
+ },
+ "angler-08": {
+  "plan": "angler",
+  "variant": 8,
+  "style": 3,
+  "size": 1.371,
+  "shape": {
+   "len": 0.955,
+   "h": 0.584,
+   "w": 0.676,
+   "jaw": 0.343,
+   "lure": 0.596,
+   "tail": 0.25,
+   "eye": 0.085,
+   "fin": 0.237
+  },
+  "armor": 1.0,
+  "spikes": 8,
+  "palette": {
+   "base": "#2a2334",
+   "belly": "#564e5d",
+   "accent": "#22262d",
+   "glow": "#ffd24c"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lure+spots",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.37,
+  "seed": 858750
+ },
+ "eel-01": {
+  "plan": "eel",
+  "variant": 1,
+  "style": 0,
+  "size": 1.175,
+  "shape": {
+   "len": 2.467,
+   "w": 0.134,
+   "h": 0.158,
+   "head": 1.755,
+   "dorsal": 0.078,
+   "eye": 0.04
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#4a6767",
+   "belly": "#94a9ac",
+   "accent": "#614e4e",
+   "glow": "#f87eff"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.49,
+  "seed": 674992
+ },
+ "eel-02": {
+  "plan": "eel",
+  "variant": 2,
+  "style": 1,
+  "size": 1.221,
+  "shape": {
+   "len": 2.029,
+   "w": 0.139,
+   "h": 0.117,
+   "head": 1.425,
+   "dorsal": 0.096,
+   "eye": 0.058
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#47575d",
+   "belly": "#8a969c",
+   "accent": "#394250",
+   "glow": "#ffa85e"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.49,
+  "seed": 606942
+ },
+ "eel-03": {
+  "plan": "eel",
+  "variant": 3,
+  "style": 2,
+  "size": 1.209,
+  "shape": {
+   "len": 2.059,
+   "w": 0.165,
+   "h": 0.137,
+   "head": 1.699,
+   "dorsal": 0.008,
+   "eye": 0.035
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#405b5c",
+   "belly": "#84979b",
+   "accent": "#3b5049",
+   "glow": "#3dffd5"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.41,
+  "seed": 339344
+ },
+ "eel-04": {
+  "plan": "eel",
+  "variant": 4,
+  "style": 3,
+  "size": 1.332,
+  "shape": {
+   "len": 2.794,
+   "w": 0.146,
+   "h": 0.15,
+   "head": 1.247,
+   "dorsal": 0.062,
+   "eye": 0.037
+  },
+  "armor": 0.362,
+  "spikes": 4,
+  "palette": {
+   "base": "#3d535a",
+   "belly": "#7f8f98",
+   "accent": "#4f403c",
+   "glow": "#76ff5e"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.37,
+  "seed": 546075
+ },
+ "eel-05": {
+  "plan": "eel",
+  "variant": 5,
+  "style": 0,
+  "size": 1.587,
+  "shape": {
+   "len": 2.395,
+   "w": 0.132,
+   "h": 0.139,
+   "head": 1.289,
+   "dorsal": 0.026,
+   "eye": 0.056
+  },
+  "armor": 0.511,
+  "spikes": 6,
+  "palette": {
+   "base": "#344e45",
+   "belly": "#708681",
+   "accent": "#58494e",
+   "glow": "#ff4aff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.48,
+  "seed": 845696
+ },
+ "eel-06": {
+  "plan": "eel",
+  "variant": 6,
+  "style": 1,
+  "size": 1.64,
+  "shape": {
+   "len": 2.037,
+   "w": 0.157,
+   "h": 0.17,
+   "head": 1.571,
+   "dorsal": 0.069,
+   "eye": 0.045
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#333f3d",
+   "belly": "#646f6e",
+   "accent": "#394048",
+   "glow": "#ff952c"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.29,
+  "seed": 864177
+ },
+ "eel-07": {
+  "plan": "eel",
+  "variant": 7,
+  "style": 2,
+  "size": 1.676,
+  "shape": {
+   "len": 2.172,
+   "w": 0.121,
+   "h": 0.131,
+   "head": 1.121,
+   "dorsal": 0.113,
+   "eye": 0.055
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#273b35",
+   "belly": "#566765",
+   "accent": "#2e3337",
+   "glow": "#29ffbe"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.39,
+  "seed": 930719
+ },
+ "eel-08": {
+  "plan": "eel",
+  "variant": 8,
+  "style": 3,
+  "size": 1.778,
+  "shape": {
+   "len": 1.907,
+   "w": 0.176,
+   "h": 0.109,
+   "head": 1.762,
+   "dorsal": 0.103,
+   "eye": 0.031
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#2e3438",
+   "belly": "#5b5e63",
+   "accent": "#332e2a",
+   "glow": "#51ff50"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.4,
+  "seed": 137999
+ },
+ "ray-01": {
+  "plan": "ray",
+  "variant": 1,
+  "style": 0,
+  "size": 0.862,
+  "shape": {
+   "span": 1.178,
+   "len": 0.796,
+   "tail": 1.082,
+   "thick": 0.152,
+   "lobe": 0.032,
+   "stinger": 0
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#505674",
+   "belly": "#a3a5c1",
+   "accent": "#5f5c51",
+   "glow": "#fe68ff"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.29,
+  "seed": 399335
+ },
+ "ray-02": {
+  "plan": "ray",
+  "variant": 2,
+  "style": 1,
+  "size": 1.001,
+  "shape": {
+   "span": 0.911,
+   "len": 0.942,
+   "tail": 1.595,
+   "thick": 0.112,
+   "lobe": 0.175,
+   "stinger": 0
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#505460",
+   "belly": "#9496a1",
+   "accent": "#516262",
+   "glow": "#4ff9ff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.45,
+  "seed": 726738
+ },
+ "ray-03": {
+  "plan": "ray",
+  "variant": 3,
+  "style": 2,
+  "size": 1.156,
+  "shape": {
+   "span": 1.223,
+   "len": 0.843,
+   "tail": 1.475,
+   "thick": 0.102,
+   "lobe": 0.086,
+   "stinger": 0
+  },
+  "armor": 0.222,
+  "spikes": 2,
+  "palette": {
+   "base": "#464c59",
+   "belly": "#878997",
+   "accent": "#5b5542",
+   "glow": "#2d88ff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.32,
+  "seed": 825415
+ },
+ "ray-04": {
+  "plan": "ray",
+  "variant": 4,
+  "style": 3,
+  "size": 1.297,
+  "shape": {
+   "span": 0.979,
+   "len": 0.734,
+   "tail": 0.981,
+   "thick": 0.198,
+   "lobe": 0.232,
+   "stinger": 0
+  },
+  "armor": 0.362,
+  "spikes": 4,
+  "palette": {
+   "base": "#3e4156",
+   "belly": "#7e7e92",
+   "accent": "#504855",
+   "glow": "#ffeb55"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.38,
+  "seed": 923135
+ },
+ "ray-05": {
+  "plan": "ray",
+  "variant": 5,
+  "style": 0,
+  "size": 1.271,
+  "shape": {
+   "span": 0.967,
+   "len": 0.785,
+   "tail": 1.275,
+   "thick": 0.18,
+   "lobe": 0.196,
+   "stinger": 0
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#3d474b",
+   "belly": "#757d81",
+   "accent": "#4e4642",
+   "glow": "#ff54e3"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.39,
+  "seed": 342411
+ },
+ "ray-06": {
+  "plan": "ray",
+  "variant": 6,
+  "style": 1,
+  "size": 1.438,
+  "shape": {
+   "span": 1.044,
+   "len": 0.815,
+   "tail": 1.573,
+   "thick": 0.19,
+   "lobe": 0.091,
+   "stinger": 0
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#2b4142",
+   "belly": "#5f7073",
+   "accent": "#293035",
+   "glow": "#44e3ff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.38,
+  "seed": 84348
+ },
+ "ray-07": {
+  "plan": "ray",
+  "variant": 7,
+  "style": 2,
+  "size": 1.563,
+  "shape": {
+   "span": 1.112,
+   "len": 0.877,
+   "tail": 0.881,
+   "thick": 0.196,
+   "lobe": 0.138,
+   "stinger": 0
+  },
+  "armor": 0.831,
+  "spikes": 7,
+  "palette": {
+   "base": "#2c3340",
+   "belly": "#5e626f",
+   "accent": "#384745",
+   "glow": "#5c85ff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.31,
+  "seed": 82503
+ },
+ "ray-08": {
+  "plan": "ray",
+  "variant": 8,
+  "style": 3,
+  "size": 1.585,
+  "shape": {
+   "span": 0.997,
+   "len": 0.652,
+   "tail": 1.547,
+   "thick": 0.112,
+   "lobe": 0.26,
+   "stinger": 0
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#282c30",
+   "belly": "#505358",
+   "accent": "#273133",
+   "glow": "#ffe92f"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.28,
+  "seed": 837960
+ },
+ "jelly-01": {
+  "plan": "jelly",
+  "variant": 1,
+  "style": 0,
+  "size": 0.825,
+  "shape": {
+   "bell_w": 0.435,
+   "bell_h": 0.284,
+   "tent": 6,
+   "tlen": 0.76,
+   "oral": 2,
+   "flat": 0,
+   "frill": 0.008
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#6f596d",
+   "belly": "#b8a6b5",
+   "accent": "#715f78",
+   "glow": "#62ffe3"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.45,
+  "seed": 837388
+ },
+ "jelly-02": {
+  "plan": "jelly",
+  "variant": 2,
+  "style": 1,
+  "size": 0.927,
+  "shape": {
+   "bell_w": 0.544,
+   "bell_h": 0.363,
+   "tent": 7,
+   "tlen": 0.507,
+   "oral": 4,
+   "flat": 0,
+   "frill": 0.084
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#3b4d5a",
+   "belly": "#7e8a98",
+   "accent": "#465556",
+   "glow": "#ff3bf3"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.47,
+  "seed": 322263
+ },
+ "jelly-03": {
+  "plan": "jelly",
+  "variant": 3,
+  "style": 2,
+  "size": 0.948,
+  "shape": {
+   "bell_w": 0.401,
+   "bell_h": 0.535,
+   "tent": 8,
+   "tlen": 0.852,
+   "oral": 3,
+   "flat": 0,
+   "frill": 0.069
+  },
+  "armor": 0.222,
+  "spikes": 2,
+  "palette": {
+   "base": "#3e5158",
+   "belly": "#7f8c95",
+   "accent": "#3e5755",
+   "glow": "#557cff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.31,
+  "seed": 567878
+ },
+ "jelly-04": {
+  "plan": "jelly",
+  "variant": 4,
+  "style": 3,
+  "size": 1.075,
+  "shape": {
+   "bell_w": 0.368,
+   "bell_h": 0.35,
+   "tent": 8,
+   "tlen": 0.718,
+   "oral": 2,
+   "flat": 0,
+   "frill": 0.008
+  },
+  "armor": 0.362,
+  "spikes": 4,
+  "palette": {
+   "base": "#344d56",
+   "belly": "#758792",
+   "accent": "#465a58",
+   "glow": "#ffd66f"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.43,
+  "seed": 368406
+ },
+ "jelly-05": {
+  "plan": "jelly",
+  "variant": 5,
+  "style": 0,
+  "size": 1.18,
+  "shape": {
+   "bell_w": 0.487,
+   "bell_h": 0.327,
+   "tent": 12,
+   "tlen": 0.645,
+   "oral": 4,
+   "flat": 0,
+   "frill": 0.058
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#403947",
+   "belly": "#766f7b",
+   "accent": "#393746",
+   "glow": "#62f4ff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.42,
+  "seed": 290692
+ },
+ "jelly-06": {
+  "plan": "jelly",
+  "variant": 6,
+  "style": 1,
+  "size": 1.23,
+  "shape": {
+   "bell_w": 0.455,
+   "bell_h": 0.384,
+   "tent": 11,
+   "tlen": 0.541,
+   "oral": 4,
+   "flat": 0,
+   "frill": 0.058
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#323a41",
+   "belly": "#646a72",
+   "accent": "#374344",
+   "glow": "#ff4adb"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.47,
+  "seed": 498664
+ },
+ "jelly-07": {
+  "plan": "jelly",
+  "variant": 7,
+  "style": 2,
+  "size": 1.424,
+  "shape": {
+   "bell_w": 0.498,
+   "bell_h": 0.261,
+   "tent": 8,
+   "tlen": 0.974,
+   "oral": 3,
+   "flat": 0,
+   "frill": 0.009
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#30383b",
+   "belly": "#5e6468",
+   "accent": "#242431",
+   "glow": "#40a6ff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.42,
+  "seed": 847591
+ },
+ "jelly-08": {
+  "plan": "jelly",
+  "variant": 8,
+  "style": 3,
+  "size": 1.396,
+  "shape": {
+   "bell_w": 0.46,
+   "bell_h": 0.525,
+   "tent": 7,
+   "tlen": 0.65,
+   "oral": 2,
+   "flat": 0,
+   "frill": 0.08
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#2a1f31",
+   "belly": "#554959",
+   "accent": "#302730",
+   "glow": "#ffac36"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.29,
+  "seed": 956774
+ },
+ "squid-01": {
+  "plan": "squid",
+  "variant": 1,
+  "style": 0,
+  "size": 0.934,
+  "shape": {
+   "mantle": 1.294,
+   "w": 0.204,
+   "fin": 0.326,
+   "arm": 0.351,
+   "tentacle": 0.987,
+   "eye": 0.082
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#695c55",
+   "belly": "#afa69f",
+   "accent": "#73694f",
+   "glow": "#ff62dc"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.48,
+  "seed": 790536
+ },
+ "squid-02": {
+  "plan": "squid",
+  "variant": 2,
+  "style": 1,
+  "size": 1.012,
+  "shape": {
+   "mantle": 1.249,
+   "w": 0.151,
+   "fin": 0.4,
+   "arm": 0.552,
+   "tentacle": 1.204,
+   "eye": 0.078
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#5e5350",
+   "belly": "#9f9793",
+   "accent": "#566568",
+   "glow": "#ffc92f"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.39,
+  "seed": 747489
+ },
+ "squid-03": {
+  "plan": "squid",
+  "variant": 3,
+  "style": 2,
+  "size": 1.064,
+  "shape": {
+   "mantle": 1.152,
+   "w": 0.215,
+   "fin": 0.494,
+   "arm": 0.561,
+   "tentacle": 1.216,
+   "eye": 0.058
+  },
+  "armor": 0.222,
+  "spikes": 2,
+  "palette": {
+   "base": "#604c44",
+   "belly": "#a1938a",
+   "accent": "#4f4b43",
+   "glow": "#53ff42"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.36,
+  "seed": 588926
+ },
+ "squid-04": {
+  "plan": "squid",
+  "variant": 4,
+  "style": 3,
+  "size": 1.302,
+  "shape": {
+   "mantle": 1.091,
+   "w": 0.143,
+   "fin": 0.414,
+   "arm": 0.447,
+   "tentacle": 1.263,
+   "eye": 0.065
+  },
+  "armor": 0.362,
+  "spikes": 4,
+  "palette": {
+   "base": "#523c3a",
+   "belly": "#8d7c77",
+   "accent": "#433932",
+   "glow": "#4efffb"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.4,
+  "seed": 581836
+ },
+ "squid-05": {
+  "plan": "squid",
+  "variant": 5,
+  "style": 0,
+  "size": 1.362,
+  "shape": {
+   "mantle": 0.987,
+   "w": 0.163,
+   "fin": 0.336,
+   "arm": 0.384,
+   "tentacle": 0.873,
+   "eye": 0.074
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#514c43",
+   "belly": "#8b877f",
+   "accent": "#464a50",
+   "glow": "#ff2bd6"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.48,
+  "seed": 154883
+ },
+ "squid-06": {
+  "plan": "squid",
+  "variant": 6,
+  "style": 1,
+  "size": 1.372,
+  "shape": {
+   "mantle": 0.997,
+   "w": 0.188,
+   "fin": 0.413,
+   "arm": 0.417,
+   "tentacle": 0.84,
+   "eye": 0.059
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#453529",
+   "belly": "#786d60",
+   "accent": "#3a2f2e",
+   "glow": "#ffda6b"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.33,
+  "seed": 93649
+ },
+ "squid-07": {
+  "plan": "squid",
+  "variant": 7,
+  "style": 2,
+  "size": 1.574,
+  "shape": {
+   "mantle": 0.994,
+   "w": 0.146,
+   "fin": 0.433,
+   "arm": 0.505,
+   "tentacle": 1.125,
+   "eye": 0.086
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#3a352f",
+   "belly": "#67635d",
+   "accent": "#423a39",
+   "glow": "#61ff56"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.46,
+  "seed": 809100
+ },
+ "squid-08": {
+  "plan": "squid",
+  "variant": 8,
+  "style": 3,
+  "size": 1.601,
+  "shape": {
+   "mantle": 1.16,
+   "w": 0.2,
+   "fin": 0.476,
+   "arm": 0.482,
+   "tentacle": 0.991,
+   "eye": 0.056
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#352e25",
+   "belly": "#5e5a50",
+   "accent": "#393828",
+   "glow": "#4ae8ff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.33,
+  "seed": 595002
+ },
+ "octopus-01": {
+  "plan": "octopus",
+  "variant": 1,
+  "style": 0,
+  "size": 0.868,
+  "shape": {
+   "head": 0.353,
+   "arm": 1.07,
+   "armr": 0.057,
+   "curl": 0.255,
+   "eye": 0.084,
+   "tall": 1.371
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#66564d",
+   "belly": "#aba096",
+   "accent": "#604646",
+   "glow": "#ffc658"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.37,
+  "seed": 612501
+ },
+ "octopus-02": {
+  "plan": "octopus",
+  "variant": 2,
+  "style": 1,
+  "size": 0.99,
+  "shape": {
+   "head": 0.319,
+   "arm": 0.789,
+   "armr": 0.082,
+   "curl": 0.449,
+   "eye": 0.052,
+   "tall": 1.325
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#5d5443",
+   "belly": "#9e9887",
+   "accent": "#5a4e4f",
+   "glow": "#38ff90"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.4,
+  "seed": 718326
+ },
+ "octopus-03": {
+  "plan": "octopus",
+  "variant": 3,
+  "style": 2,
+  "size": 1.159,
+  "shape": {
+   "head": 0.354,
+   "arm": 0.908,
+   "armr": 0.074,
+   "curl": 0.903,
+   "eye": 0.056,
+   "tall": 1.374
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#5a4b3f",
+   "belly": "#998e82",
+   "accent": "#624c4b",
+   "glow": "#3eb2ff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.38,
+  "seed": 495681
+ },
+ "octopus-04": {
+  "plan": "octopus",
+  "variant": 4,
+  "style": 3,
+  "size": 1.275,
+  "shape": {
+   "head": 0.339,
+   "arm": 0.812,
+   "armr": 0.081,
+   "curl": 0.523,
+   "eye": 0.053,
+   "tall": 1.487
+  },
+  "armor": 0.362,
+  "spikes": 5,
+  "palette": {
+   "base": "#4b4331",
+   "belly": "#827d6b",
+   "accent": "#3b4231",
+   "glow": "#f748ff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.28,
+  "seed": 346234
+ },
+ "octopus-05": {
+  "plan": "octopus",
+  "variant": 5,
+  "style": 0,
+  "size": 1.23,
+  "shape": {
+   "head": 0.388,
+   "arm": 0.83,
+   "armr": 0.077,
+   "curl": 0.276,
+   "eye": 0.064,
+   "tall": 1.324
+  },
+  "armor": 0.511,
+  "spikes": 6,
+  "palette": {
+   "base": "#453d2b",
+   "belly": "#787461",
+   "accent": "#38382a",
+   "glow": "#ffd445"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.37,
+  "seed": 329474
+ },
+ "octopus-06": {
+  "plan": "octopus",
+  "variant": 6,
+  "style": 1,
+  "size": 1.394,
+  "shape": {
+   "head": 0.291,
+   "arm": 0.888,
+   "armr": 0.069,
+   "curl": 0.616,
+   "eye": 0.079,
+   "tall": 1.332
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#423530",
+   "belly": "#736963",
+   "accent": "#352627",
+   "glow": "#41ffa1"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.39,
+  "seed": 204637
+ },
+ "octopus-07": {
+  "plan": "octopus",
+  "variant": 7,
+  "style": 2,
+  "size": 1.594,
+  "shape": {
+   "head": 0.294,
+   "arm": 1.07,
+   "armr": 0.054,
+   "curl": 0.939,
+   "eye": 0.073,
+   "tall": 1.032
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#352a23",
+   "belly": "#5f574f",
+   "accent": "#2d2f20",
+   "glow": "#67d9ff"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.28,
+  "seed": 521403
+ },
+ "octopus-08": {
+  "plan": "octopus",
+  "variant": 8,
+  "style": 3,
+  "size": 1.545,
+  "shape": {
+   "head": 0.358,
+   "arm": 1.167,
+   "armr": 0.051,
+   "curl": 0.449,
+   "eye": 0.054,
+   "tall": 1.418
+  },
+  "armor": 1.0,
+  "spikes": 10,
+  "palette": {
+   "base": "#302b28",
+   "belly": "#575450",
+   "accent": "#2a2b1f",
+   "glow": "#ff39d9"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.44,
+  "seed": 715431
+ },
+ "crab-01": {
+  "plan": "crab",
+  "variant": 1,
+  "style": 0,
+  "size": 0.782,
+  "shape": {
+   "w": 0.552,
+   "l": 0.418,
+   "claw": 0.461,
+   "leg": 0.541,
+   "eye": 0.041,
+   "stalk": 0.118
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#695d59",
+   "belly": "#b0a7a2",
+   "accent": "#5a5a4c",
+   "glow": "#7bff6d"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.45,
+  "seed": 862383
+ },
+ "crab-02": {
+  "plan": "crab",
+  "variant": 2,
+  "style": 1,
+  "size": 0.876,
+  "shape": {
+   "w": 0.574,
+   "l": 0.413,
+   "claw": 0.388,
+   "leg": 0.77,
+   "eye": 0.067,
+   "stalk": 0.184
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#605140",
+   "belly": "#a19886",
+   "accent": "#584f4d",
+   "glow": "#ff8b2e"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.48,
+  "seed": 960497
+ },
+ "crab-03": {
+  "plan": "crab",
+  "variant": 3,
+  "style": 2,
+  "size": 1.024,
+  "shape": {
+   "w": 0.403,
+   "l": 0.489,
+   "claw": 0.494,
+   "leg": 0.811,
+   "eye": 0.048,
+   "stalk": 0.071
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#5e5044",
+   "belly": "#9f9689",
+   "accent": "#3c4a56",
+   "glow": "#34e5ff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.36,
+  "seed": 531978
+ },
+ "crab-04": {
+  "plan": "crab",
+  "variant": 4,
+  "style": 3,
+  "size": 1.05,
+  "shape": {
+   "w": 0.518,
+   "l": 0.35,
+   "claw": 0.265,
+   "leg": 0.528,
+   "eye": 0.055,
+   "stalk": 0.105
+  },
+  "armor": 0.362,
+  "spikes": 3,
+  "palette": {
+   "base": "#5b4e4a",
+   "belly": "#99908b",
+   "accent": "#4f3e40",
+   "glow": "#ff46f2"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.31,
+  "seed": 261659
+ },
+ "crab-05": {
+  "plan": "crab",
+  "variant": 5,
+  "style": 0,
+  "size": 1.123,
+  "shape": {
+   "w": 0.426,
+   "l": 0.443,
+   "claw": 0.444,
+   "leg": 0.767,
+   "eye": 0.076,
+   "stalk": 0.082
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#514839",
+   "belly": "#8a8576",
+   "accent": "#43393a",
+   "glow": "#46ff37"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.38,
+  "seed": 412215
+ },
+ "crab-06": {
+  "plan": "crab",
+  "variant": 6,
+  "style": 1,
+  "size": 1.387,
+  "shape": {
+   "w": 0.58,
+   "l": 0.401,
+   "claw": 0.37,
+   "leg": 0.68,
+   "eye": 0.074,
+   "stalk": 0.114
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#403732",
+   "belly": "#706963",
+   "accent": "#45393d",
+   "glow": "#ff9c60"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.34,
+  "seed": 609892
+ },
+ "crab-07": {
+  "plan": "crab",
+  "variant": 7,
+  "style": 2,
+  "size": 1.302,
+  "shape": {
+   "w": 0.543,
+   "l": 0.473,
+   "claw": 0.459,
+   "leg": 0.89,
+   "eye": 0.065,
+   "stalk": 0.052
+  },
+  "armor": 0.831,
+  "spikes": 7,
+  "palette": {
+   "base": "#3a2d27",
+   "belly": "#675d56",
+   "accent": "#2d3c42",
+   "glow": "#69ffeb"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.5,
+  "seed": 943863
+ },
+ "crab-08": {
+  "plan": "crab",
+  "variant": 8,
+  "style": 3,
+  "size": 1.46,
+  "shape": {
+   "w": 0.546,
+   "l": 0.302,
+   "claw": 0.483,
+   "leg": 0.766,
+   "eye": 0.077,
+   "stalk": 0.129
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#342a21",
+   "belly": "#5d564c",
+   "accent": "#3a2b29",
+   "glow": "#f74eff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.44,
+  "seed": 644514
+ },
+ "shrimp-01": {
+  "plan": "shrimp",
+  "variant": 1,
+  "style": 0,
+  "size": 0.785,
+  "shape": {
+   "len": 1.239,
+   "h": 0.18,
+   "tail": 0.427,
+   "antenna": 1.144,
+   "rostrum": 0.395,
+   "curl": 0.534
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#686055",
+   "belly": "#aeaa9e",
+   "accent": "#525b67",
+   "glow": "#37ffe0"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.34,
+  "seed": 476814
+ },
+ "shrimp-02": {
+  "plan": "shrimp",
+  "variant": 2,
+  "style": 1,
+  "size": 0.842,
+  "shape": {
+   "len": 1.294,
+   "h": 0.208,
+   "tail": 0.436,
+   "antenna": 0.851,
+   "rostrum": 0.198,
+   "curl": 0.674
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#6b5e46",
+   "belly": "#b2ab94",
+   "accent": "#4e586b",
+   "glow": "#ffd566"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.39,
+  "seed": 761360
+ },
+ "shrimp-03": {
+  "plan": "shrimp",
+  "variant": 3,
+  "style": 2,
+  "size": 1.028,
+  "shape": {
+   "len": 0.979,
+   "h": 0.221,
+   "tail": 0.466,
+   "antenna": 1.147,
+   "rostrum": 0.261,
+   "curl": 0.897
+  },
+  "armor": 0.222,
+  "spikes": 2,
+  "palette": {
+   "base": "#5e443d",
+   "belly": "#9f8c82",
+   "accent": "#4e4840",
+   "glow": "#ff3ae3"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.35,
+  "seed": 912479
+ },
+ "shrimp-04": {
+  "plan": "shrimp",
+  "variant": 4,
+  "style": 3,
+  "size": 1.034,
+  "shape": {
+   "len": 0.986,
+   "h": 0.203,
+   "tail": 0.464,
+   "antenna": 1.576,
+   "rostrum": 0.327,
+   "curl": 0.413
+  },
+  "armor": 0.362,
+  "spikes": 3,
+  "palette": {
+   "base": "#4b4440",
+   "belly": "#817c77",
+   "accent": "#44363b",
+   "glow": "#31ff3c"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.34,
+  "seed": 676383
+ },
+ "shrimp-05": {
+  "plan": "shrimp",
+  "variant": 5,
+  "style": 0,
+  "size": 1.109,
+  "shape": {
+   "len": 1.116,
+   "h": 0.238,
+   "tail": 0.439,
+   "antenna": 1.555,
+   "rostrum": 0.414,
+   "curl": 0.68
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#4a4037",
+   "belly": "#80796f",
+   "accent": "#2f373e",
+   "glow": "#73fffb"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.3,
+  "seed": 667676
+ },
+ "shrimp-06": {
+  "plan": "shrimp",
+  "variant": 6,
+  "style": 1,
+  "size": 1.242,
+  "shape": {
+   "len": 1.01,
+   "h": 0.187,
+   "tail": 0.372,
+   "antenna": 0.811,
+   "rostrum": 0.381,
+   "curl": 0.889
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#3d3129",
+   "belly": "#6b635a",
+   "accent": "#412d2d",
+   "glow": "#ffcc63"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.33,
+  "seed": 685510
+ },
+ "shrimp-07": {
+  "plan": "shrimp",
+  "variant": 7,
+  "style": 2,
+  "size": 1.285,
+  "shape": {
+   "len": 0.996,
+   "h": 0.233,
+   "tail": 0.334,
+   "antenna": 0.935,
+   "rostrum": 0.478,
+   "curl": 0.884
+  },
+  "armor": 0.831,
+  "spikes": 7,
+  "palette": {
+   "base": "#403b31",
+   "belly": "#706d63",
+   "accent": "#424237",
+   "glow": "#fb6fff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.31,
+  "seed": 122163
+ },
+ "shrimp-08": {
+  "plan": "shrimp",
+  "variant": 8,
+  "style": 3,
+  "size": 1.495,
+  "shape": {
+   "len": 1.274,
+   "h": 0.243,
+   "tail": 0.492,
+   "antenna": 0.844,
+   "rostrum": 0.161,
+   "curl": 0.532
+  },
+  "armor": 1.0,
+  "spikes": 8,
+  "palette": {
+   "base": "#332d22",
+   "belly": "#5c584c",
+   "accent": "#352628",
+   "glow": "#54ff66"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.36,
+  "seed": 353078
+ },
+ "nautilus-01": {
+  "plan": "nautilus",
+  "variant": 1,
+  "style": 0,
+  "size": 0.757,
+  "shape": {
+   "shell": 0.498,
+   "coil": 1.047,
+   "tent": 11,
+   "tlen": 0.321,
+   "flare": 0.202
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#645e48",
+   "belly": "#a8a591",
+   "accent": "#706257",
+   "glow": "#29e9ff"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.42,
+  "seed": 805839
+ },
+ "nautilus-02": {
+  "plan": "nautilus",
+  "variant": 2,
+  "style": 1,
+  "size": 0.835,
+  "shape": {
+   "shell": 0.521,
+   "coil": 0.609,
+   "tent": 8,
+   "tlen": 0.473,
+   "flare": 0.069
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#676047",
+   "belly": "#adaa91",
+   "accent": "#5a5d68",
+   "glow": "#ff32db"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.45,
+  "seed": 90248
+ },
+ "nautilus-03": {
+  "plan": "nautilus",
+  "variant": 3,
+  "style": 2,
+  "size": 0.926,
+  "shape": {
+   "shell": 0.481,
+   "coil": 0.542,
+   "tent": 8,
+   "tlen": 0.587,
+   "flare": 0.237
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#605343",
+   "belly": "#a29a89",
+   "accent": "#523e39",
+   "glow": "#40ff2b"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.42,
+  "seed": 847053
+ },
+ "nautilus-04": {
+  "plan": "nautilus",
+  "variant": 4,
+  "style": 3,
+  "size": 1.04,
+  "shape": {
+   "shell": 0.441,
+   "coil": 0.983,
+   "tent": 10,
+   "tlen": 0.425,
+   "flare": 0.053
+  },
+  "armor": 0.362,
+  "spikes": 3,
+  "palette": {
+   "base": "#4c482f",
+   "belly": "#828169",
+   "accent": "#424535",
+   "glow": "#ffe028"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.48,
+  "seed": 464684
+ },
+ "nautilus-05": {
+  "plan": "nautilus",
+  "variant": 5,
+  "style": 0,
+  "size": 1.124,
+  "shape": {
+   "shell": 0.52,
+   "coil": 1.043,
+   "tent": 9,
+   "tlen": 0.347,
+   "flare": 0.226
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#484333",
+   "belly": "#7c7a6a",
+   "accent": "#3f443a",
+   "glow": "#5bffef"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.4,
+  "seed": 298502
+ },
+ "nautilus-06": {
+  "plan": "nautilus",
+  "variant": 6,
+  "style": 1,
+  "size": 1.283,
+  "shape": {
+   "shell": 0.519,
+   "coil": 0.628,
+   "tent": 11,
+   "tlen": 0.315,
+   "flare": 0.276
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#4a4433",
+   "belly": "#7f7c6c",
+   "accent": "#363b4b",
+   "glow": "#ff41e4"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.34,
+  "seed": 178809
+ },
+ "nautilus-07": {
+  "plan": "nautilus",
+  "variant": 7,
+  "style": 2,
+  "size": 1.304,
+  "shape": {
+   "shell": 0.484,
+   "coil": 0.727,
+   "tent": 9,
+   "tlen": 0.561,
+   "flare": 0.247
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#393226",
+   "belly": "#656154",
+   "accent": "#252931",
+   "glow": "#56ff4f"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.47,
+  "seed": 998805
+ },
+ "nautilus-08": {
+  "plan": "nautilus",
+  "variant": 8,
+  "style": 3,
+  "size": 1.329,
+  "shape": {
+   "shell": 0.478,
+   "coil": 0.878,
+   "tent": 11,
+   "tlen": 0.347,
+   "flare": 0.28
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#302e21",
+   "belly": "#58574a",
+   "accent": "#242721",
+   "glow": "#ffc94f"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.36,
+  "seed": 754859
+ },
+ "seahorse-01": {
+  "plan": "seahorse",
+  "variant": 1,
+  "style": 0,
+  "size": 0.804,
+  "shape": {
+   "body": 0.752,
+   "snout": 0.325,
+   "crest": 0.112,
+   "curl": 1.15,
+   "belly": 0.14,
+   "fin": 0.22
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#707461",
+   "belly": "#bbc1b1",
+   "accent": "#60735f",
+   "glow": "#ff64fc"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.47,
+  "seed": 501473
+ },
+ "seahorse-02": {
+  "plan": "seahorse",
+  "variant": 2,
+  "style": 1,
+  "size": 0.908,
+  "shape": {
+   "body": 1.102,
+   "snout": 0.385,
+   "crest": 0.314,
+   "curl": 0.589,
+   "belly": 0.111,
+   "fin": 0.211
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#5e5846",
+   "belly": "#9e9c8a",
+   "accent": "#656c5e",
+   "glow": "#ff61c6"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.34,
+  "seed": 811540
+ },
+ "seahorse-03": {
+  "plan": "seahorse",
+  "variant": 3,
+  "style": 2,
+  "size": 0.942,
+  "shape": {
+   "body": 0.989,
+   "snout": 0.299,
+   "crest": 0.29,
+   "curl": 0.96,
+   "belly": 0.115,
+   "fin": 0.161
+  },
+  "armor": 0.222,
+  "spikes": 2,
+  "palette": {
+   "base": "#555840",
+   "belly": "#909580",
+   "accent": "#47445c",
+   "glow": "#ffcc31"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.32,
+  "seed": 626109
+ },
+ "seahorse-04": {
+  "plan": "seahorse",
+  "variant": 4,
+  "style": 3,
+  "size": 1.105,
+  "shape": {
+   "body": 0.777,
+   "snout": 0.362,
+   "crest": 0.243,
+   "curl": 0.685,
+   "belly": 0.094,
+   "fin": 0.184
+  },
+  "armor": 0.362,
+  "spikes": 4,
+  "palette": {
+   "base": "#4e4b42",
+   "belly": "#86857c",
+   "accent": "#2f3442",
+   "glow": "#60ebff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.34,
+  "seed": 511801
+ },
+ "seahorse-05": {
+  "plan": "seahorse",
+  "variant": 5,
+  "style": 0,
+  "size": 1.218,
+  "shape": {
+   "body": 0.831,
+   "snout": 0.326,
+   "crest": 0.2,
+   "curl": 0.711,
+   "belly": 0.103,
+   "fin": 0.229
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#4d4e42",
+   "belly": "#84867b",
+   "accent": "#3c5038",
+   "glow": "#ff62ea"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.43,
+  "seed": 576931
+ },
+ "seahorse-06": {
+  "plan": "seahorse",
+  "variant": 6,
+  "style": 1,
+  "size": 1.29,
+  "shape": {
+   "body": 1.068,
+   "snout": 0.335,
+   "crest": 0.261,
+   "curl": 0.878,
+   "belly": 0.122,
+   "fin": 0.14
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#3e4037",
+   "belly": "#6d7068",
+   "accent": "#3e3832",
+   "glow": "#ff77e0"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.49,
+  "seed": 273046
+ },
+ "seahorse-07": {
+  "plan": "seahorse",
+  "variant": 7,
+  "style": 2,
+  "size": 1.399,
+  "shape": {
+   "body": 0.941,
+   "snout": 0.251,
+   "crest": 0.337,
+   "curl": 0.546,
+   "belly": 0.131,
+   "fin": 0.18
+  },
+  "armor": 0.831,
+  "spikes": 7,
+  "palette": {
+   "base": "#3b3e31",
+   "belly": "#696d61",
+   "accent": "#333a2f",
+   "glow": "#ffc354"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.46,
+  "seed": 6822
+ },
+ "seahorse-08": {
+  "plan": "seahorse",
+  "variant": 8,
+  "style": 3,
+  "size": 1.393,
+  "shape": {
+   "body": 1.03,
+   "snout": 0.26,
+   "crest": 0.123,
+   "curl": 1.015,
+   "belly": 0.09,
+   "fin": 0.124
+  },
+  "armor": 1.0,
+  "spikes": 8,
+  "palette": {
+   "base": "#312d1f",
+   "belly": "#595749",
+   "accent": "#32332a",
+   "glow": "#70f8ff"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.39,
+  "seed": 345435
+ },
+ "urchin-01": {
+  "plan": "urchin",
+  "variant": 1,
+  "style": 0,
+  "size": 0.817,
+  "shape": {
+   "r": 0.435,
+   "spine": 0.527,
+   "n": 125,
+   "flat": 0.747,
+   "thick": 0.029
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#755366",
+   "belly": "#c1a5b2",
+   "accent": "#84676d",
+   "glow": "#7eff8f"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.34,
+  "seed": 326983
+ },
+ "urchin-02": {
+  "plan": "urchin",
+  "variant": 2,
+  "style": 1,
+  "size": 0.9,
+  "shape": {
+   "r": 0.38,
+   "spine": 0.701,
+   "n": 120,
+   "flat": 0.793,
+   "thick": 0.016
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#5b3756",
+   "belly": "#9a7c92",
+   "accent": "#67474c",
+   "glow": "#ff44e9"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.48,
+  "seed": 783949
+ },
+ "urchin-03": {
+  "plan": "urchin",
+  "variant": 3,
+  "style": 2,
+  "size": 1.001,
+  "shape": {
+   "r": 0.405,
+   "spine": 0.796,
+   "n": 116,
+   "flat": 0.792,
+   "thick": 0.02
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#51495d",
+   "belly": "#958c9d",
+   "accent": "#4c5145",
+   "glow": "#7bfffa"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.35,
+  "seed": 898434
+ },
+ "urchin-04": {
+  "plan": "urchin",
+  "variant": 4,
+  "style": 3,
+  "size": 1.072,
+  "shape": {
+   "r": 0.374,
+   "spine": 0.784,
+   "n": 90,
+   "flat": 0.982,
+   "thick": 0.018
+  },
+  "armor": 0.362,
+  "spikes": 3,
+  "palette": {
+   "base": "#4d384a",
+   "belly": "#857280",
+   "accent": "#3e3141",
+   "glow": "#ffc04e"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.38,
+  "seed": 810382
+ },
+ "urchin-05": {
+  "plan": "urchin",
+  "variant": 5,
+  "style": 0,
+  "size": 1.132,
+  "shape": {
+   "r": 0.398,
+   "spine": 0.432,
+   "n": 126,
+   "flat": 0.854,
+   "thick": 0.029
+  },
+  "armor": 0.511,
+  "spikes": 4,
+  "palette": {
+   "base": "#463a46",
+   "belly": "#796f78",
+   "accent": "#44414d",
+   "glow": "#71ff4f"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.45,
+  "seed": 882554
+ },
+ "urchin-06": {
+  "plan": "urchin",
+  "variant": 6,
+  "style": 1,
+  "size": 1.263,
+  "shape": {
+   "r": 0.379,
+   "spine": 0.554,
+   "n": 93,
+   "flat": 0.806,
+   "thick": 0.03
+  },
+  "armor": 0.668,
+  "spikes": 6,
+  "palette": {
+   "base": "#41303d",
+   "belly": "#71636c",
+   "accent": "#3a2f3c",
+   "glow": "#ff35e2"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.34,
+  "seed": 924519
+ },
+ "urchin-07": {
+  "plan": "urchin",
+  "variant": 7,
+  "style": 2,
+  "size": 1.371,
+  "shape": {
+   "r": 0.439,
+   "spine": 0.423,
+   "n": 116,
+   "flat": 0.741,
+   "thick": 0.023
+  },
+  "armor": 0.831,
+  "spikes": 7,
+  "palette": {
+   "base": "#342f3b",
+   "belly": "#645e69",
+   "accent": "#212530",
+   "glow": "#55fff5"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.32,
+  "seed": 525659
+ },
+ "urchin-08": {
+  "plan": "urchin",
+  "variant": 8,
+  "style": 3,
+  "size": 1.466,
+  "shape": {
+   "r": 0.302,
+   "spine": 0.514,
+   "n": 89,
+   "flat": 0.974,
+   "thick": 0.017
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#322337",
+   "belly": "#605062",
+   "accent": "#2d2529",
+   "glow": "#ffce72"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.34,
+  "seed": 139394
+ },
+ "shark-01": {
+  "plan": "shark",
+  "variant": 1,
+  "style": 0,
+  "size": 1.166,
+  "shape": {
+   "len": 1.771,
+   "h": 0.215,
+   "w": 0.305,
+   "dorsal": 0.354,
+   "pect": 0.397,
+   "snout": 0.24,
+   "tail": 0.313,
+   "gill": 4
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#4b5968",
+   "belly": "#959eae",
+   "accent": "#6f675e",
+   "glow": "#49ffe3"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.3,
+  "seed": 989758
+ },
+ "shark-02": {
+  "plan": "shark",
+  "variant": 2,
+  "style": 1,
+  "size": 1.196,
+  "shape": {
+   "len": 1.767,
+   "h": 0.225,
+   "w": 0.297,
+   "dorsal": 0.302,
+   "pect": 0.374,
+   "snout": 0.352,
+   "tail": 0.583,
+   "gill": 3
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#44505c",
+   "belly": "#888f9c",
+   "accent": "#625b53",
+   "glow": "#50ff4b"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.33,
+  "seed": 838267
+ },
+ "shark-03": {
+  "plan": "shark",
+  "variant": 3,
+  "style": 2,
+  "size": 1.219,
+  "shape": {
+   "len": 1.98,
+   "h": 0.253,
+   "w": 0.291,
+   "dorsal": 0.304,
+   "pect": 0.444,
+   "snout": 0.431,
+   "tail": 0.571,
+   "gill": 3
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#4e5461",
+   "belly": "#9496a3",
+   "accent": "#403f54",
+   "glow": "#f23bff"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.39,
+  "seed": 492492
+ },
+ "shark-04": {
+  "plan": "shark",
+  "variant": 4,
+  "style": 3,
+  "size": 1.338,
+  "shape": {
+   "len": 1.448,
+   "h": 0.281,
+   "w": 0.299,
+   "dorsal": 0.45,
+   "pect": 0.551,
+   "snout": 0.41,
+   "tail": 0.513,
+   "gill": 4
+  },
+  "armor": 0.362,
+  "spikes": 4,
+  "palette": {
+   "base": "#3e4452",
+   "belly": "#7b7e8c",
+   "accent": "#413f5b",
+   "glow": "#ffc450"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.37,
+  "seed": 635958
+ },
+ "shark-05": {
+  "plan": "shark",
+  "variant": 5,
+  "style": 0,
+  "size": 1.495,
+  "shape": {
+   "len": 1.61,
+   "h": 0.288,
+   "w": 0.246,
+   "dorsal": 0.335,
+   "pect": 0.403,
+   "snout": 0.352,
+   "tail": 0.368,
+   "gill": 4
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#3c3e46",
+   "belly": "#71717a",
+   "accent": "#3b3144",
+   "glow": "#63fffc"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.36,
+  "seed": 725098
+ },
+ "shark-06": {
+  "plan": "shark",
+  "variant": 6,
+  "style": 1,
+  "size": 1.648,
+  "shape": {
+   "len": 1.548,
+   "h": 0.271,
+   "w": 0.268,
+   "dorsal": 0.357,
+   "pect": 0.42,
+   "snout": 0.368,
+   "tail": 0.592,
+   "gill": 3
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#343d46",
+   "belly": "#696f79",
+   "accent": "#393c4f",
+   "glow": "#69ff5e"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.37,
+  "seed": 992288
+ },
+ "shark-07": {
+  "plan": "shark",
+  "variant": 7,
+  "style": 2,
+  "size": 1.675,
+  "shape": {
+   "len": 1.692,
+   "h": 0.255,
+   "w": 0.213,
+   "dorsal": 0.288,
+   "pect": 0.318,
+   "snout": 0.437,
+   "tail": 0.319,
+   "gill": 4
+  },
+  "armor": 0.831,
+  "spikes": 8,
+  "palette": {
+   "base": "#29313f",
+   "belly": "#5b606f",
+   "accent": "#3e392f",
+   "glow": "#ff6cf2"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.29,
+  "seed": 418426
+ },
+ "shark-08": {
+  "plan": "shark",
+  "variant": 8,
+  "style": 3,
+  "size": 1.858,
+  "shape": {
+   "len": 1.643,
+   "h": 0.3,
+   "w": 0.277,
+   "dorsal": 0.316,
+   "pect": 0.36,
+   "snout": 0.368,
+   "tail": 0.437,
+   "gill": 4
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#232531",
+   "belly": "#4c4c59",
+   "accent": "#242b31",
+   "glow": "#ffc07c"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.45,
+  "seed": 173028
+ },
+ "whale-01": {
+  "plan": "whale",
+  "variant": 1,
+  "style": 0,
+  "size": 1.307,
+  "shape": {
+   "len": 1.911,
+   "h": 0.404,
+   "w": 0.429,
+   "head": 0.995,
+   "fluke": 0.709,
+   "flip": 0.399,
+   "hump": 0.089,
+   "jaw": 0
+  },
+  "armor": 0.0,
+  "spikes": 0,
+  "palette": {
+   "base": "#3d4661",
+   "belly": "#8489a2",
+   "accent": "#4d4457",
+   "glow": "#ff65da"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 1.2,
+   "count": 6
+  },
+  "roughness": 0.45,
+  "seed": 586493
+ },
+ "whale-02": {
+  "plan": "whale",
+  "variant": 2,
+  "style": 1,
+  "size": 1.481,
+  "shape": {
+   "len": 2.163,
+   "h": 0.437,
+   "w": 0.421,
+   "head": 0.751,
+   "fluke": 0.471,
+   "flip": 0.369,
+   "hump": 0.115,
+   "jaw": 0
+  },
+  "armor": 0.097,
+  "spikes": 0,
+  "palette": {
+   "base": "#484b6b",
+   "belly": "#9796b3",
+   "accent": "#5b7177",
+   "glow": "#ffae61"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 1.6,
+   "count": 8
+  },
+  "roughness": 0.46,
+  "seed": 92203
+ },
+ "whale-03": {
+  "plan": "whale",
+  "variant": 3,
+  "style": 2,
+  "size": 1.459,
+  "shape": {
+   "len": 2.107,
+   "h": 0.459,
+   "w": 0.34,
+   "head": 0.754,
+   "fluke": 0.488,
+   "flip": 0.49,
+   "hump": 0.106,
+   "jaw": 0
+  },
+  "armor": 0.222,
+  "spikes": 3,
+  "palette": {
+   "base": "#50505f",
+   "belly": "#9593a1",
+   "accent": "#50503c",
+   "glow": "#74ff63"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.0,
+   "count": 11
+  },
+  "roughness": 0.47,
+  "seed": 576075
+ },
+ "whale-04": {
+  "plan": "whale",
+  "variant": 4,
+  "style": 3,
+  "size": 1.63,
+  "shape": {
+   "len": 1.739,
+   "h": 0.375,
+   "w": 0.453,
+   "head": 0.903,
+   "fluke": 0.739,
+   "flip": 0.33,
+   "hump": 0.113,
+   "jaw": 0
+  },
+  "armor": 0.362,
+  "spikes": 5,
+  "palette": {
+   "base": "#374550",
+   "belly": "#737c88",
+   "accent": "#3c4748",
+   "glow": "#5ffff0"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 2.4,
+   "count": 14
+  },
+  "roughness": 0.37,
+  "seed": 965728
+ },
+ "whale-05": {
+  "plan": "whale",
+  "variant": 5,
+  "style": 0,
+  "size": 1.703,
+  "shape": {
+   "len": 1.739,
+   "h": 0.38,
+   "w": 0.412,
+   "head": 0.737,
+   "fluke": 0.737,
+   "flip": 0.37,
+   "hump": 0.077,
+   "jaw": 0
+  },
+  "armor": 0.511,
+  "spikes": 5,
+  "palette": {
+   "base": "#373444",
+   "belly": "#6d6876",
+   "accent": "#3f432f",
+   "glow": "#ff3add"
+  },
+  "marking": "dorsal",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 2.8,
+   "count": 17
+  },
+  "roughness": 0.45,
+  "seed": 368470
+ },
+ "whale-06": {
+  "plan": "whale",
+  "variant": 6,
+  "style": 1,
+  "size": 1.851,
+  "shape": {
+   "len": 2.004,
+   "h": 0.334,
+   "w": 0.403,
+   "head": 0.883,
+   "fluke": 0.607,
+   "flip": 0.303,
+   "hump": 0.061,
+   "jaw": 0
+  },
+  "armor": 0.668,
+  "spikes": 7,
+  "palette": {
+   "base": "#303841",
+   "belly": "#636871",
+   "accent": "#2b2d3c",
+   "glow": "#ff9446"
+  },
+  "marking": "spots",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 3.2,
+   "count": 20
+  },
+  "roughness": 0.45,
+  "seed": 650285
+ },
+ "whale-07": {
+  "plan": "whale",
+  "variant": 7,
+  "style": 2,
+  "size": 1.706,
+  "shape": {
+   "len": 1.797,
+   "h": 0.425,
+   "w": 0.306,
+   "head": 0.982,
+   "fluke": 0.799,
+   "flip": 0.344,
+   "hump": 0.109,
+   "jaw": 0
+  },
+  "armor": 0.831,
+  "spikes": 9,
+  "palette": {
+   "base": "#303439",
+   "belly": "#5d6066",
+   "accent": "#302a23",
+   "glow": "#61ff71"
+  },
+  "marking": "none",
+  "glow": {
+   "pattern": "spots",
+   "intensity": 3.6,
+   "count": 23
+  },
+  "roughness": 0.44,
+  "seed": 554296
+ },
+ "whale-08": {
+  "plan": "whale",
+  "variant": 8,
+  "style": 3,
+  "size": 1.852,
+  "shape": {
+   "len": 1.797,
+   "h": 0.402,
+   "w": 0.435,
+   "head": 0.985,
+   "fluke": 0.709,
+   "flip": 0.465,
+   "hump": 0.037,
+   "jaw": 0
+  },
+  "armor": 1.0,
+  "spikes": 9,
+  "palette": {
+   "base": "#272c32",
+   "belly": "#51535b",
+   "accent": "#262d30",
+   "glow": "#5dffe7"
+  },
+  "marking": "bands",
+  "glow": {
+   "pattern": "lines",
+   "intensity": 4.0,
+   "count": 26
+  },
+  "roughness": 0.46,
+  "seed": 469808
+ }
+}

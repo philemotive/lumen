@@ -88,7 +88,10 @@ const LumenWorld = (() => {
   }
 
   const tile = (W, x, y) => (x >= 0 && y >= 0 && x < W.w && y < W.h ? W.t[y * W.w + x] : ROCK);
-  const walkable = (W, x, y) => WALK.has(tile(W, x, y));
+  // props (signs, the clinic, trainers, gate boulders) stand on tiles and block them; pickups do not
+  const solid = p => p.k === 'sign' || p.k === 'clinic' || p.k === 'npc' || (p.k === 'gate' && !p.open);
+  const propAt = (W, x, y) => (W.props || []).find(p => p.x === x && p.y === y && !(p.k === 'item' && p.got) && !(p.k === 'gate' && p.open)) || null;
+  const walkable = (W, x, y) => WALK.has(tile(W, x, y)) && !(W.props || []).some(p => p.x === x && p.y === y && solid(p));
   const blockOf = (x, y) => mk(Math.floor(x / BW), Math.floor(y / BH));
   // the room a tile belongs to: the block it lies in, if there is a chamber there
   function roomAt(W, x, y) {
@@ -143,6 +146,93 @@ const LumenWorld = (() => {
     }
     return best;
   }
+  /* ------------------------------------------------------------------ props (pure, seeded, saved by the game) */
+  // free sand in a chamber that never closes a way: off the middle row and column; `strict` keeps to the outer rows
+  function spots(W, c, strict) {
+    const out = [];
+    if (strict && c.y1 - c.y0 < 4) return out;
+    for (let y = c.y0; y <= c.y1; y++)
+      for (let x = c.x0; x <= c.x1; x++) {
+        if (x === c.cx || y === c.cy || tile(W, x, y) !== SAND) continue;
+        if (strict && y !== c.y0 && y !== c.y1) continue;
+        out.push([x, y]);
+      }
+    return out;
+  }
+  // what stands in this floor: signs, a clinic, a trainer, pickups and (if the diver knows a command) a gate on a dead end
+  function genProps(W, map, floor, o = {}) {
+    const props = [], used = new Set(), cs = Object.values(W.rooms);
+    const take = (c, strict, salt) => {
+      const s = spots(W, c, strict).filter(([x, y]) => !used.has(mk(x, y)));
+      if (!s.length) return null;
+      const [x, y] = s[Math.floor(hash(W.seed, c.cx, c.cy, salt) * s.length)];
+      used.add(mk(x, y));
+      return [x, y];
+    };
+    const order = cs.slice().sort((a, b) => hash(W.seed, a.cx, a.cy, 40) - hash(W.seed, b.cx, b.cy, 40));
+    const start = cs.find(c => c.t === 'start');
+    const plain = order.filter(c => c.t !== 'start' && c.t !== 'boss' && c.t !== 'kelp');
+    let n = 0;
+    const add = (k, c, xy, extra) => xy && props.push({ id: k[0] + (n++), k, x: xy[0], y: xy[1], room: c.key, ...extra });
+    if (start) add('sign', start, take(start, true, 41), { n: 0 });
+    if (floor >= 2 && plain[0]) add('sign', plain[0], take(plain[0], true, 42), { n: 1 });
+    if (start && floor >= 2 && floor % 3 === 2) add('clinic', start, take(start, true, 43));
+    if (floor >= 2) {
+      const foe = new Set(['fight', 'echo', 'shoal']);
+      const t = plain.filter(c => c.y1 - c.y0 >= 4).sort((a, b) => foe.has(a.t) - foe.has(b.t))[0];
+      const xy = t && take(t, true, 44);
+      if (xy) add('npc', t, xy, { f: xy[1] === t.y0 ? 'd' : 'u', n: Math.floor(hash(W.seed, floor, 7, 45) * 6), beaten: false });
+    }
+    for (const c of order.filter(c => c.t !== 'boss' && c.t !== 'kelp').slice(0, 3)) {
+      if (props.filter(p => p.k === 'item').length >= 2 + (floor > 3 ? 1 : 0)) break;
+      const r = hash(W.seed, c.cx, c.cy, 46);
+      add('item', c, take(c, false, 47), { kind: r < 0.5 ? 'shell' : r < 0.75 ? 'net' : 'potion', got: false });
+    }
+    if (o.known && floor >= 2 && hash(W.seed, floor, 3, 50) < 0.8) {
+      const live = Object.entries(map.rooms).filter(([, r]) => !r.hidden);
+      const nb = (r) => live.filter(([, q]) => Math.abs(q.x - r.x) + Math.abs(q.y - r.y) === 1);
+      const leaves = live.filter(([k, r]) => r.t !== 'boss' && r.t !== 'start' && !r.v && !r.d && nb(r).length === 1 && W.rooms[k])
+        .sort((a, b) => hash(W.seed, a[1].x, a[1].y, 51) - hash(W.seed, b[1].x, b[1].y, 51));
+      for (const [k, r] of leaves) {
+        const pk = mk(nb(r)[0][1].x, nb(r)[0][1].y), lc = W.rooms[k], pc = W.rooms[pk];
+        if (!pc) continue;
+        const ts = [];
+        if (pc.cy === lc.cy) for (let x = Math.min(lc.x1, pc.x1) + 1; x < Math.max(lc.x0, pc.x0); x++) ts.push([x, lc.cy]);
+        else for (let y = Math.min(lc.y1, pc.y1) + 1; y < Math.max(lc.y0, pc.y0); y++) ts.push([lc.cx, y]);
+        const g = ts[Math.floor(ts.length / 2)];
+        if (g && tile(W, g[0], g[1]) === PATH) { add('gate', lc, g, { gate: k, open: false }); break; }
+      }
+    }
+    return props;
+  }
+  // rooms still shut behind a boulder
+  const shut = props => (props || []).filter(p => p.k === 'gate' && !p.open).map(p => p.gate);
+  // does this diver see (px, py)? along its facing, in its own chamber, nothing in between
+  function sees(W, p, px, py, range = 5) {
+    if (p.k !== 'npc' || p.beaten) return false;
+    const [dx, dy] = DIR[p.f] || DIR.d;
+    for (let i = 1; i <= range; i++) {
+      const x = p.x + dx * i, y = p.y + dy * i;
+      if (x === px && y === py) return roomAt(W, x, y) === roomAt(W, p.x, p.y);
+      if (!walkable(W, x, y)) return false;
+    }
+    return false;
+  }
+  // the light of the day: [r, g, b, alpha] for an hour (0..24), smooth: dawn, day, dusk, night. subtle
+  const TOD = [[0, 10, 20, 70, .14], [5, 20, 30, 80, .12], [6.5, 255, 160, 110, .07], [8.5, 255, 220, 160, 0],
+    [16.5, 255, 220, 160, 0], [18.5, 255, 130, 70, .08], [20, 40, 30, 90, .12], [24, 10, 20, 70, .14]];
+  function tint(h) {
+    h = ((h % 24) + 24) % 24;
+    for (let i = 1; i < TOD.length; i++) {
+      if (h <= TOD[i][0]) {
+        const a = TOD[i - 1], b = TOD[i], k = (h - a[0]) / (b[0] - a[0]);
+        return [1, 2, 3, 4].map(j => a[j] + (b[j] - a[j]) * k);
+      }
+    }
+    return [10, 20, 70, .14];
+  }
+  const partOfDay = h => (h < 5 || h >= 20 ? 'night' : h < 8.5 ? 'dawn' : h < 17 ? 'day' : 'dusk');
+
   // a short walk to a clicked tile (breadth first); ok(x, y) says which tiles you may cross
   function path(W, from, to, ok = () => true, limit = 2500) {
     const [fx, fy] = from, [tx, ty] = to;
@@ -185,6 +275,49 @@ const LumenWorld = (() => {
       rock3: 'hsl(' + r + ',12%,40%)', deep: 'hsl(' + r + ',45%,7%)', water: 'hsl(' + ((195 + hue + 360) % 360) + ',70%,30%)',
     };
   }
+  // ---- the Blender atlas (64-lumen-bestiary.js, static/bestiary): sprites when it loaded, the canvas drawings otherwise
+  const BS = typeof LumenBestiary === 'object' ? LumenBestiary : null;
+  const atlas = () => (BS && BS.hasAtlas() ? BS : null);
+  // a sprite frame drawn around a point (the sprite carries its own soft shadow)
+  function blit(ctx, f, cx, cy, size, alpha = 1) {
+    if (!f) return false;
+    if (alpha !== 1) ctx.globalAlpha *= alpha;
+    ctx.drawImage(f.img, f.sx, f.sy, f.sw, f.sh, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+    if (alpha !== 1) ctx.globalAlpha /= alpha;
+    return true;
+  }
+  const PROP_OF = { start: 'rope', shop: 'hermit', wreck: 'wreck', pocket: 'pocket', discover: 'discover', secret: 'discover' };
+  const PROP_K = { sign: 'sign', gate: 'gate', clinic: 'clinic', item: 'chest' };
+  // a prop of the atlas, standing on a tile (they may be taller than the tile)
+  function atlasProp(ctx, name, x, y, T) {
+    const f = BS.prop(name);
+    if (!f) return false;
+    const s = T * 1.9;
+    return blit(ctx, f, x + T / 2, y + T * 0.5 - s * 0.18, s);
+  }
+  const frameOf = (t, moving, n = 4, rate = 8) => (moving ? Math.floor(t * rate) % n : 0);
+  // film grain: one small noise tile, shifted a little every few frames
+  let grain = null;
+  function grainTile() {
+    if (grain || typeof document !== 'object') return grain;
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const g = c.getContext('2d'), d = g.createImageData(96, 96);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const n = Math.random() * 255;
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = n;
+      d.data[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    return (grain = c);
+  }
+  let dark = null;
+  const darkLayer = (cw, ch) => {
+    if (typeof document !== 'object') return null;
+    if (!dark) dark = document.createElement('canvas');
+    if (dark.width !== cw || dark.height !== ch) { dark.width = cw; dark.height = ch; }
+    return dark;
+  };
   // the little ones in the reef
   function fish(ctx, x, y, s, color, t, dir = 1, alpha = 1) {
     ctx.save();
@@ -238,65 +371,125 @@ const LumenWorld = (() => {
     ctx.restore();
   }
   // the diver: a little glowing manta, wings beating faster while it swims
-  function manta(ctx, x, y, T, f, color, t, moving, still) {
-    const ang = { r: 0, d: Math.PI / 2, l: Math.PI, u: -Math.PI / 2 }[f] ?? Math.PI / 2;
-    const flap = still ? 0 : Math.sin(t * (moving ? 16 : 4)) * (moving ? 0.22 : 0.1);
-    shadow(ctx, x, y + T * 0.32, T * 0.34, 0.32);
+  // a human diver, seen from above at a slant like a handheld RPG: wetsuit, mask, fins, a tank on
+  // the back and a headlamp (the light is still yours). f: u/d/l/r, a walk cycle while moving
+  const LOOKS = [
+    { suit: '#1f4f7a', skin: '#f1c6a2', hair: '#3a2a1e' },
+    { suit: '#5b2f3c', skin: '#c98d62', hair: '#1c1410' },
+    { suit: '#2f5a3a', skin: '#e9b48c', hair: '#c8642f' },
+    { suit: '#4a3a6e', skin: '#8a5a3c', hair: '#0f0c0a' },
+  ];
+  function diver(ctx, x, y, T, f, color, t, moving, still, look = LOOKS[0]) {
+    const u = T / 32, side = f === 'l' || f === 'r';
+    const ph = still || !moving ? 0 : Math.sin(t * 15);
+    const lift = -Math.abs(ph) * u;
+    shadow(ctx, x, y + 12 * u, 8.5 * u, 0.34);
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    const s = T * 0.56;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = T * 0.35;
-    const g = ctx.createLinearGradient(-s, 0, s, 0);
-    g.addColorStop(0, '#0d2f45');
-    g.addColorStop(0.55, rgba(color, 0.95));
-    g.addColorStop(1, '#e9fffb');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(s * 0.85, 0);
-    ctx.quadraticCurveTo(s * 0.35, -s * 0.25, 0, -s * (0.95 + flap));
-    ctx.quadraticCurveTo(-s * 0.2, -s * 0.35, -s * 0.55, -s * 0.12);
-    ctx.lineTo(-s * 0.55, s * 0.12);
-    ctx.quadraticCurveTo(-s * 0.2, s * 0.35, 0, s * (0.95 + flap));
-    ctx.quadraticCurveTo(s * 0.35, s * 0.25, s * 0.85, 0);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(4,22,36,.7)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    // the tail
-    ctx.strokeStyle = rgba(color, 0.85);
-    ctx.lineWidth = Math.max(1.5, T * 0.04);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.5, 0);
-    ctx.quadraticCurveTo(-s * 0.95, Math.sin(t * 5) * s * 0.18, -s * 1.3, Math.sin(t * 5 + 1) * s * 0.1);
-    ctx.stroke();
-    // head fins and eyes
-    ctx.fillStyle = '#062033';
-    for (const sy of [-1, 1]) {
+    ctx.translate(x, y + lift);
+    if (f === 'l') ctx.scale(-1, 1);
+    const blob = (cx, cy, rx, ry, fill) => {
+      ctx.fillStyle = fill;
       ctx.beginPath();
-      ctx.ellipse(s * 0.62, sy * s * 0.13, s * 0.07, s * 0.05, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
-    }
-    ctx.fillStyle = '#fff';
-    for (const sy of [-1, 1]) {
+    };
+    const box = (bx, by, w, h, r, fill) => {
+      ctx.fillStyle = fill;
       ctx.beginPath();
-      ctx.arc(s * 0.64, sy * s * 0.14, s * 0.025, 0, Math.PI * 2);
+      ctx.roundRect(bx, by, w, h, r);
       ctx.fill();
+    };
+    const suit = look.suit, dark = 'rgba(4,14,24,.55)', fin = '#ffcf3f';
+    ctx.lineWidth = Math.max(1, 1.1 * u);
+    ctx.strokeStyle = 'rgba(4,14,24,.8)';
+    if (side) {
+      // legs one behind the other, fins pointing forward
+      for (const [k, shade] of [[-1, 0.75], [1, 1]]) {
+        const lx = k * ph * 2.2 * u;
+        box(lx - 2 * u, 4 * u, 4 * u, 7.5 * u, 1.5 * u, shade < 1 ? '#0d2236' : suit);
+        blob(lx + 2.2 * u, 11.6 * u, 3.6 * u, 1.6 * u, shade < 1 ? '#c9a22f' : fin);
+      }
+      box(-9 * u, -4 * u, 4.5 * u, 10 * u, 2 * u, '#c9d3da');
+      box(-8.4 * u, -5.4 * u, 3.2 * u, 2 * u, 1 * u, '#8b979f');
+      box(-4.6 * u, -3.5 * u, 9.2 * u, 10 * u, 3.5 * u, suit);
+      box(-4.6 * u, 1 * u, 9.2 * u, 1.6 * u, 0.6 * u, color);
+      box(-1.6 * u + ph * 2 * u, -2 * u, 3.4 * u, 7.5 * u, 1.6 * u, '#173a5a');
+      blob(0.1 * u + ph * 2 * u, 5.8 * u, 1.6 * u, 1.6 * u, look.skin);
+      // head: face to the right, hair behind
+      blob(0.5 * u, -9 * u, 7 * u, 7 * u, look.skin);
+      ctx.fillStyle = look.hair;
+      ctx.beginPath();
+      ctx.arc(0.5 * u, -9 * u, 7.1 * u, Math.PI * 0.55, Math.PI * 1.85);
+      ctx.closePath();
+      ctx.fill();
+      box(1.6 * u, -11.6 * u, 6.2 * u, 4.6 * u, 1.8 * u, '#1d3b4f');
+      box(2.4 * u, -10.9 * u, 4.8 * u, 3.2 * u, 1.3 * u, 'rgba(127,230,255,.9)');
+      blob(5 * u, -9.4 * u, 0.8 * u, 0.9 * u, '#0b1a26');
+      ctx.strokeStyle = '#ff6b5a';
+      ctx.lineWidth = 1.4 * u;
+      ctx.beginPath();
+      ctx.moveTo(-3 * u, -8 * u);
+      ctx.quadraticCurveTo(-6.5 * u, -12 * u, -4.5 * u, -16 * u);
+      ctx.stroke();
+    } else {
+      const back = f === 'u';
+      for (const k of [-1, 1]) {
+        const lo = k * ph * 1.6 * u;
+        box(k * 3 * u - 2 * u, 4 * u + lo * 0.4, 4 * u, 7 * u + lo, 1.6 * u, suit);
+        blob(k * 3.4 * u, 11.4 * u + lo, 2.8 * u, 2 * u, fin);
+      }
+      if (!back) {
+        blob(-6.2 * u, -3.6 * u, 1.6 * u, 1.6 * u, '#c9d3da');
+        blob(6.2 * u, -3.6 * u, 1.6 * u, 1.6 * u, '#c9d3da');
+      }
+      box(-6 * u, -3.5 * u, 12 * u, 10 * u, 4 * u, suit);
+      box(-6 * u, 1 * u, 12 * u, 1.6 * u, 0.6 * u, color);
+      box(-6 * u, 4.6 * u, 12 * u, 1.3 * u, 0.6 * u, dark);
+      for (const k of [-1, 1]) {
+        const sw = -k * ph * 1.4 * u;
+        box(k * 7.2 * u - 1.7 * u, -2.5 * u + sw, 3.4 * u, 7.2 * u, 1.6 * u, '#173a5a');
+        blob(k * 7.2 * u, 5 * u + sw, 1.6 * u, 1.6 * u, look.skin);
+      }
+      if (back) {
+        box(-3.6 * u, -4.5 * u, 7.2 * u, 10.5 * u, 2.6 * u, '#c9d3da');
+        box(-3.6 * u, -1.5 * u, 7.2 * u, 1.2 * u, 0.5 * u, '#8b979f');
+        box(-3.6 * u, 2.5 * u, 7.2 * u, 1.2 * u, 0.5 * u, '#8b979f');
+        blob(0, -9 * u, 7.3 * u, 7.1 * u, look.hair);
+        box(-7.3 * u, -10 * u, 14.6 * u, 1.6 * u, 0.8 * u, '#1d3b4f');
+      } else {
+        blob(0, -9 * u, 7.3 * u, 7.1 * u, look.skin);
+        ctx.fillStyle = look.hair;
+        ctx.beginPath();
+        ctx.ellipse(0, -10.5 * u, 7.5 * u, 6 * u, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+        box(-6.2 * u, -11.6 * u, 12.4 * u, 5.6 * u, 2.4 * u, '#1d3b4f');
+        box(-5.2 * u, -10.8 * u, 10.4 * u, 4 * u, 1.8 * u, 'rgba(127,230,255,.9)');
+        blob(-2.4 * u, -8.8 * u, 0.9 * u, 1 * u, '#0b1a26');
+        blob(2.4 * u, -8.8 * u, 0.9 * u, 1 * u, '#0b1a26');
+        ctx.fillStyle = 'rgba(255,255,255,.75)';
+        ctx.fillRect(-4.4 * u, -10.3 * u, 2.2 * u, 0.9 * u);
+        ctx.strokeStyle = '#ff6b5a';
+        ctx.lineWidth = 1.4 * u;
+        ctx.beginPath();
+        ctx.moveTo(6.2 * u, -8 * u);
+        ctx.quadraticCurveTo(8.6 * u, -11 * u, 7.4 * u, -15.5 * u);
+        ctx.stroke();
+        blob(0, -6 * u, 1.6 * u, 0.7 * u, '#a5654a');
+      }
     }
     ctx.restore();
-    // the lamp on its back
-    const lg = ctx.createRadialGradient(x, y, 0, x, y, T * 0.3);
+    // the headlamp
+    const hx = x + (f === 'r' ? 2 * u : f === 'l' ? -2 * u : 0), hy = y + lift - 15.2 * u;
+    const lg = ctx.createRadialGradient(hx, hy, 0, hx, hy, T * 0.34);
     lg.addColorStop(0, 'rgba(255,255,240,.95)');
-    lg.addColorStop(0.25, rgba(color, 0.5));
+    lg.addColorStop(0.18, rgba(color, 0.55));
     lg.addColorStop(1, rgba(color, 0));
     ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.arc(x, y, T * 0.3, 0, Math.PI * 2);
+    ctx.arc(hx, hy, T * 0.34, 0, Math.PI * 2);
     ctx.fill();
   }
+
   function kelpTile(ctx, x, y, T, t, seed, tx, ty, spent, still, over) {
     // three blades per tile, rooted at the bottom; sway with the current
     for (let i = 0; i < 4; i++) {
@@ -389,9 +582,146 @@ const LumenWorld = (() => {
     }
   }
   // the thing in the middle of a chamber, by what the room is and what is left of it
+  // the guardian's lair: a stone dais with a turning ring of runes, two braziers and the guardian
+  // itself, the same 3D animal as in the fight, hovering over it. Beaten, the dais stays lit and empty.
+  // [radius, x, y] per animal, as a share of the portrait: the meshes have different origins
+  const LAIR = [[0.2, 0.02, 0], [0.42, -0.14, 0], [0.27, 0, -0.08], [0.33, -0.05, 0], [0.25, -0.05, -0.02], [0.33, 0.04, -0.06]];
+  function lair(ctx, v, cx, cy, T, t, done, still) {
+    const gold = '#ffd36e', g = v.guardian || { id: 0, color: gold };
+    const dy = cy + T * 0.35;
+    // the dais
+    shadow(ctx, cx, dy + T * 0.12, T * 1.25, 0.4);
+    ctx.fillStyle = '#3d4552';
+    ctx.beginPath();
+    ctx.ellipse(cx, dy + T * 0.08, T * 1.15, T * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5b6573';
+    ctx.beginPath();
+    ctx.ellipse(cx, dy, T * 1.15, T * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2a303b';
+    ctx.beginPath();
+    ctx.ellipse(cx, dy, T * 0.9, T * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // runes turning on the rim
+    const spin = still ? 0 : t * 0.35;
+    ctx.save();
+    ctx.shadowColor = gold;
+    ctx.shadowBlur = T * 0.25;
+    ctx.fillStyle = rgba(gold, done ? 0.35 : 0.55 + 0.3 * Math.sin(t * 2));
+    for (let i = 0; i < 14; i++) {
+      const a = spin + (i / 14) * Math.PI * 2;
+      const rx = cx + Math.cos(a) * T * 1.02, ry = dy + Math.sin(a) * T * 0.4;
+      ctx.fillRect(rx - T * 0.035, ry - T * 0.035, T * 0.07, T * 0.07);
+    }
+    ctx.restore();
+    // braziers on both sides
+    for (const sx of [-1, 1]) {
+      const bx = cx + sx * T * 1.45, by = dy - T * 0.1;
+      shadow(ctx, bx, by + T * 0.32, T * 0.22, 0.3);
+      ctx.fillStyle = '#4a525e';
+      ctx.fillRect(bx - T * 0.09, by - T * 0.25, T * 0.18, T * 0.55);
+      ctx.fillStyle = '#6d7785';
+      ctx.fillRect(bx - T * 0.16, by - T * 0.3, T * 0.32, T * 0.08);
+      const fl = still ? 1 : 0.8 + 0.2 * Math.sin(t * 9 + sx * 3);
+      const fg = ctx.createRadialGradient(bx, by - T * 0.42, 0, bx, by - T * 0.42, T * 0.42 * fl);
+      fg.addColorStop(0, 'rgba(255,250,220,.95)');
+      fg.addColorStop(0.3, rgba(gold, 0.75));
+      fg.addColorStop(1, rgba(gold, 0));
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(bx, by - T * 0.42, T * 0.42 * fl, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (done) {
+      // the way down, open now
+      const lg = ctx.createRadialGradient(cx, dy, 0, cx, dy, T * 0.8);
+      lg.addColorStop(0, 'rgba(255,240,190,.8)');
+      lg.addColorStop(1, 'rgba(255,211,110,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.ellipse(cx, dy, T * 0.8, T * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    // the guardian
+    const hover = still ? 0 : Math.sin(t * 1.6) * T * 0.08;
+    const gx = cx, gy = cy - T * 0.55 + hover, px = T * 3.2;
+    const halo = ctx.createRadialGradient(gx, gy, 0, gx, gy, T * 1.5);
+    halo.addColorStop(0, rgba(g.color, 0.32));
+    halo.addColorStop(1, rgba(g.color, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(gx, gy, T * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    const L = LAIR[g.id] || LAIR[0];
+    const img = v.portrait?.(g.id, px * (v.dpr || 1), { t, tint: g.color, boss: true, power: 0.15, turn: Math.sin(t * 0.4) * 0.3, radius: L[0], dx: L[1], dy: L[2] });
+    if (img) ctx.drawImage(img, gx - px / 2, gy - px / 2, px, px);
+    else if (typeof TideOcean === 'object' && TideOcean.animal) {
+      ctx.save();
+      if (g.id === 1) {
+        ctx.translate(gx, gy);
+        ctx.rotate(Math.PI / 2);
+        TideOcean.animal(ctx, g.id, 0, 0, T * 0.009, t, 0.2, false);
+      } else TideOcean.animal(ctx, g.id, gx, gy, T * 0.011, t, 0.2, false);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.shadowColor = gold;
+    ctx.shadowBlur = T * 0.3;
+    glyph(ctx, v.icon('crown'), gx, gy - T * 1.25, T * 0.5, gold, 2);
+    ctx.restore();
+  }
+  // a creature on the map: its rendered sprite when the art has one, otherwise the same 3D animal
+  // as in the fight, drawn small. dark: unseen, a silhouette; ghost: an echo, pale and see-through
+  function creature(ctx, v, id, cx, cy, T, t, c, { dark = false, ghost = false, dir } = {}) {
+    const still = v.still, A = atlas();
+    dir = dir || (Math.sin(t * 0.7 + (c?.cx || 0)) > 0 ? 'r' : 'l');
+    const glowCol = v.creatureColor ? v.creatureColor(c) : '#7cf2de';
+    // a cold pool of light under it, so it stands out of the floor
+    if (!dark) {
+      const g = ctx.createRadialGradient(cx, cy + T * 0.2, 0, cx, cy + T * 0.2, T * 0.8);
+      g.addColorStop(0, rgba(glowCol, ghost ? 0.06 : 0.08));
+      g.addColorStop(1, rgba(glowCol, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - T, cy - T * 0.6, T * 2, T * 1.6);
+    }
+    ctx.save();
+    if (dark) ctx.filter = 'brightness(0.12) saturate(0)';
+    else if (ghost) {
+      ctx.filter = 'grayscale(0.7) brightness(1.4)';
+      ctx.globalAlpha *= 0.42 + (still ? 0 : 0.18 * Math.sin(t * 3));
+    }
+    let drawn = false;
+    const f = A && id && A.mapFrame(id, still ? 'd' : dir, still ? 0 : Math.floor(t * 5) % 4);
+    if (f) drawn = blit(ctx, f, cx, cy, T * 1.35);
+    else if (v.portrait && BS) {
+      const sh = id && BS.get(id), o = sh && BS.originalShape(id);
+      const ix = o ? o[0] : sh ? BS.typeIx(sh) : 0, L = LAIR[ix] || LAIR[0], px = T * 1.7;
+      const img = v.portrait(ix, px * (v.dpr || 1), { t: t + (c?.cx || 0), tint: glowCol, power: 0.1, turn: dir === 'r' ? 0.5 : -0.5, radius: L[0] * (o ? 0.85 + 0.12 * o[1] : 1), dx: L[1], dy: L[2] });
+      if (img) {
+        ctx.drawImage(img, cx - px / 2, cy - px / 2, px, px);
+        drawn = true;
+      }
+    }
+    ctx.restore();
+    if (dark || !drawn) {
+      // two eyes catching the headlamp
+      const blink = still ? 1 : Math.sin(t * 0.9 + (c?.cx || 0)) > -0.92 ? 1 : 0.1;
+      ctx.fillStyle = 'rgba(190,240,255,' + (0.55 * blink).toFixed(2) + ')';
+      for (const k of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(cx + k * T * 0.07, cy - T * 0.05, T * 0.025, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
   function feature(ctx, v, c, r, x, y, T, t) {
-    const cx = x + T / 2, cy = y + T / 2, still = v.still, bob = still ? 0 : Math.sin(t * 2 + c.cx) * T * 0.06;
+    let cx = x + T / 2;
+    const cy = y + T / 2, still = v.still, bob = still ? 0 : Math.sin(t * 2 + c.cx) * T * 0.06;
     const known = v.known(r), done = r.d, ty = r.t;
+    const A = atlas();
+    if (A && PROP_OF[ty] && atlasProp(ctx, PROP_OF[ty], x, y, T)) return;
     if (ty === 'start') {
       // the rope you came down, with its buoy
       ctx.strokeStyle = '#c9a66b';
@@ -409,72 +739,40 @@ const LumenWorld = (() => {
       ctx.fillRect(cx - T * 0.24, cy - T * 0.05 + bob * 0.5, T * 0.48, T * 0.1);
       return;
     }
-    if ((ty === 'fight' || ty === 'echo' || ty === 'shoal') && done) {
-      // a cleared chamber: the creature's spot, a few shells and a pearl glint
-      ctx.fillStyle = 'rgba(255,255,255,.12)';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + T * 0.15, T * 0.34, T * 0.16, 0, 0, Math.PI * 2);
-      ctx.fill();
-      for (const [dx, col] of [[-0.16, '#f2d8c4'], [0.14, '#e8c3e0'], [0, '#fff8ea']]) {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(cx + dx * T, cy + T * 0.12 + (dx ? 0 : -T * 0.06), T * (dx ? 0.07 : 0.06), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      return;
-    }
+    // creatures are never drawn by hand: a rendered sprite, or the real 3D animal (see creature())
+    if ((ty === 'fight' || ty === 'echo' || ty === 'shoal') && done) return;
     if (ty === 'fight') {
+      const id = v.speciesOf?.(c, r);
+      // the room's rival diver stands beside its lead creature
+      const A2 = atlas(), df = A2 && A2.diverFrame('trainer', 'd', 0);
+      if (df) {
+        ctx.save();
+        if (!known) ctx.filter = 'brightness(0.15) saturate(0)';
+        blit(ctx, df, cx - T * 0.62, cy - T * 0.12, T * 1.7);
+        ctx.restore();
+        cx += T * 0.42;
+      }
       if (!known) {
-        // a shadow circling in the dark: something lives here
-        const a = t * 1.3 + c.cx;
-        shadow(ctx, cx, cy + T * 0.3, T * 0.3, 0.2);
-        fish(ctx, cx + Math.cos(a) * T * 0.12, cy + bob, T * 0.7, 'rgba(10,25,40,.85)', t, Math.sin(a) > 0 ? 1 : -1);
-        if (v.alertKey === c.key) return;
-        ctx.fillStyle = 'rgba(220,240,255,.85)';
-        ctx.font = '700 ' + Math.round(T * 0.34) + 'px Georgia, serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('?', cx, cy - T * 0.32 + bob);
+        // something lives in the dark here: a silhouette with two cold points of light
+        creature(ctx, v, id, cx, cy + bob, T, t, c, { dark: true });
         return;
       }
-      shadow(ctx, cx, cy + T * 0.3, T * 0.3);
-      fish(ctx, cx, cy + bob, T * 0.72, v.creatureColor(c), t, Math.sin(t * 0.7 + c.cx) > 0 ? 1 : -1);
+      creature(ctx, v, id, cx, cy + bob, T, t, c);
       return;
     }
     if (ty === 'shoal') {
-      shadow(ctx, cx, cy + T * 0.32, T * 0.4, 0.22);
       for (let i = 0; i < 3; i++) {
-        const a = (still ? 0 : t * 1.4) + i * 2.09;
-        fish(ctx, cx + Math.cos(a) * T * 0.28, cy + Math.sin(a) * T * 0.16 + bob, T * 0.42, ['#ff9b6e', '#ffd36e', '#7cf2de'][i], t + i, Math.sin(a) < 0 ? 1 : -1);
+        const a = (still ? 0 : t * 1.1) + i * 2.09;
+        creature(ctx, v, 'fish-02', cx + Math.cos(a) * T * 0.34, cy + Math.sin(a) * T * 0.18 + bob, T * 0.62, t + i, c, { dir: Math.sin(a) < 0 ? 'r' : 'l' });
       }
       return;
     }
     if (ty === 'echo') {
-      fish(ctx, cx, cy + bob, T * 0.72, '#c9b8ff', t, 1, 0.45 + 0.25 * Math.sin(t * 3));
+      creature(ctx, v, v.speciesOf?.(c, r), cx, cy + bob, T, t, c, { ghost: true });
       return;
     }
     if (ty === 'boss') {
-      // the guardian's gate: two pillars, an arch, a dark current inside
-      for (const sx of [-1, 1]) {
-        ctx.fillStyle = '#56606d';
-        ctx.fillRect(cx + sx * T * 0.42 - T * 0.11, cy - T * 0.55, T * 0.22, T * 0.95);
-        ctx.fillStyle = '#7b8794';
-        ctx.fillRect(cx + sx * T * 0.42 - T * 0.11, cy - T * 0.55, T * 0.22, T * 0.08);
-      }
-      ctx.fillStyle = '#6b7682';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy - T * 0.55, T * 0.56, T * 0.2, 0, Math.PI, 0);
-      ctx.fill();
-      const g = ctx.createRadialGradient(cx, cy - T * 0.05, 0, cx, cy - T * 0.05, T * 0.38);
-      g.addColorStop(0, done ? 'rgba(255,220,120,.8)' : 'rgba(255,211,110,.55)');
-      g.addColorStop(0.5, 'rgba(60,20,80,.8)');
-      g.addColorStop(1, 'rgba(10,5,20,.9)');
-      ctx.fillStyle = g;
-      ctx.fillRect(cx - T * 0.31, cy - T * 0.5, T * 0.62, T * 0.88);
-      ctx.save();
-      ctx.shadowColor = '#ffd36e';
-      ctx.shadowBlur = T * 0.3;
-      glyph(ctx, v.icon('crown'), cx, cy - T * 0.08 + bob * 0.6, T * 0.46, '#ffd36e', 2);
-      ctx.restore();
+      lair(ctx, v, cx, cy, T, t, done, still);
       return;
     }
     if (ty === 'shop') {
@@ -572,6 +870,96 @@ const LumenWorld = (() => {
   }
 
   // one frame. v carries the world, the floor's rooms and how to read them, the camera and the clock
+
+  // a prop: sign, coral clinic, gate boulder, pickup, trainer diver
+  function propArt(ctx, p, x, y, T, t, still, v) {
+    const bob = still ? 0 : Math.sin(t * 2.2 + p.x) * T * 0.04;
+    if (p.k === 'sign') {
+      shadow(ctx, x + T / 2, y + T * 0.9, T * 0.3, 0.3);
+      ctx.fillStyle = '#6b4a2f';
+      ctx.fillRect(x + T * 0.46, y + T * 0.45, T * 0.08, T * 0.45);
+      ctx.fillStyle = '#c9985e';
+      ctx.beginPath();
+      ctx.roundRect(x + T * 0.16, y + T * 0.14, T * 0.68, T * 0.38, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#6b4a2f';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#6b4a2f';
+      for (let i = 0; i < 2; i++) ctx.fillRect(x + T * 0.26, y + T * (0.24 + i * 0.12), T * (0.48 - i * 0.14), 2);
+    } else if (p.k === 'gate') {
+      shadow(ctx, x + T / 2, y + T * 0.88, T * 0.46, 0.35);
+      for (const [dx, dy, r, c] of [[0.34, 0.62, 0.3, '#5d6b7a'], [0.66, 0.6, 0.27, '#6c7b8a'], [0.5, 0.36, 0.3, '#7d8c9b']]) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.ellipse(x + T * dx, y + T * dy, T * r, T * r * 0.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255,211,110,' + (still ? 0.7 : 0.45 + Math.sin(t * 3) * 0.3).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + T * 0.36, y + T * 0.34);
+      ctx.lineTo(x + T * 0.5, y + T * 0.52);
+      ctx.lineTo(x + T * 0.64, y + T * 0.34);
+      ctx.stroke();
+    } else if (p.k === 'clinic') {
+      shadow(ctx, x + T / 2, y + T * 0.9, T * 0.42, 0.3);
+      ctx.strokeStyle = '#ff8fa3';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + T * 0.2, y + T * 0.9);
+      ctx.quadraticCurveTo(x + T * 0.12, y + T * 0.2, x + T * 0.5, y + T * 0.16);
+      ctx.quadraticCurveTo(x + T * 0.88, y + T * 0.2, x + T * 0.8, y + T * 0.9);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x + T * 0.44, y + T * 0.34, T * 0.12, T * 0.34);
+      ctx.fillRect(x + T * 0.33, y + T * 0.45, T * 0.34, T * 0.12);
+      ctx.save();
+      ctx.shadowColor = '#ff8fa3';
+      ctx.shadowBlur = still ? 8 : 6 + Math.sin(t * 2) * 5;
+      ctx.fillStyle = 'rgba(255,143,163,.35)';
+      ctx.fillRect(x + T * 0.44, y + T * 0.34, T * 0.12, T * 0.34);
+      ctx.restore();
+    } else if (p.k === 'item') {
+      const cx = x + T / 2, cy = y + T * 0.55 + bob;
+      shadow(ctx, cx, y + T * 0.82, T * 0.2, 0.25);
+      if (p.kind === 'shell') {
+        ctx.fillStyle = '#ffe3f1';
+        ctx.beginPath();
+        ctx.moveTo(cx - T * 0.2, cy + T * 0.12);
+        ctx.quadraticCurveTo(cx, cy - T * 0.3, cx + T * 0.2, cy + T * 0.12);
+        ctx.fill();
+        ctx.strokeStyle = '#d98ab0';
+        ctx.lineWidth = 1.2;
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(cx, cy + T * 0.12); ctx.lineTo(cx + i * T * 0.1, cy - T * 0.1); ctx.stroke(); }
+      } else if (p.kind === 'net') {
+        ctx.strokeStyle = '#ffd36e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, T * 0.2, 0, Math.PI * 2);
+        ctx.moveTo(cx - T * 0.2, cy); ctx.lineTo(cx + T * 0.2, cy);
+        ctx.moveTo(cx, cy - T * 0.2); ctx.lineTo(cx, cy + T * 0.2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#7cf2de';
+        ctx.beginPath();
+        ctx.roundRect(cx - T * 0.1, cy - T * 0.05, T * 0.2, T * 0.22, 4);
+        ctx.fill();
+        ctx.fillRect(cx - T * 0.04, cy - T * 0.2, T * 0.08, T * 0.16);
+      }
+      if (!still) {
+        const a = (Math.sin(t * 4 + p.x * 2) * 0.5 + 0.5);
+        ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+        ctx.fillRect(cx + T * 0.14, cy - T * 0.26, 3, 3);
+        ctx.fillRect(cx - T * 0.2, cy - T * 0.1, 2, 2);
+      }
+    } else if (p.k === 'npc') {
+      diver(ctx, x + T / 2, y + T / 2 + bob, T, p.f || 'd', p.beaten ? '#9aa7b3' : '#ff9b6e', t, !!p.moving, still, LOOKS[1 + (p.n || 0) % (LOOKS.length - 1)]);
+    }
+  }
+
   function draw(ctx, v) {
     const { W, map, T, t, cw, ch, still } = v, pal = v.pal || palette(v.hue || 0);
     const camx = v.cam.x * T + T / 2 - cw / 2, camy = v.cam.y * T + T / 2 - ch / 2;
@@ -588,6 +976,7 @@ const LumenWorld = (() => {
     };
     const sx = x => Math.round(x * T - camx), sy = y => Math.round(y * T - camy);
     const open = (x, y) => tile(W, x, y) !== ROCK;
+    const A = atlas();
     // the ground
     for (let y = ty0; y <= ty1; y++) {
       for (let x = tx0; x <= tx1; x++) {
@@ -595,6 +984,13 @@ const LumenWorld = (() => {
         if (k === ROCK) {
           const edge = open(x + 1, y) || open(x - 1, y) || open(x, y + 1) || open(x, y - 1) ||
             open(x + 1, y + 1) || open(x - 1, y - 1) || open(x + 1, y - 1) || open(x - 1, y + 1);
+          if (A && edge) {
+            const f = open(x, y + 1) ? A.tile('rockface_' + Math.floor(hh * 2)) : A.tile('rock_' + Math.floor(hh * 4));
+            if (f) {
+              ctx.drawImage(f.img, f.sx, f.sy, f.sw, f.sh, px, py, T + 1, T + 1);
+              continue;
+            }
+          }
           if (!edge) {
             if (hh < 0.18) {
               ctx.fillStyle = pal.rock;
@@ -642,6 +1038,9 @@ const LumenWorld = (() => {
           }
           continue;
         }
+        const gf = A && A.tile(k === PATH ? 'path_' + Math.floor(hh * 2) : 'silt_' + Math.floor(hh * 4));
+        if (gf) ctx.drawImage(gf.img, gf.sx, gf.sy, gf.sw, gf.sh, px, py, T + 1, T + 1);
+        else {
         ctx.fillStyle = k === PATH ? pal.path : hh < 0.3 ? pal.sand2 : pal.sand;
         ctx.fillRect(px, py, T + 1, T + 1);
         // sand grains and ripples
@@ -670,8 +1069,9 @@ const LumenWorld = (() => {
           ctx.fillStyle = 'rgba(20,90,50,.35)';
           ctx.fillRect(px, py, T + 1, T + 1);
         }
+        }
         // the light dancing on the floor
-        if (!still) {
+        if (!still && !gf) {
           const c = Math.sin(t * 1.3 + x * 0.9 + Math.sin(y * 0.7 + t * 0.8) * 2) * 0.5 + 0.5;
           ctx.fillStyle = 'rgba(210,255,250,' + (c * c * 0.09).toFixed(3) + ')';
           ctx.beginPath();
@@ -689,8 +1089,12 @@ const LumenWorld = (() => {
           ctx.fillStyle = 'rgba(5,15,25,.18)';
           ctx.fillRect(px, py, T * 0.12, T + 1);
         }
+        if (gf && k === SAND && hh > 0.9 && fog(roomAt(W, x, y)) < 2) {
+          const dec = A.tile(hh > 0.985 ? 'bones_0' : hh > 0.95 ? 'tubeworm_0' : 'pebbles_0');
+          if (dec) ctx.drawImage(dec.img, dec.sx, dec.sy, dec.sw, dec.sh, px, py, T, T);
+        }
         // shells, pebbles and starfish on open sand
-        if (k === SAND && fog(roomAt(W, x, y)) < 2) {
+        if (!gf && k === SAND && fog(roomAt(W, x, y)) < 2) {
           if (hh > 0.93) {
             ctx.fillStyle = '#ff9b6e';
             const cx = px + T * 0.6, cy = py + T * 0.62, s = T * 0.13;
@@ -727,16 +1131,32 @@ const LumenWorld = (() => {
       }
     }
     const P = v.player;
+    for (const p of v.props || []) if (!(p.k === 'item' && p.got) && !(p.k === 'gate' && p.open)) things.push({ y: p.y, z: 0.3, k: 'prop', p });
     things.push({ y: P.y, z: 0.5, k: 'me' });
     if (v.partner) things.push({ y: v.partner.y, z: 0.4, k: 'pal' });
     things.sort((a, b) => Math.ceil(a.y) - Math.ceil(b.y) || a.z - b.z);
     for (const o of things) {
       if (o.k === 'me') {
-        manta(ctx, sx(P.x) + T / 2, sy(P.y) + T / 2 + (still ? 0 : Math.sin(t * 2.4) * T * 0.05), T, P.f, v.color, t, P.moving, still);
+        if (A && blit(ctx, A.diverFrame('player', P.f || 'd', frameOf(t, P.moving && !still)), sx(P.x) + T / 2, sy(P.y) + T * 0.38, T * 1.9)) continue;
+        diver(ctx, sx(P.x) + T / 2, sy(P.y) + T / 2, T, P.f, v.color, t, P.moving, still);
+        continue;
+      }
+      if (o.k === 'prop') {
+        if (fog(roomAt(W, o.p.x, o.p.y)) < 2) {
+          const q = o.p;
+          if (A && q.k === 'npc' && blit(ctx, A.diverFrame('trainer', q.f || 'd', frameOf(t, false)), sx(q.x) + T / 2, sy(q.y) + T * 0.38, T * 1.9)) continue;
+          if (A && PROP_K[q.k] && atlasProp(ctx, PROP_K[q.k], sx(q.x), sy(q.y), T)) continue;
+          propArt(ctx, q, sx(q.x), sy(q.y), T, t, still, v);
+        }
         continue;
       }
       if (o.k === 'pal') {
         const q = v.partner, px = sx(q.x) + T / 2, py = sy(q.y) + T / 2 + (still ? 0 : Math.sin(t * 2.4 + 1.4) * T * 0.07);
+        if (q.id && (atlas() || v.portrait)) {
+          // your partner swims behind you as itself, not as a sign
+          creature(ctx, Object.assign({}, v, { creatureColor: () => q.color }), q.id, px, py, T * 0.85, t, null, { dir: q.f === 'l' ? 'l' : 'r' });
+          continue;
+        }
         shadow(ctx, px, sy(q.y) + T * 0.85, T * 0.26, 0.25);
         ctx.save();
         ctx.shadowColor = q.color;
@@ -754,7 +1174,31 @@ const LumenWorld = (() => {
         const bed = map.rooms[bedFor(W, map, key)];
         const spent = r?.t === 'kelp' ? r.left != null && r.left <= 0 : !bed;
         const under = Math.round(P.x) === o.x && Math.round(P.y) === o.y;
-        kelpTile(ctx, px, py, T, t, W.seed, o.x, o.y, spent, still, under);
+        // as many variants as the art holds, each plant a little different so a bed never reads as a grid
+        const kn = ['kelp_5', 'kelp_4', 'kelp_3'].find(n => A && A.tile(n)) ? +(['kelp_5', 'kelp_4', 'kelp_3'].find(n => A.tile(n)).slice(5)) + 1 : 3;
+        const h1 = hash(W.seed, o.x, o.y, 3), h2 = hash(W.seed, o.x, o.y, 11), h3 = hash(W.seed, o.x, o.y, 17);
+        const kf = A && A.tile(spent ? 'kelp_spent' : 'kelp_' + Math.floor(h1 * kn));
+        if (kf) {
+          // tall kelp sways with the current and hides the diver standing in it
+          const sw = still ? 0 : Math.sin(t * (1.1 + h2 * 0.6) + o.x * 0.8 + o.y * 0.5) * T * 0.05;
+          // two plants a tile, big and scattered, so a bed reads as one tall thicket
+          for (let k = 0; k < (spent ? 1 : 2); k++) {
+            const a1 = hash(W.seed, o.x, o.y, 21 + k), a2 = hash(W.seed, o.x, o.y, 31 + k), a3 = hash(W.seed, o.x, o.y, 41 + k);
+            const f = k ? A.tile('kelp_' + Math.floor(a1 * kn)) || kf : kf;
+            const sc = (spent ? 1 : 1.45) + a2 * 0.55, ox = (a3 - 0.5) * T * 0.9, oy = (a1 - 0.5) * T * 0.6;
+            const s2 = still ? 0 : Math.sin(t * (1.1 + a2 * 0.6) + o.x * 0.8 + o.y * 0.5 + k) * T * 0.06;
+            ctx.save();
+            if (under) ctx.globalAlpha = 0.55;
+            ctx.translate(px + T / 2 + ox + s2, py + T * 0.95 + oy);
+            if (a3 > 0.5) ctx.scale(-1, 1);
+            ctx.filter = 'brightness(1.25) saturate(1.15)';
+            ctx.drawImage(f.img, f.sx, f.sy, f.sw, f.sh, -T * 0.5 * sc, -T * sc, T * sc, T * sc);
+            ctx.restore();
+          }
+        } else kelpTile(ctx, px, py, T, t, W.seed, o.x, o.y, spent, still, under);
+      } else if (o.k === CORAL && A && A.tile('coral_' + Math.floor(hash(W.seed, o.x, o.y, 9) * 3))) {
+        const cf = A.tile('coral_' + Math.floor(hash(W.seed, o.x, o.y, 9) * 3));
+        ctx.drawImage(cf.img, cf.sx, cf.sy, cf.sw, cf.sh, px - T * 0.1, py - T * 0.35, T * 1.2, T * 1.35);
       } else if (o.k === CORAL) coral(ctx, px, py, T, hash(W.seed, o.x, o.y, 9), t, still);
       else {
         const c = W.rooms[key];
@@ -805,7 +1249,7 @@ const LumenWorld = (() => {
         const base = ((i * 0.29 + (still ? 0 : t * 0.012 * (i % 2 ? 1 : -1))) % 1 + 1) % 1 * (cw + 400) - 200;
         const wdt = 60 + i * 30;
         const g = ctx.createLinearGradient(0, 0, 0, ch);
-        g.addColorStop(0, 'rgba(180,240,255,' + (0.07 * (v.lightK ?? 1)).toFixed(3) + ')');
+        g.addColorStop(0, 'rgba(180,240,255,' + (0.07 * (v.lightK ?? 1) * Math.max(0, 1 - (v.dark || 0) * 1.4)).toFixed(3) + ')');
         g.addColorStop(1, 'rgba(180,240,255,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -826,14 +1270,77 @@ const LumenWorld = (() => {
       ctx.arc(b.x - camx, b.y - camy, b.r, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // the deep is dark: your lamp makes a circle of light
-    if (v.dark > 0) {
-      const px = sx(P.x) + T / 2, py = sy(P.y) + T / 2, R = T * (4.2 - v.dark * 1.2);
-      const g = ctx.createRadialGradient(px, py, R * 0.45, px, py, R * 2.2);
-      g.addColorStop(0, 'rgba(1,6,14,0)');
-      g.addColorStop(1, 'rgba(1,6,14,' + Math.min(0.62, v.dark).toFixed(3) + ')');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, cw, ch);
+    // the deep is dark: a near-black layer with light cut out around the headlamp, the creatures and the glowing things
+    if (v.dark != null) {
+      const dl = darkLayer(cw, ch), g = dl?.getContext('2d');
+      if (g) {
+        const base = Math.max(0.38, Math.min(0.8, 0.4 + (v.dark || 0) * 0.35));
+        const inKelp = tile(W, Math.round(P.x), Math.round(P.y)) === KELP;
+        const flick = still ? 1 : 1 + Math.sin(t * 9.1) * 0.018 + Math.sin(t * 23.7) * 0.012;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-over';
+        g.clearRect(0, 0, cw, ch);
+        g.fillStyle = 'rgba(1,4,9,' + (base + (inKelp ? 0.06 : 0)).toFixed(3) + ')';
+        g.fillRect(0, 0, cw, ch);
+        g.globalCompositeOperation = 'destination-out';
+        const cut = (x, y, r, a) => {
+          if (x < -r || y < -r || x > cw + r || y > ch + r) return;
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, 'rgba(0,0,0,' + a.toFixed(3) + ')');
+          gr.addColorStop(0.4, 'rgba(0,0,0,' + (a * 0.7).toFixed(3) + ')');
+          gr.addColorStop(0.75, 'rgba(0,0,0,' + (a * 0.22).toFixed(3) + ')');
+          gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gr;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        };
+        const dir = DIR[P.f] || DIR.d;
+        const lampR = T * (6.6 - (v.dark || 0) * 1.5) * (inKelp ? 0.8 : 1) * flick;
+        const lx = sx(P.x) + T / 2, ly = sy(P.y) + T / 2;
+        cut(lx + dir[0] * T * 0.7, ly + dir[1] * T * 0.5, lampR, 1);
+        cut(lx, ly, T * 2, 0.75);
+        const glows = [];
+        for (const c of Object.values(W.rooms)) {
+          const r = map.rooms[c.key];
+          if (!r || fog(c.key) === 2) continue;
+          const live = (r.t === 'fight' || r.t === 'echo' || r.t === 'shoal') && !r.d;
+          const lit = live || r.t === 'start' || r.t === 'pocket' || r.t === 'discover' || r.t === 'shop' || r.t === 'boss';
+          if (!lit) continue;
+          const col = live ? (r.t === 'echo' ? '#c9b8ff' : v.creatureColor ? v.creatureColor(c) : '#7cf2de') : r.t === 'boss' ? '#ffd36e' : r.t === 'start' ? '#ff9b7a' : '#9fe8ff';
+          const pulse = still ? 1 : 0.85 + Math.sin(t * 2.1 + c.cx * 1.7) * 0.15;
+          const gx = sx(c.cx) + T / 2, gy = sy(c.cy) + T / 2;
+          cut(gx, gy, T * (live ? 1.9 : 1.5) * pulse, live ? 0.45 : 0.42);
+          glows.push([gx, gy, T * (live ? 1.3 : 1) * pulse, col, live ? 0.07 : 0.1]);
+        }
+        for (const o of things) {
+          if (o.k === CORAL) cut(sx(o.x) + T / 2, sy(o.y) + T / 2, T * 1.1, 0.22);
+          else if (o.k === 'prop' && (o.p.k === 'clinic' || o.p.k === 'gate' || o.p.k === 'item') && !(o.p.k === 'item' && o.p.got)) cut(sx(o.p.x) + T / 2, sy(o.p.y) + T / 2, T * 1.3, 0.4);
+        }
+        ctx.drawImage(dl, 0, 0, cw, ch);
+        // a little colour where the light of a creature falls
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const [gx, gy, r, col, a] of glows) {
+          const gr = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+          gr.addColorStop(0, rgba(col, a));
+          gr.addColorStop(1, rgba(col, 0));
+          ctx.fillStyle = gr;
+          ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
+        }
+        ctx.restore();
+      }
+      if (!still) {
+        // marine snow
+        ctx.fillStyle = 'rgba(190,225,235,.5)';
+        for (let i = 0; i < 38; i++) {
+          const sp = 5 + (i % 5) * 3, x = ((i * 97.13 % cw) + Math.sin(t * 0.3 + i) * 14 + t * sp * (i % 2 ? 0.5 : -0.4) + cw * 4) % cw;
+          const y = ((i * 53.7 % ch) + t * sp + ch * 4) % ch, r = 0.5 + (i % 3) * 0.45;
+          ctx.globalAlpha = 0.1 + (i % 4) * 0.06;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
     }
     // a name over what you are close to
     for (const lab of v.labels || []) {
@@ -850,6 +1357,21 @@ const LumenWorld = (() => {
       ctx.stroke();
       ctx.fillStyle = '#e6fbff';
       ctx.fillText(lab.text, px, py - T * 0.01);
+    }
+    // sand puffs behind the diver's fins
+    for (const q of v.puffs || []) {
+      const k = q.k;
+      ctx.fillStyle = 'rgba(240,226,190,' + (0.32 * (1 - k)).toFixed(3) + ')';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(sx(q.x) + T * (0.3 + i * 0.2), sy(q.y) + T * (0.78 - k * 0.2 - (i % 2) * 0.06), T * (0.06 + k * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // the time of day tints the water
+    if (v.tod && v.tod[3] > 0.004) {
+      ctx.fillStyle = 'rgba(' + v.tod.slice(0, 3).map(Math.round).join(',') + ',' + v.tod[3].toFixed(3) + ')';
+      ctx.fillRect(0, 0, cw, ch);
     }
     // a creature spots you
     if (v.alert) {
@@ -869,13 +1391,24 @@ const LumenWorld = (() => {
       ctx.textAlign = 'center';
       ctx.fillText('!', px, py + T * 0.12);
     }
+    const gt = !still && grainTile();
+    if (gt) {
+      ctx.save();
+      ctx.globalAlpha = 0.03;
+      ctx.globalCompositeOperation = 'overlay';
+      const ox = (Math.floor(t * 14) * 37) % 96, oy = (Math.floor(t * 14) * 61) % 96;
+      ctx.translate(-ox, -oy);
+      ctx.fillStyle = ctx.createPattern(gt, 'repeat');
+      ctx.fillRect(0, 0, cw + 96, ch + 96);
+      ctx.restore();
+    }
     if (v.flash > 0) {
       ctx.fillStyle = 'rgba(235,255,245,' + v.flash.toFixed(3) + ')';
       ctx.fillRect(0, 0, cw, ch);
     }
   }
 
-  return { BW, BH, ROCK, SAND, PATH, KELP, CORAL, FEATURE, GAP, ODDS_BED, ODDS_PATCH, DIR,
-    hash, build, tile, walkable, roomAt, spawn, nearest, ahead, facing, canStep, encounter, bedFor, path, palette, draw };
+  return { FRAME: LAIR, BW, BH, ROCK, SAND, PATH, KELP, CORAL, FEATURE, GAP, ODDS_BED, ODDS_PATCH, DIR,
+    hash, build, tile, walkable, solid, propAt, genProps, shut, sees, tint, partOfDay, roomAt, spawn, nearest, ahead, facing, canStep, encounter, bedFor, path, palette, draw };
 })();
 if (typeof module === 'object') module.exports = LumenWorld;

@@ -630,3 +630,95 @@
   .lm-netthrow.lm-catching.torn { opacity: 0; }
   .lm-net-flash, .lm-net-stars { display: none; }
 }
+
+/* ---------------------------------------------------------------- critical hit, faint, level up */
+.lm-crit-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: radial-gradient(circle at 70% 30%, #fff8d6e6, #ffd36e66 40%, transparent 72%);
+  animation: lm-crit .65s ease-out forwards;
+}
+@keyframes lm-crit { from { opacity: 1; } to { opacity: 0; } }
+.lm-plate.lm-faint { animation: lm-faint 1s cubic-bezier(.5, 0, .9, .6) forwards; }
+@keyframes lm-faint { to { opacity: 0; translate: 0 56px; filter: grayscale(1); } }
+.lm-fainting :is(.lm-q, .lm-support, .lm-feedback, .lm-actions, .lm-response) { visibility: hidden; }
+.lm-lvl {
+  position: fixed;
+  z-index: 8;
+  right: var(--hud-side);
+  bottom: calc(var(--pk-b) + var(--pk-strip) + 14px);
+  min-width: 210px;
+  padding: 10px 14px;
+  display: grid;
+  gap: 4px;
+  color: var(--pk-ink);
+  background: linear-gradient(180deg, #fffffb, #f3f1e6);
+  border: 4px solid #3f7894;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #13293a, 0 12px 28px #000a;
+  animation: lm-lvl-in .35s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.lm-lvl b { font: 800 15px/1.2 var(--display); }
+.lm-lvl p { margin: 0; display: flex; justify-content: space-between; gap: 18px; font: 700 12px/1.3 var(--mono); }
+.lm-lvl p i { font-style: normal; color: #3b6f99; }
+@keyframes lm-lvl-in { from { opacity: 0; translate: 0 12px; } }
+
+/* ---------------------------------------------------------------- the moves menu and the type chart */
+.lm-moves-pop {
+  position: fixed;
+  z-index: 9;
+  right: var(--hud-side);
+  bottom: calc(var(--pk-b) + var(--pk-strip) + 12px);
+  width: var(--pk-menu);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+  color: var(--pk-ink);
+  background: linear-gradient(180deg, #fffffb, #f3f1e6);
+  border: 4px solid #59636e;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #1a2430, 0 12px 28px #000a;
+}
+.lm-moves-pop .lm-micro { grid-column: 1 / -1; color: #5a6672; }
+.lm-moves-pop .lm-mv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  align-items: center;
+  text-align: left;
+  padding: 7px 10px;
+  color: var(--pk-ink);
+  background: #eef3f6;
+  border: 2px solid #b9c6cf;
+  border-radius: 8px;
+  font: 800 14px/1.2 var(--display);
+}
+.lm-moves-pop .lm-mv small { grid-column: 2; font: 700 10.5px/1 var(--mono); color: #5a6672; }
+.lm-moves-pop .lm-mv.on { border-color: #3f7894; background: #dff0f7; }
+.lm-moves-pop .lm-mv.plain { grid-column: 1 / -1; justify-content: center; }
+.lm-moves-key.active small { color: #1d6b8c; }
+.lm-ring { display: block; width: min(300px, 70vw); margin: 8px auto; }
+.lm-ring-note { margin: 0 0 12px; text-align: center; font-size: 13px; opacity: .85; }
+.lm-s-help .lm-ghost { margin-right: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .lm-crit-flash, .lm-plate.lm-faint, .lm-lvl { animation-duration: 1ms; }
+}
+
+/* a guardian's VS slash crosses the screen first; your box swims in once it has gone (it sat under the band) */
+.lm-intro-on:has(.lm-vs) .lm-pilot.lm-pk { animation-delay: 1.85s; }
+/* a short or narrow window: your box keeps to the card, so the diver is never covered */
+@media (max-height: 780px), (max-width: 1100px) {
+  #view-lumen .lm-pilot.lm-pk .lm-pk-more { display: none; }
+  #view-lumen .lm-pilot.lm-pk { width: min(var(--hud-width), 212px); }
+}
+.lm-moves-pop .lm-mv small { display: inline-block; margin-left: 6px; }
+
+/* a rival's party: one light per creature, dark once it fainted */
+.lm-pk-party { display: flex; align-items: center; gap: 5px; margin: 2px 0 4px; }
+.lm-pk-party small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; margin-right: 4px; }
+.lm-pk-party i { width: 9px; height: 9px; border-radius: 50%; background: #e8d9b0; box-shadow: inset 0 0 0 1.5px #2a2a2a; }
+.lm-pk-party i.now { background: #ff6b5a; box-shadow: inset 0 0 0 1.5px #2a2a2a, 0 0 6px #ff6b5a; }
+.lm-pk-party i.out { background: #6d6d6d; opacity: .45; }

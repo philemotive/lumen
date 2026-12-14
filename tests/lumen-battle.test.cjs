@@ -78,7 +78,7 @@ function fixture(seed = 7) {
     'world.js', 'concepts.js', ...asks, 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
     'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js',
     'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/64-lumen-coach.js', 'js/64-lumen-training.js',
-    'js/64-lumen-wild.js', 'js/64-lumen-encounter.js', 'js/65-lumen.js']) {
+    'js/64-lumen-bestiary.js', 'js/64-lumen-wild.js', 'js/64-lumen-encounter.js', 'js/65-lumen.js']) {
     const filename = path.join(__dirname, '..', 'static', file);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
   }
@@ -142,4 +142,53 @@ test('a net still resolves on its old clock without a page, and the catch joins 
   assert.equal(g.C.lumen.crew.mons.length, 1, 'caught after ' + tries + ' nets');
   assert.equal(g.state().mode, 'map');
   assert.equal(R.foe, null);
+});
+
+test('moves are named by position, never by the card', () => {
+  const m = B.moveSet(0, ['git add', 'files', 'files', 'pipes']);
+  assert.deepEqual(m.map(x => x.cat), ['files', 'git add', 'pipes']);
+  assert.deepEqual(m.map(x => x.name), B.MOVES[0].slice(0, 3));
+  assert.equal(B.moveSet(2, ['a', 'b', 'c', 'd', 'e']).length, 4);
+  assert.deepEqual(B.moveSet(1, []), []);
+  for (const n of B.MOVES.flat()) assert.ok(!/[`$|<>]/.test(n), n);
+});
+
+test('type effectiveness text follows who beats whom', () => {
+  const BEATS = { 0: 2, 2: 1 };
+  const beats = (a, b) => BEATS[a] === b;
+  assert.equal(B.effectiveness(0, 2, beats), 'super');
+  assert.equal(B.effectiveness(2, 0, beats), 'weak');
+  assert.equal(B.effectiveness(0, 1, beats), null);
+  assert.equal(B.effectiveness(null, 1, beats), null);
+  assert.equal(B.EFFECT.super, "It's super effective!");
+  assert.equal(B.EFFECT.weak, "It's not very effective...");
+});
+
+test('a critical hit is a fast clean unaided recall, well under the surge limit', () => {
+  const limit = 1200 + 150 * 6;
+  assert.equal(B.isCrit({ ms: limit * 0.5, len: 6 }), true);
+  assert.equal(B.isCrit({ ms: limit * 0.9, len: 6 }), false);
+  assert.equal(B.isCrit({ ms: 100, len: 6, helped: true }), false);
+  assert.equal(B.isCrit({ ms: 100, len: 6, cue: true }), false);
+  assert.equal(B.critDamage(5), 8);
+  assert.equal(B.critDamage(2), 3);
+});
+
+test('faint, exp and foe move lines', () => {
+  assert.equal(B.faintLine('Jellit', true), 'Wild Jellit fainted!');
+  assert.equal(B.faintLine('Wild Jellit', true), 'Wild Jellit fainted!');
+  assert.equal(B.faintLine('Shell jelly', false), 'Shell jelly fainted!');
+  assert.deepEqual(B.expLines({ name: 'Panequid', got: 12, from: 7, to: 8, levels: 1 }), ['Panequid gained 12 EXP!', 'Panequid grew to Lv 8!']);
+  assert.deepEqual(B.expLines({ name: 'Panequid', got: 3, levels: 0 }), ['Panequid gained 3 EXP!']);
+  assert.equal(B.useLine('Shell jelly', B.foeMove(0, 0)), 'Shell jelly used Pipe Sting!');
+  for (let sp = 0; sp < 6; sp++) for (let n = 0; n < 5; n++) assert.ok(B.foeMove(sp, n));
+  assert.equal(B.ticker(10, 4, 0.5), 7);
+  assert.equal(B.ticker(10, 4, 2), 4);
+});
+
+test('A rival battle opens like a trainer battle and sends out each creature', () => {
+  const first = B.intro({ name: 'Hollow Angler', pack: { n: 1 }, partner: 'Modray', note: '"Hi"', rival: 'Diver Mara' });
+  assert.deepEqual(first, ['Diver Mara wants to fight!', '"Hi"', 'Diver Mara sends out Hollow Angler!', 'Go, Modray!']);
+  const next = B.intro({ name: 'Ash Lantern', pack: { n: 2 }, rival: 'Diver Mara' });
+  assert.deepEqual(next, ['Diver Mara sends out Ash Lantern!']);
 });

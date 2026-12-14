@@ -1,0 +1,505 @@
+{
+ "version": 1,
+ "map": {
+  "cell": 96,
+  "dirs": [
+   "d",
+   "l",
+   "r",
+   "u"
+  ],
+  "frames": 4
+ },
+ "portrait": {
+  "cell": 384,
+  "frames": 8
+ },
+ "species": {
+  "fish-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 0,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 0
+   }
+  },
+  "fish-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 384,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 384
+   }
+  },
+  "angler-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 768,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 768
+   }
+  },
+  "angler-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 1152,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 1152
+   }
+  },
+  "eel-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 1536,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 1536
+   }
+  },
+  "eel-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 1920,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 1920
+   }
+  },
+  "ray-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 2304,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 2304
+   }
+  },
+  "ray-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 2688,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 2688
+   }
+  },
+  "jelly-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 3072,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 3072
+   }
+  },
+  "jelly-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 3456,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "portrait-0.webp",
+    "x": 0,
+    "y": 3456
+   }
+  },
+  "squid-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 0,
+    "y": 384
+   },
+   "portrait": {
+    "sheet": "portrait-1.webp",
+    "x": 0,
+    "y": 0
+   }
+  },
+  "squid-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 384,
+    "y": 384
+   },
+   "portrait": {
+    "sheet": "portrait-1.webp",
+    "x": 0,
+    "y": 384
+   }
+  },
+  "octopus-01": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 768,
+    "y": 384
+   },
+   "portrait": {
+    "sheet": "portrait-1.webp",
+    "x": 0,
+    "y": 768
+   }
+  },
+  "octopus-07": {
+   "map": {
+    "sheet": "map-0.webp",
+    "x": 1152,
+    "y": 384
+   },
+   "portrait": {
+    "sheet": "portrait-1.webp",
+    "x": 0,
+    "y": 1152
+   }
+  },
+  "fish-02": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 0,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-0.webp",
+    "x": 0,
+    "y": 0,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "angler-06": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 384,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-0.webp",
+    "x": 0,
+    "y": 1024,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "eel-08": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 768,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-0.webp",
+    "x": 0,
+    "y": 2048,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "squid-06": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 1152,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-0.webp",
+    "x": 0,
+    "y": 3072,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "octopus-05": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 1536,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-1.webp",
+    "x": 0,
+    "y": 0,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "crab-03": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 1920,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-1.webp",
+    "x": 0,
+    "y": 1024,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "shrimp-03": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 2304,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-1.webp",
+    "x": 0,
+    "y": 2048,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "nautilus-04": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 2688,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-1.webp",
+    "x": 0,
+    "y": 3072,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "seahorse-02": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 3072,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-2.webp",
+    "x": 0,
+    "y": 0,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  },
+  "shark-07": {
+   "map": {
+    "sheet": "hero-map-0.webp",
+    "x": 3456,
+    "y": 0
+   },
+   "portrait": {
+    "sheet": "hero-portrait-2.webp",
+    "x": 0,
+    "y": 1024,
+    "cell": 512,
+    "frames": 16,
+    "cols": 8
+   }
+  }
+ },
+ "divers": {
+  "player": {
+   "sheet": "divers.webp",
+   "x": 0,
+   "y": 0
+  },
+  "trainer": {
+   "sheet": "divers.webp",
+   "x": 384,
+   "y": 0
+  }
+ },
+ "tiles": {
+  "sheet": "tiles.webp",
+  "cell": 64,
+  "names": {
+   "bones_0": [
+    0,
+    0
+   ],
+   "coral_0": [
+    64,
+    0
+   ],
+   "coral_1": [
+    128,
+    0
+   ],
+   "coral_2": [
+    192,
+    0
+   ],
+   "kelp_0": [
+    256,
+    0
+   ],
+   "kelp_1": [
+    320,
+    0
+   ],
+   "kelp_2": [
+    384,
+    0
+   ],
+   "kelp_3": [
+    448,
+    0
+   ],
+   "kelp_4": [
+    0,
+    64
+   ],
+   "kelp_5": [
+    64,
+    64
+   ],
+   "kelp_spent": [
+    128,
+    64
+   ],
+   "path_0": [
+    192,
+    64
+   ],
+   "path_1": [
+    256,
+    64
+   ],
+   "pebbles_0": [
+    320,
+    64
+   ],
+   "rock_0": [
+    384,
+    64
+   ],
+   "rock_1": [
+    448,
+    64
+   ],
+   "rock_2": [
+    0,
+    128
+   ],
+   "rock_3": [
+    64,
+    128
+   ],
+   "rockface_0": [
+    128,
+    128
+   ],
+   "rockface_1": [
+    192,
+    128
+   ],
+   "silt_0": [
+    256,
+    128
+   ],
+   "silt_1": [
+    320,
+    128
+   ],
+   "silt_2": [
+    384,
+    128
+   ],
+   "silt_3": [
+    448,
+    128
+   ],
+   "tubeworm_0": [
+    0,
+    192
+   ],
+   "vent_0": [
+    64,
+    192
+   ]
+  }
+ },
+ "props": {
+  "sheet": "props.webp",
+  "cell": 128,
+  "names": {
+   "chest": [
+    0,
+    0
+   ],
+   "clinic": [
+    128,
+    0
+   ],
+   "dais": [
+    256,
+    0
+   ],
+   "discover": [
+    384,
+    0
+   ],
+   "gate": [
+    512,
+    0
+   ],
+   "hermit": [
+    0,
+    128
+   ],
+   "pocket": [
+    128,
+    128
+   ],
+   "rope": [
+    256,
+    128
+   ],
+   "sign": [
+    384,
+    128
+   ],
+   "wreck": [
+    512,
+    128
+   ]
+  }
+ }
+}

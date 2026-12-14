@@ -29,7 +29,7 @@ function fixture(hero = {}, seed = 5) {
     'world.js', 'concepts.js', ...asks, 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
     'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js',
     'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/64-lumen-coach.js', 'js/64-lumen-training.js',
-    'js/64-lumen-wild.js', 'js/65-lumen.js']) {
+    'js/64-lumen-bestiary.js', 'js/64-lumen-wild.js', 'js/65-lumen.js']) {
     const filename = path.join(__dirname, '..', 'static', file);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
   }
@@ -167,7 +167,8 @@ test('a wild creature from the kelp: net it with a clean recall and it joins the
   assert.ok(foe.wild, 'a wild encounter');
   assert.match(foe.name, /^Wild /);
   assert.equal(R.map.rooms['5,3'].v, true);
-  assert.ok(g.C.lumen.crew.seen[foe.wild.sp + ':' + foe.wild.stage], 'seen in the tide log');
+  assert.ok(foe.wild.species, 'a wild creature wears a species');
+  assert.ok(g.C.lumen.crew.seen[g.LumenWild.BS.key(foe.wild.species)], 'seen in the tide log');
   // a weak creature: the net holds most of the time
   let tries = 0;
   while (g.state().mode === 'fight' && tries++ < 6) {

@@ -205,6 +205,18 @@ function lbPick(sel, focus, size) {
     for (const c of p.fresh) if (!fresh.includes(c)) fresh.push(c);
     for (const c of p.fix.concat(p.rewind || [], p.can || [], p.mix)) if (!review.includes(c) && !morning.includes(c)) review.push(c);
   }
+  // the dive's memory knows these cards: never taught as new again, and what it says is due comes first
+  if (typeof gmMem === 'function') {
+    for (let i = fresh.length - 1; i >= 0; i--) if (gmMem(fresh[i].id)) review.push(...fresh.splice(i, 1));
+    if (focus !== 'new' && typeof gmReady === 'function') {
+      const due = decks.flatMap(d => DECKS[d].cards.filter(c => gmMem(c.id) && !morning.includes(c) && gmReady(c) >= 1)).sort((a, b) => gmReady(a) - gmReady(b));
+      for (const c of due) {
+        const i = review.indexOf(c);
+        if (i >= 0) review.splice(i, 1);
+        review.unshift(c);
+      }
+    }
+  }
   const nNew = focus === 'review' ? 0 : Math.min(fresh.length, focus === 'new' ? max : Math.max(1, Math.round(max * (diff === 'easy' ? 0.3 : 0.4))));
   const m = morning.slice(0, 4), f = fresh.slice(0, nNew);
   const r = review.slice(0, Math.max(0, max - m.length - f.length));
@@ -454,11 +466,27 @@ function lbNext() {
   LB.idx++;
   lbBegin();
 }
+// one memory for the whole app: every first answer here also goes to the schedule the dive and the
+// levels use (23-levels.js). A pick from choices is weaker evidence than a typed recall (grade 2, not 3),
+// sure and wrong is a false memory. A sure, right recall of a due card also grows the subject's level
+// in the dive, half of what a typed one gives.
+function lbSync() {
+  if (typeof gmGrade !== 'function' || typeof gmMem !== 'function') return;
+  for (const [id, f] of Object.entries(LB.first)) {
+    const c = lbCardById(id);
+    if (!c) continue;
+    const m0 = gmMem(id), wasDue = !!m0 && typeof gmReady === 'function' && gmReady(c) >= 1, s0 = m0?.s || 0;
+    const falseMemory = !f.right && LB.surprises.includes(c);
+    gmGrade(id, !!f.right, !f.sure, falseMemory, false);
+    if (f.right && f.sure && wasDue && typeof Lumen === 'object' && Lumen.skillFrom) Lumen.skillFrom(c, Math.max(0, (gmMem(id)?.s || 0) - s0));
+  }
+}
 function lbFinish() {
   LB.done = true;
   lsSet(lbLvlKey(LB.diff, LB.sel), LB.lvl.toFixed(2));
   const today = todayNum(), srs = {};
   for (const c of LB.p.fresh) if (!srsOf(c) && LB.taught.has(c.id)) srs[c.id] = [1, today + 1, 0, 0];
+  lbSync();
   for (const [id, f] of Object.entries(LB.first)) {
     if (f.role === 'fresh') continue;
     const c = lbCardById(id), old = c && srsOf(c);

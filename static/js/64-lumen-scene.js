@@ -33,6 +33,8 @@ const LumenScene = (() => {
       frame = 0,
       prev = 0,
       clock = 0;
+    // a rendered creature waiting to be drawn on the light layer this frame
+    let shown = null;
     let shake = 0,
       flash = 0,
       hurtFx = 0,
@@ -275,6 +277,16 @@ const LumenScene = (() => {
         water.translate(fx, fy);
         if (portrait) water.translate(portrait[1] * u, (portrait[2] + 1.7 * cos(t)) * u);
         if (arena && foe.boss) crown(foe, t);
+        // species of the bestiary draw their rendered portrait (8 idle frames) when the atlas has it
+        const Bs = typeof LumenBestiary === 'object' ? LumenBestiary : null;
+        const pf = foe.species && Bs && Bs.hasAtlas() && (!Bs.originalShape(foe.species) || Bs.isHero(foe.species)) ? Bs.portraitFrame(foe.species, still ? 0 : Math.floor(t * (Bs.portraitFrames(foe.species) > 8 ? 12 : 7))) : null;
+        if (pf) {
+          // rendered creatures face right: turn them toward the pilot. They are drawn later on the
+          // light layer, above the reef, so the reef's water does not fog them (see shown below)
+          const D = size * 100 * (pf.sw > 400 ? 4.4 : 3.4), jx = hit > .05 ? sin(t * 70) * hit * 7 * u : 0;
+          water.scale(-1, 1);
+          shown = { m: water.getTransform(), pf, D, jx, a: water.globalAlpha, glow: .22 + min(.5, hit * .6 + max(0, power - .5) * .3) };
+        } else {
         if (foe.v === 1) water.scale(-1, 1);
         // Give the wild ray indigo wings so it stays distinct from the pilot.
         const tint = arena && foe.v === 1 ? '#9372fa' : foe.color;
@@ -283,6 +295,7 @@ const LumenScene = (() => {
           if (portrait && (foe.v === 1 || foe.v === 5)) water.scale(.69, .69);
           if (foe.v === 1) water.rotate(PI / 2);
           O.animal(water, foe.v, 0, 0, size, t, power, false);
+        }
         }
         water.restore();
         foePos = [fx, fy];
@@ -369,6 +382,22 @@ const LumenScene = (() => {
         const { view } = arena;
         platform(view, [view.away[0], view.away[1] - .95 * arena.rival.size, view.away[2]], 1.5 * arena.rival.size, foe?.color || '#89f4ea');
         platform(view, [view.home[0], view.home[1] - 1.05, view.home[2]], 1.5, S.color);
+      }
+      // a rendered creature, on top of the reef and the platforms
+      if (shown) {
+        const { m, pf, D, jx, a, glow } = shown;
+        const draw = () => c.drawImage(pf.img, pf.sx, pf.sy, pf.sw, pf.sh, -D / 2 + jx, -D * .56, D, D);
+        c.save();
+        c.setTransform(m);
+        c.globalAlpha = a;
+        c.filter = 'brightness(1.3) contrast(1.06)';
+        draw();
+        c.filter = 'blur(' + max(2, D * .012).toFixed(1) + 'px) brightness(1.6)';
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = a * glow;
+        draw();
+        c.restore();
+        shown = null;
       }
       // a red pulse on a bite
       if (hurtFx > 0.01) {

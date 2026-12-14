@@ -423,6 +423,29 @@ const LumenModels = (() => {
   }
 
   let draw, surface, gl, revision = 0;
+  // The world map draws its guardians as real animals: a small canvas with its own context and
+  // the same meshes, drawn on demand and copied into the 2D map right away.
+  let bin = null, solo = null;
+  function portrait(id, px, { t = 0, tint = '#ffd36e', boss = false, power = 0, turn = 0, radius = 0.33, dx = 0, dy = 0 } = {}) {
+    if (!bin || !Number.isInteger(id) || id < 0 || id > 5) return null;
+    if (!solo) {
+      const cv = document.createElement('canvas');
+      const g = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' });
+      if (!g) return (solo = { dead: true }), null;
+      cv.addEventListener('webglcontextlost', e => { e.preventDefault(); solo = null; });
+      solo = { cv, g, draw: renderer(g, bin) };
+    }
+    if (solo.dead || solo.g.isContextLost()) return null;
+    const { cv, g } = solo;
+    px = Math.max(16, Math.round(px));
+    if (cv.width !== px) cv.width = cv.height = px;
+    g.viewport(0, 0, px, px);
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    const frame = { canvas: cv, globalAlpha: 1, getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: px / 2 + dx * px, f: px / 2 + dy * px }) };
+    solo.draw(frame, id, px * radius, t, power, turn, tint, boss, 0);
+    return cv;
+  }
   function load() {
     surface = document.createElement('canvas');
     surface.className = 'lm-models';
@@ -438,6 +461,7 @@ const LumenModels = (() => {
       if (!response.ok) throw Error('Missing mesh');
       return response.arrayBuffer();
     }).then(data => {
+      bin = data;
       function init() {
         if (!gl.isContextLost()) {
           draw = renderer(gl, data);
@@ -476,5 +500,5 @@ const LumenModels = (() => {
       },
     };
   }
-  return { mount };
+  return { mount, portrait };
 })();

@@ -29,7 +29,7 @@ function fixture(hero = {}, seed = 11) {
     'world.js', 'concepts.js', ...asks, 'js/04-decks.js', 'js/23-levels.js', 'js/26-packs.js', 'js/31-confuse.js',
     'js/35-run.js', 'js/42-learn.js', 'js/43-flow.js', 'js/45-time.js', 'js/57-pace.js', 'js/58-relay.js',
     'js/64-lumen-tactics.js', 'js/64-lumen-missions.js', 'js/64-lumen-coach.js', 'js/64-lumen-training.js',
-    'js/64-lumen-wild.js', 'js/64-lumen-world.js', 'js/65-lumen.js']) {
+    'js/64-lumen-bestiary.js', 'js/64-lumen-wild.js', 'js/64-lumen-world.js', 'js/65-lumen.js']) {
     const filename = path.join(__dirname, '..', 'static', file);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
   }
@@ -256,4 +256,84 @@ test('without a page the dive keeps the sonar chart: Enter still visits the chos
   g.press('Enter');
   assert.equal(R.map.at, '5,3');
   assert.equal(R.map.rooms['5,3'].v, true);
+});
+
+// ---- props: pickups, signs, clinic, trainers, gates; time of day
+function propFloor(floor, known = true, seed = 7) {
+  const rooms = {};
+  const add = (x, y, t) => (rooms[x + ',' + y] = { x, y, t, v: false, d: false });
+  add(4, 3, 'start'); add(5, 3, 'fight'); add(6, 3, 'pocket'); add(4, 4, 'wreck'); add(4, 2, 'fight'); add(3, 3, 'boss');
+  rooms['4,3'].v = true;
+  const map = { rooms };
+  const W = LW.build(map, seed, floor);
+  return { map, W, props: LW.genProps(W, map, floor, { known }) };
+}
+
+test('props: deterministic, never on the middle row or column, never on rock', () => {
+  for (const floor of [1, 2, 5, 8]) {
+    const a = propFloor(floor), b = propFloor(floor);
+    assert.deepEqual(a.props, b.props);
+    for (const p of a.props.filter(q => q.k !== 'gate')) {
+      const c = a.W.rooms[p.room];
+      assert.notEqual(p.x, c.cx);
+      assert.notEqual(p.y, c.cy);
+      assert.equal(LW.tile(a.W, p.x, p.y), LW.SAND);
+    }
+  }
+});
+
+test('props: a sign from floor 1, trainers and a clinic only deeper, items always', () => {
+  const f1 = propFloor(1).props, f2 = propFloor(2).props, f5 = propFloor(5).props;
+  assert.ok(f1.some(p => p.k === 'sign'));
+  assert.ok(!f1.some(p => p.k === 'npc' || p.k === 'clinic' || p.k === 'gate'));
+  assert.equal(f2.filter(p => p.k === 'npc').length <= 1, true);
+  assert.ok(f2.some(p => p.k === 'clinic'));
+  assert.ok(!f5.some(p => p.k === 'clinic') || f5.filter(p => p.k === 'clinic').length === 1);
+  assert.ok(f2.filter(p => p.k === 'item').length >= 1);
+});
+
+test('props: solid ones block walking, items do not, a gate opens', () => {
+  const { W, props } = propFloor(2);
+  W.props = props;
+  for (const p of props) {
+    assert.equal(LW.walkable(W, p.x, p.y), !LW.solid(p), p.k);
+  }
+  const g = props.find(p => p.k === 'gate');
+  if (g) {
+    assert.deepEqual(LW.shut(props), [g.gate]);
+    assert.equal(LW.walkable(W, g.x, g.y), false);
+    g.open = true;
+    assert.equal(LW.walkable(W, g.x, g.y), true);
+    assert.deepEqual(LW.shut(props), []);
+    assert.equal(LW.propAt(W, g.x, g.y), null);
+  }
+});
+
+test('gates: never without a known command, never on the guardian', () => {
+  for (let seed = 1; seed < 30; seed++) {
+    const none = propFloor(3, false, seed).props;
+    assert.ok(!none.some(p => p.k === 'gate'));
+    const { map, props } = propFloor(3, true, seed);
+    for (const g of props.filter(p => p.k === 'gate')) assert.notEqual(map.rooms[g.gate].t, 'boss');
+  }
+});
+
+test('trainer sight: along its facing, same chamber, until blocked', () => {
+  const { W, props } = propFloor(2);
+  W.props = props;
+  const t = props.find(p => p.k === 'npc');
+  if (!t) return;
+  const [dx, dy] = LW.DIR[t.f];
+  assert.equal(LW.sees(W, t, t.x + dx * 2, t.y + dy * 2), true);
+  assert.equal(LW.sees(W, t, t.x - dx * 2, t.y - dy * 2), false);
+  t.beaten = true;
+  assert.equal(LW.sees(W, t, t.x + dx * 2, t.y + dy * 2), false);
+});
+
+test('time of day: bright at noon, a warm tint at dusk, dark blue at night, smooth', () => {
+  assert.equal(LW.tint(12)[3], 0);
+  assert.ok(LW.tint(18.5)[3] > 0 && LW.tint(18.5)[0] > 200);
+  assert.ok(LW.tint(2)[2] > LW.tint(2)[0] && LW.tint(2)[3] > 0.1);
+  assert.ok(Math.abs(LW.tint(23.99)[3] - LW.tint(0)[3]) < 0.01);
+  assert.deepEqual(['night', 'dawn', 'day', 'dusk'], [2, 6, 12, 18].map(LW.partOfDay));
 });

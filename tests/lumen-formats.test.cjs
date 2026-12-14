@@ -109,39 +109,6 @@ test('Every card generates a valid question in each format it is eligible for', 
   assert.ok(counts.fix > 250 && counts.gap > 250 && counts.out > 200, JSON.stringify(counts));
 });
 
-test('A fix it question renders as a broken line, keeps its format on resume and grades the real answer', () => {
-  const g = fixture();
-  const c = g.cards.find(x => x.id && F.eligible(x).includes('fix') && x.deck === 'git');
-  const f = F.make('fix', c, rng);
-  const run = g.resume(c.id, { id: c.id, phase: 'ask', shown: g.time(), f });
-  const { Q } = g.state();
-  assert.equal(Q.fmt.k, 'fix');
-  assert.equal(Q.fmt.line, f.line);
-  assert.equal(Q.ask, null);
-  assert.deepEqual(run.foe.q.f, f);
-  // typing the broken line is a miss
-  g.type(f.line);
-  g.press('Enter');
-  assert.equal(Q.phase, 'wrong');
-  assert.equal(run.stats.missed, 1);
-});
-
-test('A fill the gap answer is graded on the full answer and hits one less, without a bet', () => {
-  const g = fixture();
-  const c = g.cards.find(x => F.eligible(x).includes('gap') && x.deck === 'linux');
-  const f = F.make('gap', c, rng);
-  const run = g.resume(c.id, { id: c.id, phase: 'ask', shown: g.time(), f });
-  const { Q } = g.state();
-  assert.equal(Q.fmt.k, 'gap');
-  assert.ok(F.cue(Q));
-  g.type(Q.text);
-  g.press('Enter', { shiftKey: true });
-  assert.equal(Q.phase, 'done');
-  assert.equal(Q.sure, false);
-  assert.equal(run.stats.clean, 1);
-  assert.ok(run.foe.strike.dmg >= 1 && run.foe.strike.dmg <= 3, String(run.foe.strike.dmg));
-});
-
 test('Output to command shows no part of the answer and counts as a recall', () => {
   const g = fixture();
   const c = g.cards.find(x => F.eligible(x).includes('out') && x.deck === 'nvim');
@@ -175,7 +142,7 @@ test('A speed round chains damage on clean answers in time and breaks when too s
   assert.equal(run.foe.speed, null);
 });
 
-test('Fresh questions on known cards get formats, never the same one twice in a row', () => {
+test('Every question is from memory: fix it and fill the gap never appear, output and plain still do', () => {
   const g = fixture();
   const c = g.cards.find(x => F.eligible(x).length === 3);
   const run = g.resume(c.id, { id: c.id, fresh: true });
@@ -184,30 +151,19 @@ test('Fresh questions on known cards get formats, never the same one twice in a 
     run.foe.speedDone = true;
     g.LumenFormats.attach(Object.assign(Q, { fmt: undefined, phase: 'ask', practice: true, due: false }), { foe: run.foe, R: run, fresh: true, saved: null });
     seen.push(run.fmtLast);
-    assert.equal(Q.fmt?.k || 'plain', run.fmtLast);
-  }
-  for (let i = 1; i < seen.length; i++) if (seen[i] !== 'plain') assert.notEqual(seen[i], seen[i - 1]);
-  for (const k of ['fix', 'gap', 'out', 'plain']) assert.ok(seen.includes(k), k + ' ' + seen.join(','));
-});
-
-test('Cue formats never appear on a due card, and a resumed cue on a due card grades as guided', () => {
-  const g = fixture();
-  const c = g.cards.find(x => F.eligible(x).includes('gap') && x.deck === 'git');
-  const run = g.resume(c.id, { id: c.id, fresh: true });
-  const Q = g.state().Q;
-  for (let i = 0; i < 40; i++) {
-    run.fmtLast = 'plain';
-    g.LumenFormats.attach(Object.assign(Q, { fmt: undefined, phase: 'ask', practice: false, due: true }), { foe: run.foe, R: run, fresh: true, saved: null });
     assert.ok(!g.LumenFormats.cue(Q), Q.fmt?.k);
   }
-  // a cue question saved yesterday, resumed now that the card is due: graded as guided, schedule untouched
-  const g2 = fixture(), f = g2.LumenFormats.make('gap', c, rng);
-  const run2 = g2.resume(c.id, { id: c.id, phase: 'ask', shown: g2.time(), f });
-  g2.C.mem[c.id].t = g2.time() - 400 * 86400000;
-  const before = JSON.stringify(g2.C.mem[c.id]);
-  g2.type(g2.state().Q.text);
-  g2.press('Enter');
-  assert.equal(g2.state().Q.phase, 'done');
-  assert.equal(run2.stats.clean, 1);
-  assert.ok(JSON.stringify(g2.C.mem[c.id]) === before || g2.C.mem[c.id].s <= 30, 'a cue never raises stability');
+  assert.ok(!seen.includes('fix') && !seen.includes('gap'), seen.join(','));
+  for (const k of ['out', 'plain']) assert.ok(seen.includes(k), k + ' ' + seen.join(','));
+});
+
+test('A fix it or fill the gap question saved by an older version resumes as a plain recall', () => {
+  for (const kind of ['fix', 'gap']) {
+    const g = fixture();
+    const c = g.cards.find(x => x.id && F.eligible(x).includes(kind) && x.deck === 'git');
+    const f = F.make(kind, c, rng);
+    g.resume(c.id, { id: c.id, phase: 'ask', shown: g.time(), f });
+    const { Q } = g.state();
+    assert.ok(!Q.fmt || !g.LumenFormats.cue(Q), kind + ' still on screen');
+  }
 });

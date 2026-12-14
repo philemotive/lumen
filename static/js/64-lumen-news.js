@@ -3,6 +3,18 @@
 //   { v: version, title, items: [what you will notice in the game] }
 const LUMEN_NEWS = [
   {
+    v: '1.13', title: 'Gyms, trainers and the tide dex',
+    items: [
+      'Six gyms, one per subject (G in the lobby): 8 recalls of cards you have studied, no lantern, one miss allowed. Win a badge; the badge case in the lobby dims a badge when that subject piles up due cards.',
+      'The tide dex (X): all 18 shapes, seen, caught and mastered, with a page for each. Your crew is now a party of 6 plus a box (↑/↓ choose, Shift+↑/↓ reorder, P sets the partner).',
+      'New save, new friend: choose your first partner from three starters. A professor explains types, nets and gyms before your first dive.',
+      'Trainer divers stand in the chambers from floor 2. If one sees you, it walks up and challenges you: 3 recalls, and you cannot net or flee.',
+      'Coral clinic (start chamber on floors 2, 5, 8 …): heal by recalling the cards you missed this dive. Command gates: a boulder that crumbles when you recall a command you know. Signposts, shells, nets and potions lie on the floor.',
+      'Battles: pick one of your partner\'s moves (cards you know), critical hits on very fast clean recalls, "super effective" and "not very effective", the foe names its move before it bites, HP bars drain, the foe faints, your partner gains EXP and grows a level.',
+      'Evolution scene, jingles for level up, catch, evolve and badge, a floor banner when you descend, footsteps in the sand, and light that follows the time of day.',
+    ],
+  },
+  {
     v: '1.12', title: 'Walk the reef, battle the deep',
     items: [
       'Walk the reef: every floor is now a world seen from above. Walk your diver tile by tile with hjkl, WASD or the arrows (or click a tile), through chambers of sand and rock joined by passages. Your partner swims one tile behind.',

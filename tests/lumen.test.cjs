@@ -735,3 +735,26 @@ test('From floor 7 fast clean answers delay a creature only once per strike', ()
     assert.equal(run.light < 12, bitten, 'floor ' + floor);
   }
 });
+
+test('A rival diver sends out its whole party, one creature after another, and the room clears after the last', () => {
+  const g = fixture(), run = g.resume(['l:pwd', 'l:ls', 'l:cd ..', 'l:mkdir demo']);
+  run.foe.entry = { clean: 0, missed: 0, helped: 0, pearls: 0, breaks: 0 };
+  run.foe.pack = { affix: 'rival', rival: 'Diver Mara', lines: ['Hi', 'Bye'], n: 1, total: 3, clean: false };   // no reward sheet in the stub DOM
+  const key = run.foe.key, seen = [];
+  for (let wave = 1; wave <= 3; wave++) {
+    assert.equal(run.foe.pack.n, wave);
+    assert.equal(run.foe.pack.affix, 'rival');
+    assert.ok(!/^(Kindred|Haunted) /.test(run.foe.name), run.foe.name);
+    seen.push(run.foe.name);
+    run.foe.hp = 1;
+    g.answer();
+    g.advance(2000);
+    if (wave < 3) g.press('Enter');
+  }
+  // the last creature holds on until the room has asked its minimum, then the rival is beaten
+  // (a thin test pool teaches a new card after the room; its sheet needs a real DOM)
+  const step = () => { try { g.advance(2000); } catch (e) { if (!/setAttribute/.test(e.message)) throw e; } };
+  for (let i = 0; i < 10 && run.foe; i++) { g.answer(); step(); }
+  assert.equal(run.foe, null);
+  assert.equal(run.map.rooms[key]?.d, true);
+});
