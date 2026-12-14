@@ -19,7 +19,11 @@ const Lumen = (() => {
   const IX = typeof LumenIntents === 'object' ? LumenIntents : null;
   // kelp beds, wild creatures and the crew (64-lumen-wild.js)
   const WD = typeof LumenWild === 'object' ? LumenWild : null;
-  const FOES = ['Shell jelly', 'Modal ray', 'Pane squid', 'Packet shoal', 'Branch whale', 'Pointer eel'];
+  // the walkable reef: each floor as a tile world (64-lumen-world.js); without it the sonar chart is the map
+  const LW = typeof LumenWorld === 'object' ? LumenWorld : null;
+  // the battle message box, the intro lines and the net's timeline (64-lumen-encounter.js)
+  const PB = typeof LumenEncounter === 'object' ? LumenEncounter : null;
+  const FOES =['Shell jelly', 'Modal ray', 'Pane squid', 'Packet shoal', 'Branch whale', 'Pointer eel'];
   // name, hue for the water, groove style, the guardian and its animal
   const ZONES = [
     ['Sunlit Shallows', 0, 'surf', 'The Tide Warden', 0],
@@ -152,6 +156,8 @@ const Lumen = (() => {
   let root, ui, stage, canvas, mode = 'lobby', Q = null, busy = false, overlay = null, overAt = 0;
   let training, returnMode;
   let notesOpen = true;
+  // the battle intro (lines typing out before the first question) and the message box lines
+  let intro = null, talk = [], netFx = null;
   // Leaving the stage invalidates pending transitions. The save owns
   // unfinished strikes, so an old animation can never advance a new fight.
   let session = 0;
@@ -163,6 +169,8 @@ const Lumen = (() => {
   function tip(id, text) {
     const S = L();
     if (S.seen['tip_' + id] || !ui) return;
+    // the question is still hidden behind the intro: the tip waits for it
+    if (intro && mode === 'fight') return void intro.tips.push([id, text]);
     const prompt = Q, phase = Q?.phase;
     later(() => {
       const line = ui?.querySelector('.lm-line');
@@ -1377,8 +1385,12 @@ const Lumen = (() => {
       R.foe.lastStep = true;
       R.foe.q = { id: R.foe.chain[0], fresh: true };
     }
+    startIntro(R.foe, WD?.partner(L()));
     ask(R.foe.chain ? gmCard(R.foe.chain[0]) : first, false);
-    if (boss && chain) {
+    // with the message box the intro lines say it; the banners stay for a page without one
+    if (intro) {
+      if (wild && !L().seen?.tip_net) tip('net', 'A wild creature. The weaker it is, the better a net holds: press ↑, then answer clean. → swims away for 1 light.');
+    } else if (boss && chain) {
       showBanner(chain.name, 'Guardian of floor ' + f + '  ·  ' + chain.ids.length + ' phases');
     } else if (boss) showBanner(R.foe.name, 'Guardian of floor ' + f);
     else if (pack && pack.n === 1) showBanner(pack.affix === 'haunted' ? 'A haunted shoal' : 'A kindred shoal', pack.affix === 'haunted' ? 'Your misses lead the pack' : 'Commands that look alike. Tell them apart');
@@ -1604,6 +1616,8 @@ const Lumen = (() => {
           foe.edgeSaid = true;
           later(() => flashText(WD.monName(pm) + ' finds the weak spot  ·  +1', 'gold'), 280);
         }
+        // its type beats the creature's: said on every strike it lands, like a type match-up
+        if (ally.edge) later(() => flashText("It's super effective!", 'gold'), 300);
         partnerXp(pm, WD.xpFor(pm, { deck: c.deck, helped }));
       }
       // the creature's intent can halve, revert or soak the strike
@@ -2125,28 +2139,60 @@ const Lumen = (() => {
     busy = true;
     save();
     paint();
+    // the catch: the net arcs from your side to the creature, draws it in, drops and wobbles,
+    // then holds with a burst of stars or tears and lets the creature out again
+    const T = PB && ui ? PB.netTimes(wob) : { shut: 0, beats: Array.from({ length: wob }, (_, i) => 700 + 600 * i), end: 700 + 600 * wob + 200 };
     let net = null;
     if (ui) {
-      net = el('div', 'lm-netthrow');
+      const at = stage?.target?.() || { x: 78, y: 42 };
+      const fx = at.x * innerWidth / 100, fy = at.y * innerHeight / 100;
+      net = el('div', 'lm-netthrow' + (PB ? ' lm-catching' : ''));
+      net.setAttribute('aria-hidden', 'true');
       net.style.setProperty('--ink', foe.color);
       net.style.setProperty('--n', wob);
-      net.append(ico('net'));
+      net.style.left = fx + 'px';
+      net.style.top = fy + 'px';
+      net.style.setProperty('--dx', Math.round(innerWidth * 0.2 - fx) + 'px');
+      net.style.setProperty('--dy', Math.round(innerHeight * 0.74 - fy) + 'px');
+      if (PB) for (const [k, v] of Object.entries(PB.NET)) net.style.setProperty('--' + k, v + 'ms');
+      const body = el('div', 'lm-net-body');
+      body.append(ico('net'));
+      const stars = el('div', 'lm-net-stars');
+      for (let i = 0; i < 8; i++) {
+        const st = el('i');
+        st.style.setProperty('--a', i * 45 + 'deg');
+        stars.append(st);
+      }
+      net.append(el('i', 'lm-net-flash'), body, stars);
       ui.append(net);
+      say(Q.result);
     }
     snd.launch(1, false);
-    for (let i = 0; i < wob; i++) later(() => { try { tone(320 + 90 * i, 260 + 90 * i, 0.14, 'triangle', 0.05); } catch {} }, 700 + 600 * i);
+    if (PB && ui) later(() => {
+      // the creature is drawn into the net and vanishes from the water
+      netFx = { foe: foe.key };
+      ui?.querySelector('.lm-fightpage')?.classList.add('lm-netting');
+      stage?.ring(1.1, '#ffffff');
+      try { tone(880, 440, 0.18, 'sine', 0.04); } catch {}
+    }, T.shut);
+    T.beats.forEach((t, i) => later(() => { try { tone(320 + 90 * i, 260 + 90 * i, 0.14, 'triangle', 0.05); } catch {} }, t + 40));
     later(() => {
       net?.classList.add(got ? 'held' : 'torn');
-      if (got) caught();
-      else {
-        flashText(foe.name + ' broke free', 'bad');
+      if (got) {
+        if (PB) say(PB.netEnd(WD.nameOf(foe.wild.sp, foe.wild.stage), true, wob), 'gold');
+        caught();
+      } else {
+        netFx = null;
+        ui?.querySelector('.lm-fightpage')?.classList.remove('lm-netting');
+        if (PB && ui) say(PB.netEnd(WD.nameOf(foe.wild.sp, foe.wild.stage), false, wob), 'bad');
+        else flashText(foe.name + ' broke free', 'bad');
         snd.wrong();
         later(() => {
           net?.remove();
           tick();
-        }, 500);
+        }, PB && ui ? 900 : 500);
       }
-    }, 700 + 600 * wob + 200);
+    }, T.end);
   }
   function caught() {
     const R = run(), foe = R.foe, S = L();
@@ -2164,14 +2210,16 @@ const Lumen = (() => {
     R.foe = null;
     Q = null;
     save();
+    // the box still says "Gotcha!" while the stars burst; then the crew sheet opens
     later(() => {
       ui?.querySelector('.lm-netthrow')?.remove();
+      netFx = null;
       busy = false;
       mode = 'map';
       paint();
       music(false);
       openCaught(m);
-    }, 900);
+    }, PB && ui ? 1700 : 900);
   }
   // swim away from a wild creature: one light, no turn, no grade
   function flee() {
@@ -2819,10 +2867,112 @@ const Lumen = (() => {
 
   /* ------------------------------------------------------------------ painting */
   function flashText(s, cls = '') {
+    // in a fight the message box says it, like a battle in a handheld game
+    if (cls !== 'big' && say(s, cls)) return;
     ui?.querySelector('.lm-flash' + (cls ? '.' + cls : ':not(.gold,.big,.bad)'))?.remove();
     const f = el('div', 'lm-flash ' + cls, s);
     (ui?.querySelector('.lm-feedback') || ui || document.body).append(f);
     setTimeout(() => f.remove(), cls === 'big' ? 1300 : 2100);
+  }
+  /* ------------------------------------------------------------------ the battle message box */
+  // One line of the box. Its letters appear one after another; the delay is relative to now,
+  // so a repaint keeps a line exactly as far typed as it was.
+  function typedLine(text, delay, cls = '') {
+    const p = el('p', 'lm-say' + (cls ? ' ' + cls : ''));
+    p.setAttribute('aria-label', text);
+    p.style.setProperty('--d', Math.round(delay) + 'ms');
+    let i = 0;
+    for (const ch of text) {
+      const s = el('span', '', ch);
+      s.setAttribute('aria-hidden', 'true');
+      s.style.setProperty('--i', i++);
+      p.append(s);
+    }
+    return p;
+  }
+  function fillBox(box) {
+    const now = performance.now();
+    box.replaceChildren();
+    box.classList.toggle('talking', !!intro);
+    if (intro) {
+      intro.lines.forEach((line, i) => box.append(typedLine(line, intro.t.at[i] - (now - intro.at))));
+      box.append(el('i', 'lm-say-more'));
+      return;
+    }
+    const lines = talk.filter(x => now < x.at + x.ms).slice(-2);
+    if (lines.length) {
+      box.classList.add('talking');
+      for (const x of lines) box.append(typedLine(x.text, x.at - now, x.cls));
+      return;
+    }
+    const idle = !Q || !run()?.foe ? '' : Q.phase === 'ask' ? 'What will ' + DIVERS[diver()][0] + ' do?'
+      : Q.phase === 'wrong' ? 'It hit back! Recall it again.' : Q.phase === 'teach' ? 'Copy it once. No turn passes.'
+      : Q.phase === 'retype' ? 'From memory now!' : Q.phase === 'choose' ? 'Choose a tactic!' : '';
+    if (idle) box.append(typedLine(idle, -1e5, 'idle'));
+  }
+  function msgBox() {
+    const box = el('div', 'lm-msgbox');
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    fillBox(box);
+    return box;
+  }
+  // a line for the message box: a second one waits until the first is typed out
+  function say(text, cls = '', ms = 2600) {
+    const box = mode === 'fight' && ui?.querySelector('.lm-msgbox');
+    if (!PB || !box) return false;
+    const now = performance.now();
+    talk = talk.filter(x => now < x.at + x.ms);
+    const last = talk[talk.length - 1];
+    const at = last ? Math.max(now, last.at + PB.typeMs(last.text) + 120) : now;
+    talk.push({ text, cls: cls === 'big' ? 'gold' : cls, at, ms });
+    talk = talk.slice(-3);
+    fillBox(box);
+    later(() => {
+      const b = mode === 'fight' && ui?.querySelector('.lm-msgbox');
+      if (b) fillBox(b);
+    }, at - now + ms + 40);
+    return true;
+  }
+  // a fresh fight opens with its lines typing out; the question waits, so the clock does too
+  function startIntro(foe, pm) {
+    intro = netFx = null;
+    talk = [];
+    if (!PB || !ui) return;
+    const f = run().floor;
+    const note = foe.pack?.n === 1 ? (foe.pack.affix === 'haunted' ? 'Your misses lead the pack!' : 'Commands that look alike. Tell them apart!')
+      : foe.echo ? 'You missed this one before.' : foe.chain ? foe.chainName + ': ' + foe.chain.length + ' phases.' : '';
+    const lines = PB.intro({ name: foe.name, wild: foe.wild && WD.nameOf(foe.wild.sp, foe.wild.stage), boss: foe.boss,
+      pack: foe.pack, partner: pm && (foe.pack?.n || 1) === 1 ? WD.monName(pm) : null, note });
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const id = (startIntro.n = (startIntro.n || 0) + 1);
+    intro = { id, lines, t: PB.timing(lines, { vs: !!foe.boss, reduced }), at: performance.now(), boss: !!foe.boss,
+      vs: foe.boss ? { name: foe.chainName || foe.name, sub: 'Guardian of floor ' + f } : null, tips: [] };
+    later(() => endIntro(id), intro.t.end);
+  }
+  function endIntro(id) {
+    if (!intro || (id != null && intro.id !== id)) return;
+    const tips = intro.tips;
+    intro = null;
+    ui?.classList.remove('lm-intro-on');
+    if (mode !== 'fight' || !Q) return;
+    // the question appears now: its timer (surge, speed rounds) starts now
+    Q.tShown = performance.now();
+    const foe = run()?.foe;
+    if (foe?.q) foe.q.shown = Date.now();
+    save();
+    paint();
+    for (const [k, text] of tips) tip(k, text);
+  }
+  // the VS slash of a guardian fight, a trainer battle
+  function vsEl(vs) {
+    const box = el('div', 'lm-vs');
+    box.setAttribute('aria-hidden', 'true');
+    const band = el('div', 'lm-vs-band');
+    band.append(el('small', '', vs.sub), el('b', '', vs.name));
+    box.append(band, el('i', 'lm-vs-mark', 'VS'));
+    box.style.setProperty('--age', -Math.round(performance.now() - intro.at) + 'ms');
+    return box;
   }
   function flashDamage(n) {
     if (!ui) return;
@@ -2910,10 +3060,12 @@ const Lumen = (() => {
     box.classList.toggle('low', R.light <= Math.max(2, R.max * 0.25));
     $('.lm-light-bar i', box).style.width = Math.max(0, (100 * R.light) / R.max) + '%';
     $('b', box).textContent = R.light + '/' + R.max;
+    if (PB) box.dataset.tone = PB.tone(R.light / R.max);
   }
   function setHealth(row, foe) {
     row.setAttribute('aria-label', foe.name + ' · ' + foe.hp + ' of ' + foe.max + ' health');
     $('.lm-hp i', row).style.width = (100 * foe.hp) / foe.max + '%';
+    if (PB) row.dataset.tone = PB.tone(foe.hp / foe.max);
     $('small', row).textContent = String(foe.hp);
   }
   // Keep the bars mounted through impact so the loss animates before the next question.
@@ -3048,30 +3200,380 @@ const Lumen = (() => {
     const wrap = el('div', 'lm-hudwrap');
     wrap.append(top);
     if (mode === 'fight') {
-      const pilot = el('div', 'lm-pilot');
-      pilot.style.setProperty('--ink', DIVERS[diver()][2]);
-      const name = el('b', '', DIVERS[diver()][0]);
+      // your side of the battle: the partner's name, level, type and exp, your light as its HP
+      const pilot = el('div', 'lm-pilot lm-pk');
       const pm = WD?.partner(L());
+      const who = DIVERS[diver()][0];
+      pilot.style.setProperty('--ink', pm ? VO[pm.sp][3] : DIVERS[diver()][2]);
+      const card = el('div', 'lm-pk-card');
+      const top = el('div', 'lm-pk-top');
+      const name = el('b', '', pm ? WD.monName(pm) + (pm.lum ? ' ✦' : '') : who);
       name.prepend(ico(pm || R.companion != null ? 'school' : 'fin'));
       if (pm) name.title = WD.monName(pm) + ' (Lv ' + pm.lvl + ') swims with you. Clean answers in ' + TOPIC[WD.LINES[pm.sp].deck] + ' hit harder.';
       else if (R.companion != null) name.title = FOES[R.companion] + ' is swimming with you after a flawless clear.';
-      name.append(band);
-      pilot.append(name, lightBar(R), tideMeter(R), rel);
+      top.append(name);
+      if (pm) top.append(el('em', '', 'Lv ' + pm.lvl));
+      card.append(top);
       if (pm) {
-        const ally = el('div', 'lm-ally');
-        ally.style.setProperty('--ink', VO[pm.sp][3]);
-        const bar = el('i');
-        bar.style.setProperty('--p', (pm.xp / WD.need(pm.lvl)).toFixed(3));
-        ally.append(el('b', '', WD.monName(pm)), el('span', '', 'Lv ' + pm.lvl), bar);
-        ally.title = name.title;
-        pilot.append(ally);
+        const sub = el('div', 'lm-pk-sub');
+        sub.append(WD.typeChip(wildHelp(), pm.sp), el('span', 'lm-pk-with', 'with ' + who));
+        card.append(sub);
       }
-      if (BN) pilot.append(BN.pips(R, bHost));
+      const light = lightBar(R);
+      light.classList.add('lm-pk-hp');
+      card.append(light);
+      if (pm) {
+        const xp = el('div', 'lm-pk-xp');
+        xp.title = (WD.need(pm.lvl) - pm.xp) + ' xp to Lv ' + (pm.lvl + 1);
+        const bar = el('i');
+        bar.style.setProperty('--xp', (pm.xp / WD.need(pm.lvl)).toFixed(3));
+        xp.append(el('small', '', 'EXP'), bar);
+        card.append(xp);
+      }
+      const more = el('div', 'lm-pk-more');
+      more.append(tideMeter(R), band, rel);
+      if (BN) more.append(BN.pips(R, bHost));
+      pilot.append(card, more);
       wrap.append(pilot);
     } else wrap.append(rel);
     return wrap;
   }
+  /* ------------------------------------------------------------------ the walkable reef (pokemon) */
+  // The floor as a tile world (64-lumen-world.js): you walk the diver room to room, stepping into a
+  // creature's chamber starts its fight, a feature in the middle of a chamber opens with Enter (or by
+  // walking into it), and tall kelp can rustle into a wild encounter. Rooms, reach and every rule stay
+  // the dive's: this only decides when goRoom() is called. Tab or the button shows the sonar chart.
+  const STEP_MS = 130;
+  const W_ACT = { ArrowRight: 'r', d: 'r', l: 'r', ArrowLeft: 'l', a: 'l', h: 'l', ArrowDown: 'd', s: 'd', j: 'd', ArrowUp: 'u', w: 'u', k: 'u' };
+  const W_FOE = ['fight', 'boss', 'echo', 'shoal'];
+  let wcache = null, wcv = null, wraf = 0, wanim = null, wqueue = [], wsteps = 0, walert = null, wflash = 0,
+    wbubbles = [], wlast = 0, wsaveT = 0, wcam = null, wT = 44;
+  const worldOn = () => !!(LW && ui && typeof requestAnimationFrame === 'function');
+  const viewOf = M => (worldOn() && M.view !== 'chart' ? 'world' : 'chart');
+  const wStill = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // the tiles of this floor (rebuilt from the rooms and the seed), and the diver standing where the dive says
+  function worldOf(R) {
+    const M = R.map;
+    M.world ||= { seed: (Math.random() * 2 ** 31) >>> 0 };
+    const S = M.world;
+    const sig = Object.keys(M.rooms).filter(k => !M.rooms[k].hidden).join('|');
+    if (!wcache || wcache.map !== M || wcache.sig !== sig) wcache = { map: M, sig, W: LW.build(M, S.seed, R.floor) };
+    const W = wcache.W;
+    if (S.px == null || !LW.walkable(W, S.px, S.py)) Object.assign(S, LW.spawn(W, M), { qx: null });
+    const here = LW.roomAt(W, S.px, S.py);
+    // a fight, the chart or a sonar ping moved you: stand in that room (a half-done room quiz keeps you at its door)
+    if (here !== M.at && !busy && !(here === M.cur && M.rooms[here]?.quiz) && M.rooms[M.at]) {
+      const p = LW.nearest(W, M.at, S.px, S.py);
+      if (p) {
+        S.px = p.px;
+        S.py = p.py;
+        S.qx = null;
+        wanim = null;
+        wqueue = [];
+      }
+    }
+    if (!busy && !M.rooms[M.cur]?.quiz) M.cur = M.at;
+    // your partner swims one tile behind
+    if (S.qx == null || Math.abs(S.qx - S.px) + Math.abs(S.qy - S.py) > 1 || !LW.walkable(W, S.qx, S.qy)) {
+      const back = { u: 'd', d: 'u', l: 'r', r: 'l' }[S.f || 'd'];
+      const spot = [back, 'l', 'r', 'u', 'd'].map(f => LW.ahead(S.px, S.py, f)).find(([x, y]) => LW.walkable(W, x, y)) || [S.px, S.py];
+      [S.qx, S.qy] = spot;
+      S.qf = S.qx < S.px ? 'r' : 'l';
+    }
+    return W;
+  }
+  const worldSaveSoon = () => {
+    clearTimeout(wsaveT);
+    wsaveT = setTimeout(save, 700);
+  };
+  function worldBump(why) {
+    try { tone(110, 70, 0.08, 'sine', 0.03); } catch {}
+    if (why) flashText(why);
+  }
+  function worldStep(f) {
+    const R = run(), M = R?.map;
+    if (!M || busy || overlay || mode !== 'map') return;
+    if (wanim) {
+      wqueue = [f];
+      return;
+    }
+    const W = worldOf(R), S = M.world;
+    S.f = f;
+    const [nx, ny] = LW.ahead(S.px, S.py, f);
+    const key = LW.roomAt(W, nx, ny), here = LW.roomAt(W, S.px, S.py), k = LW.tile(W, nx, ny);
+    if (k === LW.FEATURE) return worldUse(true);
+    if (!LW.walkable(W, nx, ny) || !key) return worldBump();
+    const r = M.rooms[key];
+    if (key !== here && key !== M.at && !reach(M, r)) {
+      wqueue = [];
+      return worldBump(seen(M, r) ? 'Out of reach  ·  clear a room next to it first' : '');
+    }
+    wanim = { fx: S.px, fy: S.py, qx: S.qx, qy: S.qy, t0: performance.now() };
+    S.qx = S.px;
+    S.qy = S.py;
+    S.qf = f;
+    S.px = nx;
+    S.py = ny;
+    wsteps++;
+    try { k === LW.KELP ? tone(260, 180, 0.07, 'triangle', 0.012) : tone(420 + (wsteps % 2) * 60, 0, 0.035, 'sine', 0.006); } catch {}
+    worldSaveSoon();
+    if (key !== M.at) worldEnter(key);
+    else if (k === LW.KELP) worldKelp(key);
+  }
+  // crossing into another room
+  function worldEnter(key) {
+    const R = run(), M = R.map, r = M.rooms[key];
+    if (!r) return;
+    if (!r.d && W_FOE.includes(r.t)) {
+      // it has seen you
+      busy = true;
+      walert = key;
+      wqueue = [];
+      M.cur = key;
+      snd.warn();
+      later(() => {
+        busy = false;
+        walert = null;
+        // a sheet opened meanwhile (crew, bounties): the creature waits for your next step
+        if (!overlay && mode === 'map') goRoom(key);
+      }, wStill() ? 350 : 800);
+      return;
+    }
+    if (r.t === 'kelp' || r.v || r.t === 'start' || r.d) {
+      const first = !r.v;
+      M.at = M.cur = key;
+      r.v = true;
+      save();
+      paint();
+      if (r.t === 'kelp' && first && WD) flashText((r.left ?? WD.BED_LEFT) > 0 ? 'Tall kelp  ·  something moves in it  ·  Enter searches' : 'This bed is quiet now');
+      if (r.t === 'kelp' && LW.tile(wcache.W, M.world.px, M.world.py) === LW.KELP) worldKelp(key);
+      return;
+    }
+    // a room you have never been in opens as you come through its door
+    busy = true;
+    wqueue = [];
+    later(() => {
+      busy = false;
+      if (!overlay && mode === 'map') goRoom(key);
+    }, STEP_MS + 30);
+  }
+  // a step in tall kelp: something may rustle out
+  function worldKelp(key) {
+    const R = run(), M = R.map, W = wcache?.W, S = M.world;
+    if (!WD || !W || busy || key !== M.at) return;
+    if (!LW.encounter(W, S.px, S.py, wsteps)) return;
+    const bk = LW.bedFor(W, M, key), bed = bk && M.rooms[bk];
+    if (!bed || !WD.rustle(bed, true, 0)) return;
+    wsteps = 0;
+    busy = true;
+    wqueue = [];
+    wflash = performance.now();
+    save();
+    snd.warn();
+    const wipe = el('div', 'lm-wildwipe');
+    wipe.setAttribute('aria-hidden', 'true');
+    ui.append(wipe);
+    later(() => {
+      wipe.remove();
+      busy = false;
+      if (overlay || mode !== 'map') {
+        // it slipped back into the kelp
+        bed.left++;
+        bed.d = false;
+        return save();
+      }
+      fight(key, false, null, null, true);
+    }, 950);
+  }
+  // Enter: use what is in front of you, or search the kelp you stand in
+  function worldUse(bumped) {
+    const R = run(), M = R?.map;
+    if (!M || busy || overlay || mode !== 'map') return;
+    const W = worldOf(R), S = M.world;
+    const [ax, ay] = LW.ahead(S.px, S.py, S.f || 'd');
+    const here = LW.roomAt(W, S.px, S.py);
+    if (LW.tile(W, ax, ay) === LW.FEATURE) {
+      const key = LW.roomAt(W, ax, ay), r = M.rooms[key];
+      const live = !r.d && r.t !== 'start' || r.t === 'shop';
+      if (bumped && !live) return worldBump();
+      if (r.t === 'start') return flashText('The rope back up  ·  the guardian is the way down');
+      if (r.d && r.t !== 'shop') return flashText(ROOM[r.t]?.[0] + (W_FOE.includes(r.t) ? '  ·  cleared' : '  ·  done'));
+      if (key !== M.at) return worldEnter(key);
+      return goRoom(key);
+    }
+    if (bumped) return;
+    const r = M.rooms[here];
+    if (r?.t === 'kelp' && here === M.at) return goRoom(here);
+    if (LW.tile(W, S.px, S.py) === LW.KELP) return flashText('Just a tuft of kelp  ·  the beds hold more');
+    flashText(r ? ROOM[r.t]?.[0] + '  ·  walk up to something and press Enter' : '');
+  }
+  // click a tile: walk there (or to what you clicked, and use it)
+  function worldClick(ev) {
+    const R = run(), M = R?.map;
+    if (!M || busy || overlay || !wcam || !wcv) return;
+    const W = worldOf(R), S = M.world, box = wcv.getBoundingClientRect();
+    const tx = Math.floor((ev.clientX - box.left - box.width / 2) / wT + wcam.x + 0.5);
+    const ty = Math.floor((ev.clientY - box.top - box.height / 2) / wT + wcam.y + 0.5);
+    const ok = (x, y) => {
+      const k = LW.roomAt(W, x, y);
+      return k === M.at || k === LW.roomAt(W, S.px, S.py) || (!!M.rooms[k] && reach(M, M.rooms[k]));
+    };
+    let best = null;
+    if (LW.tile(W, tx, ty) === LW.FEATURE) {
+      for (const f of ['d', 'u', 'l', 'r']) {
+        const [bx, by] = LW.ahead(tx, ty, f), p = LW.path(W, [S.px, S.py], [bx, by], ok);
+        if (p && (!best || p.length < best.length)) best = [...p, 'use:' + { u: 'd', d: 'u', l: 'r', r: 'l' }[f]];
+      }
+    } else best = LW.path(W, [S.px, S.py], [tx, ty], ok);
+    if (!best) return worldBump();
+    wqueue = best;
+  }
+  function worldNext() {
+    if (!wqueue.length || busy || overlay || mode !== 'map') return;
+    const a = wqueue.shift();
+    if (a.startsWith('use:')) {
+      run().map.world.f = a.slice(4);
+      wqueue = [];
+      worldUse(false);
+    } else worldStep(a);
+  }
+  // the frame loop: tween the step, follow with the camera, bubbles, then paint
+  function worldLoop(now) {
+    wraf = 0;
+    const R = run();
+    if (!wcv || !wcv.isConnected || mode !== 'map' || view !== 'lumen' || !R?.map?.world) return;
+    wraf = requestAnimationFrame(worldLoop);
+    const still = wStill();
+    const dt = Math.min(0.1, (now - (wlast || now)) / 1000);
+    wlast = now;
+    const host = wcv.parentElement, cw = host.clientWidth, ch = host.clientHeight;
+    if (!cw || !ch) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    if (wcv.width !== Math.round(cw * dpr) || wcv.height !== Math.round(ch * dpr)) {
+      wcv.width = Math.round(cw * dpr);
+      wcv.height = Math.round(ch * dpr);
+    }
+    wT = Math.max(36, Math.min(48, Math.round(Math.min(cw / 15, ch / 9.5))));
+    const M = R.map, W = worldOf(R), S = M.world, T = wT;
+    let k = 1;
+    if (wanim) {
+      k = still ? 1 : Math.min(1, (now - wanim.t0) / STEP_MS);
+      if (k >= 1) wanim = null;
+    }
+    if (!wanim) worldNext();
+    const ease = 1 - (1 - k) * (1 - k);
+    const px = wanim ? lerp(wanim.fx, S.px, ease) : S.px, py = wanim ? lerp(wanim.fy, S.py, ease) : S.py;
+    const qx = wanim ? lerp(wanim.qx, S.qx, ease) : S.qx, qy = wanim ? lerp(wanim.qy, S.qy, ease) : S.qy;
+    if (!wcam || still) wcam = { x: px, y: py };
+    else {
+      const f = Math.min(1, dt * 9);
+      wcam.x += (px - wcam.x) * f;
+      wcam.y += (py - wcam.y) * f;
+    }
+    // bubbles rise from the sand and from your lamp
+    if (!still) {
+      if (Math.random() < dt * 5) wbubbles.push({ x: (wcam.x + (Math.random() - 0.5) * cw / T) * T + T / 2, y: (wcam.y + ch / T / 2 + 0.5) * T, r: 1.5 + Math.random() * 3, s: 25 + Math.random() * 30, ph: Math.random() * 6, a: 0.5 });
+      if (Math.random() < dt * 0.9) wbubbles.push({ x: px * T + T * 0.6, y: py * T + T * 0.3, r: 2 + Math.random() * 2, s: 30, ph: 0, a: 0.7 });
+      for (const b of wbubbles) {
+        b.y -= b.s * dt;
+        b.x += Math.sin(now / 400 + b.ph) * 0.3;
+      }
+      wbubbles = wbubbles.filter(b => b.y > (wcam.y - ch / T / 2 - 1) * T).slice(-80);
+    } else wbubbles = [];
+    const pm = WD?.partner(L());
+    const ctx = wcv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // names over the things you are close to
+    const labels = [];
+    for (const c of Object.values(W.rooms)) {
+      const r = M.rooms[c.key];
+      if (!r || r.t === 'kelp' || Math.abs(c.cx - S.px) > 2 || Math.abs(c.cy - S.py) > 2 || !seen(M, r)) continue;
+      const known = r.v || r.t !== 'fight' || gear('chart') || has('eye');
+      labels.push({ x: c.cx, y: c.cy, text: r.t === 'start' ? 'Rope' : known ? ROOM[r.t]?.[0] + (r.d && r.t !== 'shop' ? ' ✓' : '') : '???', color: r.t === 'boss' ? '#ffd36e' : null });
+    }
+    const fl = wflash ? (now - wflash) / 1000 : 9;
+    const flash = fl < 0.5 ? (still ? 0.4 * (1 - fl * 2) : Math.floor(fl / 0.08) % 2 ? 0 : 0.8) : 0;
+    if (fl >= 0.5) wflash = 0;
+    const alertAt = walert && W.rooms[walert];
+    const z = zoneOf(R.floor);
+    LW.draw(ctx, {
+      W, map: M, T, t: now / 1000, cw, ch, still, hue: z.hue, cam: wcam, dark: darkOf(R.floor) * 0.85,
+      player: { x: px, y: py, f: S.f || 'd', moving: !!wanim },
+      partner: pm && WD.ART ? { x: qx, y: qy, f: S.qf === 'l' ? 'l' : 'r', color: VO[pm.sp]?.[3] || '#7cf2de', art: WD.ART[pm.sp] } : null,
+      color: BN?.lamp(L()) || DIVERS[diver()][2], bubbles: wbubbles, labels, flash,
+      alert: alertAt ? { x: alertAt.cx, y: alertAt.cy } : null, alertKey: walert,
+      seen: r => seen(M, r), reach: r => reach(M, r),
+      known: r => r.v || r.t !== 'fight' || gear('chart') || has('eye'),
+      creatureColor: c => VO[Math.floor(LW.hash(W.seed, c.cx, c.cy, 5) * 6)]?.[3] || '#7cf2de',
+      eventColor: () => null, roomIcon: t => ROOM[t]?.[1] || 'q', icon: name => P[name] || P.q,
+    });
+  }
+  const lerp = (a, b, k) => a + (b - a) * k;
   function mapView(main) {
+    const R = run(), M = R.map;
+    if (viewOf(M) !== 'world' || M.ping) return chartView(main);
+    worldOf(R);
+    const S = M.world, here = M.rooms[M.at];
+    const box = el('div', 'lm-world');
+    const head = el('div', 'lm-world-head');
+    const rooms = Object.values(M.rooms).filter(r => !r.hidden && r.t !== 'start');
+    const title = el('div', 'lm-world-title');
+    title.append(micro('Floor ' + R.floor + '  ·  ' + rooms.filter(r => r.v).length + ' of ' + rooms.length + ' rooms'), el('h2', '', zoneOf(R.floor).name));
+    const chip = el('div', 'lm-world-room');
+    chip.setAttribute('role', 'status');
+    if (here) {
+      const bed = here.t === 'kelp' && WD ? (here.left ?? WD.BED_LEFT) : null;
+      chip.append(ico(here.t === 'start' ? 'down' : ROOM[here.t]?.[1] || 'q'),
+        el('b', '', here.t === 'start' ? 'Where you came down' : ROOM[here.t]?.[0] || ''),
+        el('span', '', bed != null ? (bed > 0 ? bed + (bed === 1 ? ' creature' : ' creatures') + ' in the kelp' : 'The kelp is quiet') :
+          M.shortcut ? 'Shortcut open  ·  G shows the guardian' : here.t === 'shop' ? 'Walk up to it  ·  Enter trades' :
+            here.d && here.t !== 'start' ? (W_FOE.includes(here.t) ? 'Cleared' : 'Done') : here.t !== 'start' ? 'Walk up to it  ·  Enter' : 'Find the guardian to dive deeper'));
+    }
+    const tools = el('div', 'lm-world-tools');
+    const chartB = btn('Sonar chart', () => {
+      M.view = 'chart';
+      paint();
+    }, 'lm-ghost small', 'sonar', 'Tab');
+    const pingB = btn('Ping', () => {
+      if (!(R.sonar > 0)) return;
+      M.view = 'chart';
+      M.ping = true;
+      paint();
+    }, 'lm-ghost small', 'sonar', 'P');
+    pingB.disabled = !(R.sonar > 0);
+    pingB.title = (R.sonar || 0) + ' sonar pings left: scan a wall for the hidden grotto';
+    tools.append(chartB, pingB);
+    head.append(title, chip, tools);
+    const stageBox = el('div', 'lm-world-stage');
+    if (!wcv) {
+      wcv = el('canvas', 'lm-world-canvas');
+      wcv.setAttribute('role', 'img');
+      wcv.addEventListener('click', worldClick);
+    }
+    wcv.setAttribute('aria-label', 'The reef from above. You are in: ' + (here ? ROOM[here.t]?.[0] : 'the reef') + '. Walk with the arrow keys, hjkl or WASD.');
+    stageBox.append(wcv);
+    const foot = el('div', 'lm-world-foot');
+    const keys = el('div', 'lm-keys');
+    keys.append(kb('hjkl / WASD / arrows', 'walk'), kb('Enter', 'use · search kelp'), kb('Tab', 'chart'));
+    if (R.sonar > 0) keys.append(kb('P', 'ping'));
+    if (BN) keys.append(kb('B', 'bounties'));
+    if (WD) keys.append(kb('C', 'crew'));
+    keys.append(kb('M', 'missions'));
+    if (M.shortcut) keys.append(kb('G', 'guardian'));
+    keys.append(kb('Esc', 'pause'));
+    foot.append(keys, roomSummary(R));
+    box.append(head, stageBox, foot);
+    main.append(box);
+    if (!wraf) {
+      wlast = 0;
+      wraf = requestAnimationFrame(worldLoop);
+    }
+    if (!L().seen?.tip_world) {
+      L().seen.tip_world = 1;
+      later(() => flashText('Walk the reef  ·  tall kelp hides wild creatures  ·  Tab shows the sonar chart'), 400);
+    }
+  }
+  function chartView(main) {
     const R = run(),
       M = R.map;
     const box = el('div', 'lm-mapwrap');
@@ -3205,6 +3707,10 @@ const Lumen = (() => {
     pingB.disabled = !(R.sonar > 0);
     pingB.setAttribute('aria-pressed', String(!!M.ping));
     tools.append(info, pingB);
+    if (worldOn() && !M.ping) tools.append(btn('Walk the reef', () => {
+      M.view = null;
+      paint();
+    }, 'lm-ghost lm-walkb', 'arrow', 'Tab'));
     box.append(tools);
     const legend = el('div', 'lm-legend');
     // the states first: where you are, where you have been, where you can still go
@@ -3221,6 +3727,7 @@ const Lumen = (() => {
     const keys = el('div', 'lm-keys');
     if (M.ping) keys.append(kb('1–9', 'scan'), kb('Tab', 'select'), kb('Enter', 'scan selection'), kb('Esc', 'cancel'));
     else keys.append(kb('hjkl / arrows', 'move'), kb('Enter', 'visit'));
+    if (worldOn() && !M.ping) keys.append(kb('Tab', 'walk the reef'));
     if (BN && !M.ping) keys.append(kb('B', 'bounties'));
     if (WD && !M.ping) keys.append(kb('C', 'crew'));
     if (M.shortcut && !M.ping) keys.append(kb('G', 'guardian shortcut'));
@@ -3358,8 +3865,17 @@ const Lumen = (() => {
     const R = run(),
       foe = R.foe;
     if (!Q) return;
-    main.classList.add('lm-fightpage');
+    main.classList.add('lm-fightpage', 'lm-battle');
     main.dataset.phase = Q.phase;
+    // a battle screen: the message box sits at the bottom, the moves in their menu box beside it
+    ui.classList.toggle('lm-intro-on', !!intro);
+    if (PB) main.append(msgBox());
+    if (intro) {
+      main.classList.add('lm-intro');
+      if (intro.vs) main.append(vsEl(intro.vs));
+    }
+    if (foe.wild) main.classList.add('is-wild');
+    if (netFx) main.classList.add('lm-netting');
     if (Q.phase === 'choose') return tacticView(main, R, foe);
     const c = Q.c,
       v = DECK_V[c.deck] ?? 0;
@@ -3413,11 +3929,28 @@ const Lumen = (() => {
   }
   function rivalPlate(main, foe) {
     const R = run();
-    const fp = el('div', 'lm-plate' + (foe.boss ? ' is-boss' : '') + (foe.echo ? ' is-echo' : ''));
+    const fp = el('div', 'lm-plate lm-pk' + (foe.boss ? ' is-boss' : '') + (foe.echo ? ' is-echo' : '') + (foe.wild ? ' is-wild' : ''));
     fp.style.setProperty('--ink', foe.color);
-    const name = el('b', '', foe.name);
+    // the info box of a battle: name and level, type and status, the health bar
+    const card = el('div', 'lm-pk-card');
+    const top = el('div', 'lm-pk-top');
+    const name = el('b', '', foe.wild && WD ? WD.nameOf(foe.wild.sp, foe.wild.stage) + (foe.lum ? ' ✦' : '') : foe.name);
     name.prepend(ico(foe.boss ? 'crown' : foe.echo ? 'ghost' : foe.pack ? 'school' : foe.wild ? 'kelp' : 'fin'));
-    fp.append(name);
+    top.append(name, el('em', '', 'Lv ' + (foe.wild ? foe.wild.lvl : R.floor + (foe.boss ? 2 : 0))));
+    card.append(top);
+    const sub = el('div', 'lm-pk-sub');
+    if (WD && VO[foe.v]) sub.append(WD.typeChip(wildHelp(), foe.v));
+    if (foe.wild) sub.append(el('span', 'lm-pk-wild', 'Wild'));
+    if (foe.traits.length && !foe.move) {
+      for (const t of foe.traits) {
+        const x = el('span', 'lm-pk-status');
+        x.append(ico(TRAITS[t][1]), el('span', '', TRAITS[t][0]));
+        x.title = TRAITS[t][2];
+        sub.append(x);
+      }
+    }
+    if (sub.children.length) card.append(sub);
+    fp.append(card);
     if (foe.pack) {
       const dots = el('div', 'lm-packdots');
       for (let i = 1; i <= foe.pack.total; i++) dots.append(el('i', i < foe.pack.n ? 'done' : i === foe.pack.n ? 'now' : ''));
@@ -3430,13 +3963,15 @@ const Lumen = (() => {
     hpRow.setAttribute('role', 'img');
     hpRow.append(hp, el('small'));
     setHealth(hpRow, foe);
-    fp.append(hpRow);
+    card.append(hpRow);
     if (WD && foe.wild) {
       const w = el('div', 'lm-catch' + (Q?.net ? ' armed' : ''));
       const p = netOdds(foe);
-      w.append(WD.typeChip(wildHelp(), foe.wild.sp), el('em', '', 'Lv ' + foe.wild.lvl), el('span', '', 'Net hold ' + Math.round(100 * p) + '%'));
+      w.append(ico('net'), el('em', '', Q?.net ? 'Net ready' : 'Net hold'), el('span', '', Math.round(100 * p) + '%'));
       const bar = el('i');
       bar.style.setProperty('--p', p.toFixed(3));
+      // --p is registered as a percentage elsewhere: the battle box reads a plain number
+      bar.style.setProperty('--hold', p.toFixed(3));
       w.append(bar);
       const pm = WD.partner(L());
       if (pm && WD.beats(pm.sp, foe.wild.sp)) w.append(el('small', 'edge', WD.monName(pm) + ' has the edge'));
@@ -3474,16 +4009,6 @@ const Lumen = (() => {
       fp.append(mv);
     } else if (foe.chain) {
       fp.append(el('div', 'lm-sig is-phase', foe.chainName + '  ·  ' + Math.min(foe.chain.length, foe.phase + 1) + '/' + foe.chain.length));
-    }
-    if (foe.traits.length && !foe.move) {
-      const tr = el('div', 'lm-traits');
-      for (const t of foe.traits) {
-        const x = el('span');
-        x.append(ico(TRAITS[t][1]), el('span', '', TRAITS[t][0]));
-        x.title = TRAITS[t][2];
-        tr.append(x);
-      }
-      fp.append(tr);
     }
     main.append(fp);
     // after the plate: the page's CSS places the plate right after the question
@@ -3596,6 +4121,7 @@ const Lumen = (() => {
     else if (Q.phase === 'teach') keys.append(kb('type', 'Copy once · no turn passes'));
     const feedback = el('div', 'lm-feedback');
     feedback.setAttribute('role', 'status');
+    if (keys.querySelectorAll('.lm-move').length > 4) keys.classList.add('many');
     main.append(keys, feedback);
     updateAnswer();
     main.append(miniMap());
@@ -4403,6 +4929,8 @@ const Lumen = (() => {
   }
   // a dive saved before kelp beds existed: hand out the nets and grow a bed on the open floor
   function kelpUpgrade(R) {
+    // a dive saved before the walkable reef: grow its tiles from a fresh seed, the diver stands in the room it was in
+    if (LW && R.map && !R.map.world) R.map.world = { seed: (Math.random() * 2 ** 31) >>> 0 };
     if (!WD || !R.map) return;
     if (R.nets == null) R.nets = WD.NETS;
     const rooms = Object.values(R.map.rooms);
@@ -4456,7 +4984,7 @@ const Lumen = (() => {
     }
     const z = zoneOf(R.floor);
     const foe = mode === 'fight' && R.foe?.hp > 0
-      ? { v: R.foe.v, color: R.foe.color, boss: R.foe.boss, lum: R.foe.lum, warn: !!R.foe.move || !!IX?.warn(R.foe), enraged: !!R.foe.enraged,
+      ? { v: R.foe.v, color: R.foe.color, boss: R.foe.boss, lum: R.foe.lum, netted: !!netFx, warn: !!R.foe.move || !!IX?.warn(R.foe), enraged: !!R.foe.enraged,
         charge: R.foe.intent && IX ? IX.tension(R.foe) : R.foe.charge / Math.max(1, R.foe.chargeMax) }
       : mode === 'map' && R.lastRoom?.name && !R.map.ping && innerWidth >= 1100 && innerHeight >= 600
         ? { v: R.lastRoom.v, color: R.lastRoom.color, boss: R.lastRoom.boss } : null;
@@ -4601,6 +5129,43 @@ const Lumen = (() => {
     if (mode === 'map') return mapKey(e);
     if (mode === 'fight') return fightKey(e, chord);
   }
+  function worldKey(e, R, M) {
+    const k = e.key, f = W_ACT[k];
+    if (f) {
+      e.preventDefault();
+      root?.focus({ preventScroll: true });
+      // a held key walks on; a new key replaces a clicked route
+      if (wanim) wqueue = [f];
+      else {
+        wqueue = [];
+        worldStep(f);
+      }
+      return;
+    }
+    if (k === 'Enter' || k === ' ') {
+      e.preventDefault();
+      if (!e.repeat) worldUse(false);
+      return;
+    }
+    if (k.toLowerCase() === 'g' && M.shortcut) {
+      e.preventDefault();
+      M.view = 'chart';
+      paint();
+      cursor(Object.keys(M.rooms).find(key => M.rooms[key].t === 'boss'));
+      return;
+    }
+    if (k === 'p' && R.sonar > 0) {
+      e.preventDefault();
+      M.view = 'chart';
+      M.ping = true;
+      paint();
+      return;
+    }
+    if (k === 'Escape') {
+      e.preventDefault();
+      openPause();
+    }
+  }
   function mapKey(e) {
     const R = run(),
       M = R.map,
@@ -4619,6 +5184,15 @@ const Lumen = (() => {
       }
       return;
     }
+    // Tab flips between walking the reef and the sonar chart
+    if (k === 'Tab' && worldOn() && !e.shiftKey) {
+      e.preventDefault();
+      M.view = viewOf(M) === 'world' ? 'chart' : null;
+      root?.focus({ preventScroll: true });
+      paint();
+      return;
+    }
+    if (viewOf(M) === 'world') return worldKey(e, R, M);
     const d = { ArrowRight: [1, 0], d: [1, 0], l: [1, 0], ArrowLeft: [-1, 0], a: [-1, 0], h: [-1, 0], ArrowDown: [0, 1], s: [0, 1], j: [0, 1], ArrowUp: [0, -1], w: [0, -1], k: [0, -1] }[k];
     if (d) {
       e.preventDefault();
@@ -4650,6 +5224,15 @@ const Lumen = (() => {
   }
   function fightKey(e, chord) {
     const k = e.key;
+    // any key skips the intro; it never reaches the answer, the question is not shown yet
+    if (intro) {
+      if (k === 'Escape' && e.shiftKey) return void (e.preventDefault(), openPause());
+      if (!['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(k)) {
+        e.preventDefault();
+        if (!e.repeat) endIntro();
+      }
+      return;
+    }
     if (!Q || busy) {
       if (k.length === 1 || k === 'Tab' || k === 'Enter') e.preventDefault();
       return;
@@ -4821,5 +5404,5 @@ const Lumen = (() => {
       newFloor(false);
     },
   }) : null;
-  return { enter, leave, key, learned, start, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD };
+  return { enter, leave, key, learned, start, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD, _fight: (...a) => fight(...a) };
 })();

@@ -3,6 +3,20 @@
 //   { v: version, title, items: [what you will notice in the game] }
 const LUMEN_NEWS = [
   {
+    v: '1.12', title: 'Walk the reef, battle the deep',
+    items: [
+      'Walk the reef: every floor is now a world seen from above. Walk your diver tile by tile with hjkl, WASD or the arrows (or click a tile), through chambers of sand and rock joined by passages. Your partner swims one tile behind.',
+      'Each chamber keeps its thing in the middle: a creature, the guardian\'s gate, the hermit, a wreck, an air pocket, an event. Walk up to it and press Enter (or walk into it). A creature that sees you shows a "!" and the fight starts.',
+      'Tall kelp is the tall grass: every step through it can rustle a wild creature out. Beds are full of it, and deeper floors grow tufts in the passages too. Enter inside a bed still searches it.',
+      'Rooms you have not found are dark, rooms out of reach are dimmed. Tab (or the button) shows the old sonar chart, P pings from there.',
+      'A new battle screen: the creature\'s box top right (name, Lv, type, status and an HP bar that turns yellow, then red), your partner\'s box bottom left with its Lv, type and EXP, and your light as the HP: 25/36.',
+      'A message box at the bottom types the fight out: "A wild Jellit appeared!", "Go, Raylet!", "It\'s super effective!". The question appears once the intro is done (any key skips it), and its timer only starts then.',
+      'Guardians open with a VS slash and their name, like a trainer battle.',
+      'Your moves sit in a menu box bottom right: Strike, Bet, Lantern, Bloom, and in a wild fight Net and Swim away. Same keys as before.',
+      'A real catch: the net arcs over, the creature vanishes into it, the net drops and wobbles, then "Gotcha!" with a burst of stars, or it breaks free.',
+    ],
+  },
+  {
     v: '1.11', title: 'Into the kelp',
     items: [
       'Kelp beds on the map (green, swaying). Crossing one can start a wild encounter, Enter inside a bed searches it. Each bed holds 3 encounters.',

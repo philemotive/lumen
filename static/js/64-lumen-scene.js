@@ -255,7 +255,8 @@ const LumenScene = (() => {
         water.restore();
       }
       // the creature
-      foeShown += ((foe ? 1 : 0) - foeShown) * (still || lobby ? 1 : 1 - pow(.92, dt * 60));
+      // a creature drawn into a net leaves the water until the net holds or tears
+      foeShown += ((foe && !foe.netted ? 1 : 0) - foeShown) * (still || lobby ? 1 : 1 - pow(.92, dt * 60));
       if (foe && foeShown > 0.02 && dissolve < 1) {
         const portrait = S.mode === 'map' && portraits[foe.v];
         const base = arena ? arena.rival.radius / (foe.v === 1 ? 122 : 100)
@@ -362,6 +363,13 @@ const LumenScene = (() => {
         c.fillRect(0, 0, w, h);
       }
       c.globalCompositeOperation = 'source-over';
+      // a platform on the reef floor for each side, as in a battle out of a handheld game.
+      // The reef is drawn over the water, so the discs sit on the light layer, under the actors.
+      if (arena) {
+        const { view } = arena;
+        platform(view, [view.away[0], view.away[1] - .95 * arena.rival.size, view.away[2]], 1.5 * arena.rival.size, foe?.color || '#89f4ea');
+        platform(view, [view.home[0], view.home[1] - 1.05, view.home[2]], 1.5, S.color);
+      }
       // a red pulse on a bite
       if (hurtFx > 0.01) {
         const v = c.createRadialGradient(w / 2, h / 2, min(w, h) * 0.3, w / 2, h / 2, max(w, h) * 0.75);
@@ -420,6 +428,38 @@ const LumenScene = (() => {
       flash *= pow(0.82, elapsed);
       hurtFx *= pow(0.93, elapsed);
       diveFx *= pow(0.958, elapsed);
+    }
+    // A flat disc of sand and light under an actor, projected with the battle camera.
+    function platform(view, [x, y, z], r, tint) {
+      const [cx, cy, d] = view.project([x, y, z]);
+      if (d <= 0) return;
+      const a = view.project([x - r, y, z]), b = view.project([x + r, y, z]);
+      const n = view.project([x, y, z - r]), f = view.project([x, y, z + r]);
+      const rx = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, ry = max(4, Math.abs(f[1] - n[1]) / 2);
+      if (!(rx > 4)) return;
+      c.save();
+      c.translate(cx, cy);
+      c.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+      c.scale(1, ry / rx);
+      const g = c.createRadialGradient(0, 0, rx * .1, 0, 0, rx);
+      g.addColorStop(0, '#9fd8e02e');
+      g.addColorStop(.72, '#5fa9b833');
+      g.addColorStop(.93, tint + '55');
+      g.addColorStop(1, tint + '00');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(0, 0, rx, 0, TAU);
+      c.fill();
+      c.strokeStyle = tint + '66';
+      c.lineWidth = max(1, rx * .018);
+      c.beginPath();
+      c.arc(0, 0, rx * .86, 0, TAU);
+      c.stroke();
+      c.strokeStyle = '#e8fffb24';
+      c.beginPath();
+      c.arc(0, 0, rx * .6, 0, TAU);
+      c.stroke();
+      c.restore();
     }
     // A fan of suspended scales sits behind the guardian's silhouette.
     function crown(foe, t) {

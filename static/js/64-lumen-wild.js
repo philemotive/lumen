@@ -203,6 +203,6 @@ const wildLevel = (floor, stage) => Math.max(EVOLVE[stage - 1] || 1, Math.min((E
 
   return { LINES, BEATS, EVOLVE, NETS, NET_PRICE, BED_LEFT, stageOf, nameOf, beats, weakTo, need, wildStage, wildLevel,
     chance, wobbles, rustle, crew, partner, see, add, setPartner, release, grow, assist, xpFor, monName, monCard, logEl,
-    logCount, typeChip };
+    logCount, typeChip, ART };
 })();
 if (typeof module === 'object') module.exports = LumenWild;

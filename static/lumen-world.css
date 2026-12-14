@@ -1,0 +1,124 @@
+/* The walkable reef: the floor map as a top-down tile world (64-lumen-world.js draws the canvas). */
+.lm-world {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(1240px, 100%);
+  min-height: 0;
+  margin: 0 auto;
+  padding: 12px 0 4px;
+  pointer-events: auto;
+}
+.lm-world-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: end;
+  gap: 10px 22px;
+}
+.lm-world-title .lm-micro { color: var(--ice, #9fe8f0); opacity: .85; }
+#view-lumen .lm-world-title h2 {
+  font: italic 400 clamp(26px, 4vh, 40px)/1.05 Georgia, serif;
+  letter-spacing: -.03em;
+  margin-top: 3px;
+  text-shadow: 0 3px 14px #01061388, 0 0 30px #89f4ea44;
+}
+.lm-world-room {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 7px 14px 7px 10px;
+  border-radius: 999px;
+  background: #04182ed9;
+  border: 1px solid #7cf2de3d;
+  box-shadow: inset 0 1px #e0ffff1c, 0 6px 16px #020e1a55;
+  color: #def6fa;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.lm-world-room .lm-ico { width: 18px; height: 18px; color: var(--kelp, #6fe3a0); }
+.lm-world-room b { font-weight: 700; }
+.lm-world-room span { opacity: .72; overflow: hidden; text-overflow: ellipsis; }
+.lm-world-tools { display: flex; gap: 8px; }
+.lm-world-tools .lm-btn { white-space: nowrap; }
+
+/* the window onto the reef: a rounded porthole of glass over the canvas */
+.lm-world-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(320px, 58vh, 720px);
+  border-radius: 22px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #03101c;
+  border: 1px solid #9fe8f03a;
+  box-shadow: 0 0 0 5px #04182e99, 0 0 0 6px #7cf2de26, 0 22px 60px #00040bcc, inset 0 0 60px #000a;
+}
+.lm-world-stage::after {
+  /* glass: a soft vignette and a highlight on the top edge */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 62%, #010811b3 100%),
+    linear-gradient(180deg, #d8fbff14, transparent 18%);
+}
+.lm-world-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+  image-rendering: auto;
+}
+.lm-world-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.lm-world-foot .lm-keys {
+  justify-content: flex-start;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: #d3ebf2;
+}
+.lm-world-foot .lm-keys kbd { opacity: .9; }
+.lm-world-foot .lm-recap {
+  flex-direction: row;
+  gap: 4px 16px;
+  font-size: 12px;
+  opacity: .85;
+}
+.lm-mapwrap .lm-walkb { margin-left: 8px; }
+
+/* entering the reef: the porthole surfaces out of the dark */
+@media (prefers-reduced-motion: no-preference) {
+  .lm-world-stage { animation: lm-world-in .5s cubic-bezier(.15, .82, .22, 1) both; }
+  @keyframes lm-world-in {
+    from { opacity: 0; scale: .985; filter: brightness(.4); }
+  }
+}
+
+@media (max-width: 1100px) {
+  .lm-world-head { grid-template-columns: 1fr auto; }
+  .lm-world-room { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .lm-world-stage { min-height: clamp(300px, 52vh, 640px); }
+}
+@media (max-width: 700px) {
+  .lm-world-head { grid-template-columns: 1fr; }
+  .lm-world-tools { justify-self: start; }
+  .lm-world-foot .lm-keys { font-size: 11px; }
+}
+@media (max-height: 760px) {
+  .lm-world { gap: 6px; padding-top: 6px; }
+  #view-lumen .lm-world-title h2 { font-size: 24px; }
+  .lm-world-stage { min-height: 300px; }
+}
