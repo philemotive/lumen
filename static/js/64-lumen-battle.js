@@ -94,7 +94,8 @@ const LumenBattle = (() => {
     for (const [type, handler] of Object.entries(events)) root.addEventListener(type, handler);
 
     function frame(S, foe, fx) {
-      const { w, h, t, dt, time, hit, hurt, rush, charge, pulse, release, panX, panY, shakeX, shakeY } = fx;
+      const { w, h, t, dt, time, hit, hurt, rush, charge, pulse, release, panX, panY, shakeX, shakeY,
+        held = 0, recoil = hit, keyPulse = 0, tide = 0, wave = 0 } = fx;
       const still = reduced.matches;
       if (S.mode !== 'fight') {
         active = false;
@@ -121,7 +122,7 @@ const LumenBattle = (() => {
       const home = [-1.97 * w / lens, .035, 2.1], away = [2.91 * w / lens, .22, -2.1];
       // The pilot folds its wings, darts into the throw and glides back.
       // Flight time stays tied to the same clock that schedules damage.
-      const cast = release ? time - release.t : -1;
+      const cast = release ? time - release.t - held : -1;
       const dash = cast < 0 ? 0 : smooth((cast - .05) / .20) * (1 - smooth((cast - .28) / .49));
       const wind = cast < 0 ? 0 : sin(PI * clamp(cast / .16));
       const follow = cast < 0 ? 0 : smooth((cast - .08) / .33) * (1 - smooth((cast - .42) / .47));
@@ -131,7 +132,7 @@ const LumenBattle = (() => {
         + .012 * cos(t * .49) - .022 * panY - .093 * intro + .02 * follow - .085 * enemy
         - .1 * max(0, -orbit) * clamp(w / h - 1.6, .3, 2));
       const distance = 10 + (still ? 0 : -1.02 * intro - .53 * charge - .55 * follow - .29 * rush
-        - zoom - 1.62 * Math.abs(inspect) + .48 * hit + .31 * hurt + 2.2 * max(0, orbit));
+        - zoom - 1.62 * Math.abs(inspect) + .40 * recoil + .31 * hurt + 2.2 * max(0, orbit));
       const view = camera(w, h, lens, orbit, elevation, distance,
         .055 * orbit - .052 * follow + .05 * rush - .128 * inspect - .056 * intro + shakeX / w,
         .004 + .033 * intro + .018 * inspect + shakeY / h);
@@ -144,21 +145,49 @@ const LumenBattle = (() => {
         heading + .17 + .13 * sin(t * .78) + .51 * intro - .61 * player + .24 * dash,
         .10 + .048 * cos(t * 1.25) + .11 * wind - .11 * dash + .15 * hurt,
         .38 + .13 * sin(t * 1.18) - .4 * dash + .69 * hurt + .43 * player, true);
+      pilot.keyPulse = keyPulse;
       const tense = foe?.charge == null ? 0 : (1 - clamp(foe.charge)) ** 2;
-      const at = along(away, home, .32 * rush + .06 * enemy - .072 * hit + .12 * intro - .02 * tense);
-      at[1] += .08 * cos(t * 1.16) + .16 * hit + .12 * rush + .31 * intro + .09 * enemy;
+      // The heavy guardians brace against the current. A shoal scatters farther.
+      const push = recoil * (foe?.boss ? .73 : id === 3 ? 1.18 : 1);
+      const at = along(away, home, .32 * rush + .06 * enemy - .081 * push + .12 * intro - .02 * tense);
+      at[1] += .08 * cos(t * 1.16) + .19 * push + .12 * rush + .31 * intro + .09 * enemy;
       const size = [1.01, 1.46, 1.12, 1.07, 1.06, 1.19][id] * (foe?.boss ? 1.14 : 1);
       const facing = id === 1 ? PI + heading : id === 3 || id === 4 ? heading * .8 : (heading - PI / 2) * .63;
       const rival = pose(view, at, size * (1 + .12 * enemy),
-        facing + .09 * sin(t * .72) + .38 * intro + .27 * hit + .4 * enemy,
-        -.05 + .042 * sin(t * 1.32) - .18 * hit + .12 * rush,
-        (id === 1 ? -.34 : 0) + .05 * cos(t * .93) - .26 * hit + .16 * rush - .47 * enemy, id === 1);
+        facing + .09 * sin(t * .72) + .38 * intro + .29 * push + .4 * enemy,
+        -.05 + .042 * sin(t * 1.32) - .21 * push + .12 * rush,
+        (id === 1 ? -.34 : 0) + .05 * cos(t * .93) - .31 * push + .16 * rush - .47 * enemy, id === 1);
       const core = along(home, away, .355 + .068 * dash);
       core[1] += .038 + .025 * cos(t * 1.6);
       const orb = view.project(core);
-      Object.assign(view, { home, away, time: t, hit, hurt, charge, hue: S.hue });
+      // The last flawless opponent swims just behind the pilot's left wing.
+      // A shared camera keeps it in formation while orbiting and attacking.
+      let companion;
+      if (S.companion) {
+        const v = S.companion.v, together = release?.charged ? dash : .25 * dash;
+        const shoulder = [home[0] - 1.33 * w / lens + .12 * sin(t * 1.41), .33 + .07 * cos(t * 2.2), 1.12];
+        const center = along(shoulder, core, .08 * charge + .37 * together);
+        center[1] += .23 * together - .45 * intro;
+        const turn = v === 1 ? heading : v === 3 || v === 4 ? PI + heading * .62 : (PI / 2 - heading) * .8;
+        const size = [.235, .41, .282, .292, .29, .263][v];
+        companion = pose(view, center, size, turn + .13 * sin(t), .05 * cos(t * 2.1),
+          (v === 1 ? .45 : 0) + .11 * sin(t + 1.8) - .21 * together, v === 1);
+        companion.keyPulse = keyPulse;
+      }
+      // Tidebreak unfolds from the pearl, banking as it crests above the reef.
+      let echo;
+      if (tide > 0 && tide < 1) {
+        const k = tide * (.58 + .42 * tide), swell = sin(PI * tide);
+        const center = along(core, at, k);
+        center[1] += .29 * sin(PI * k);
+        echo = pose(view, center, .18 + .70 * Math.sqrt(swell), heading,
+          .19 * cos(PI * k), 1.16 - .39 * swell, true);
+        echo.stroke = .65 * cos(2 * PI * tide);
+        echo.spectral = true;
+      }
+      Object.assign(view, { home, away, time: t, hit, hurt, charge, wave, hue: S.hue });
       const stroke = dash - .74 * wind + .25 * pulse + .46 * player;
-      previous = { view, pilot, rival, core, orb, player, enemy, dash, stroke, intro, hasFoe: !!S.foe };
+      previous = { view, pilot, rival, core, orb, player, enemy, dash, stroke, intro, echo, companion, hasFoe: !!S.foe };
       return previous;
     }
     return {

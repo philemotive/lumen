@@ -34,7 +34,7 @@ const LumenReef = (() => {
     in vec2 uv;
     in vec2 material;
     uniform sampler2D pattern;
-    uniform float t, width, charge, hurt, hit;
+    uniform float t, width, charge, hurt, hit, wave;
     uniform vec2 home, away;
     uniform vec3 water;
     out vec4 pixel;
@@ -95,6 +95,13 @@ const LumenReef = (() => {
         float pulse = .65 + .35 * sin(3. * p.x + 5. * p.y - t * 1.7);
         c = mix(vec3(.08,.034,.15), tip, v) * (.52 + .42 * key + .25 * sun);
         c += vec3(.56,.59,.42) * smoothstep(.79,.96,v) * pulse;
+      }
+      // Tidebreak sweeps out from the rival's pool and lights the coral in passing.
+      if (wave > 0.) {
+        float front = length(p.xz - away) - 10. * wave + .12 * a.g;
+        float crest = 1. - smoothstep(.0,.20,abs(front));
+        float wake = 1. - smoothstep(.0,1.3,abs(front + .6));
+        c += (vec3(1.,.61,.12) * crest + vec3(.025,.43,.48) * wake) * (1. - wave);
       }
       // The far reef becomes a soft silhouette against the water above.
       float fog = smoothstep(9., 24., dist);
@@ -254,7 +261,7 @@ const LumenReef = (() => {
       throw Error([gl.getShaderInfoLog(vert), gl.getShaderInfoLog(frag), gl.getProgramInfoLog(program)].join(' '));
     }
     const u = {};
-    for (const name of ['vp', 'home', 'away', 'width', 'water', 't', 'charge', 'hit', 'hurt'])
+    for (const name of ['vp', 'home', 'away', 'width', 'water', 't', 'charge', 'hit', 'hurt', 'wave'])
       u[name] = gl.getUniformLocation(program, name);
 
     const random = TideOcean.rng(7463);
@@ -288,6 +295,7 @@ const LumenReef = (() => {
       gl.uniform1f(u.charge, view.charge);
       gl.uniform1f(u.hit, view.hit);
       gl.uniform1f(u.hurt, view.hurt);
+      gl.uniform1f(u.wave, view.wave);
       const h = (192 + view.hue) * Math.PI / 180;
       gl.uniform3f(u.water, .43 + .398 * Math.cos(h), .43 + .398 * Math.cos(h - 2.094), .43 + .398 * Math.cos(h + 2.094));
       // The animal renderer enters with straight-alpha blending and depth disabled.

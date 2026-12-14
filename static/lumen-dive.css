@@ -893,3 +893,179 @@
 @media (prefers-reduced-motion: reduce) {
   .lm-radar::after, .lm-line.done::after { animation: none; }
 }
+
+/* Tidebreak connects the combo on the diver's plate to the next action. */
+.lm-tide-meter {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font: 650 13px/1.2 var(--display);
+  color: #d1e5ef;
+}
+.lm-tide-meter .lm-ico { width: 16px; height: 16px; color: var(--ice); }
+.lm-tide-meter small {
+  min-width: 4.5ch;
+  text-align: right;
+  font: 700 12px/1.1 var(--mono);
+}
+.lm-tide-meter span {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  flex: 1;
+  max-width: 80px;
+  margin: 0 2px 0 auto;
+}
+.lm-tide-meter span::before {
+  content: '';
+  position: absolute;
+  inset: 45% 0 auto;
+  height: 1px;
+  background: #d1e5ef58;
+}
+.lm-tide-meter i {
+  rotate: 45deg;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #a9d1daac;
+  border-radius: 2px;
+  background: #09263b;
+}
+.lm-tide-meter .lit {
+  border-color: #ebfffc;
+  background: linear-gradient(135deg, white, var(--ice) 54%, #009eaa);
+  box-shadow: 0 0 9px #66fff5cc;
+}
+.lm-tide-meter:is(.ready,.firing), .lm-tide-meter:is(.ready,.firing) .lm-ico { color: var(--gold); }
+.lm-tide-meter.ready i:last-child, .lm-tide-meter.firing i {
+  border-color: #ffffdb;
+  background: var(--gold);
+  box-shadow: 0 0 9px var(--gold);
+}
+.lm-tide-meter.ready i:last-child { background: #5e4d24; }
+.lm-primed .lm-strike {
+  border-color: #fff3cc;
+  background: linear-gradient(135deg, #fff5cd, #ffdb7b 58%, #9cf1da);
+  box-shadow: inset 0 1px #fff, 0 4px #835733, 0 0 22px #ffd36e45;
+}
+.lm-primed .lm-bet { border-color: #ffdc8bbd; }
+.lm-primed .lm-bet small { color: #ffe5a7; }
+.lm-primed .lm-line { --glow: var(--gold); }
+.lm-tide-award, .lm-clear {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+  color: #fff2c2;
+  text-shadow: 0 2px 6px #030918, 0 0 26px #e8ad41a1;
+  white-space: nowrap;
+}
+.lm-tide-award {
+  top: 62vh;
+  gap: 6px;
+  font: 700 clamp(14px, 1.1vw, 19px)/1 var(--display);
+}
+.lm-tide-award b {
+  font: italic 850 clamp(26px, 4.2vh, 46px)/1 var(--display);
+  letter-spacing: -.03em;
+}
+.lm-tide-award .lm-ico { margin-left: 8px; width: 17px; color: var(--gold); }
+.lm-tide-award span { color: #fff; }
+.lm-wallet.paid { color: var(--gold); }
+.lm-flying-pearl {
+  position: fixed;
+  z-index: 18;
+  width: 13px;
+  height: 13px;
+  translate: -50% -50%;
+  background: radial-gradient(circle at 30% 28%, white 18%, #fff5ce 40%, #ffc969 70%, #70dcd6);
+  box-shadow: 0 0 8px #fff7c5, 0 0 22px var(--gold);
+  border-radius: 50%;
+}
+.lm-cleared :is(.lm-q, .lm-plate, .lm-support, .lm-feedback) { visibility: hidden; }
+.lm-clear { top: 23vh; flex-direction: column; gap: 9px; }
+.lm-clear b {
+  font: italic 850 clamp(36px, 6.7vh, 82px)/1 var(--display);
+  letter-spacing: -.045em;
+}
+.lm-clear .lm-micro { font-size: 13px; letter-spacing: .13em; gap: 6px; }
+/* The last room's creature swims inside this frame on the sonar chart. */
+.lm-trophy { display: none; }
+@media (min-width: 1100px) and (min-height: 600px) {
+  .lm-page:has(> .lm-trophy) .lm-chart { max-height: min(590px, 46vw); }
+  .lm-trophy {
+    --diameter: min(18.9vw, 32.4vh);
+    position: fixed;
+    left: 83.3%;
+    top: calc(43% - var(--diameter) / 2);
+    translate: -50%;
+    width: 22vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+    text-align: center;
+    text-shadow: 0 2px 7px #020d20;
+  }
+  .lm-trophy-ring {
+    position: relative;
+    width: var(--diameter);
+    aspect-ratio: 1;
+    margin-bottom: 20px;
+    color: var(--ink);
+  }
+  .lm-trophy-ring::before, .lm-trophy-ring::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    inset: 0;
+    border: 1px solid;
+    mask: conic-gradient(transparent 8deg, #000 9deg 38deg, #0005 38deg 142deg, #000 142deg 175deg, transparent 176deg 184deg, #000 185deg 218deg, #0005 218deg 322deg, #000 322deg 351deg, transparent 352deg);
+    opacity: .8;
+  }
+  .lm-trophy-ring::after {
+    inset: 7px;
+    border: 1px dashed;
+    opacity: .35;
+  }
+  .lm-trophy-ring .lm-ico {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% -50%;
+    width: 28px;
+    height: 28px;
+    filter: drop-shadow(0 0 8px currentColor);
+  }
+  .lm-trophy-ring .lm-ico:last-child { top: 100%; width: 16px; }
+  .lm-trophy .lm-micro { color: var(--ink); }
+  .lm-trophy b { font: italic 800 clamp(21px, 2vw, 32px)/1.07 var(--display); letter-spacing: -.025em; }
+  .lm-trophy span { font-size: 14px; color: #d5e6eb; }
+  .lm-trophy small {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink);
+    font-weight: 650;
+  }
+}
+@media (min-width: 980px) and (min-height: 590px) {
+  .lm-pilot:has(.lm-relicbar:not(:empty)) { top: min(71vh, 100vh - 218px); }
+}
+@media (max-width: 979px), (max-height: 589px) {
+  .lm-tide-meter { display: none; }
+  .lm-tide-award { top: 55vh; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lm-tide-meter.ready i:last-child { animation: lm-ready 1.35s ease-in-out infinite alternate; }
+  .lm-tide-meter.firing i, .lm-tide-award, .lm-clear { animation: lm-rise .38s cubic-bezier(.15,.82,.22,1.25) both; }
+  .lm-wallet.paid { animation: lm-combo .24s .31s ease-out; }
+  .lm-trophy { animation: lm-rise .58s cubic-bezier(.15,.82,.22,1) both; }
+  @keyframes lm-ready { to { scale: 1.25; background: var(--gold); } }
+  @keyframes lm-rise { from { opacity: 0; transform: translateY(9px) scale(.81); } }
+}

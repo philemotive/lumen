@@ -6,6 +6,9 @@ const LumenScene = (() => {
   const { sin, cos, min, max, pow, PI } = Math,
     TAU = 2 * PI;
   const O = TideOcean;
+  // Radius and offset from the center of the map portrait. The rest meshes
+  // have different origins and the full tail stroke needs to fit the frame.
+  const portraits = [[32, 15, -37], [72, -25, -1], [46, -2, -15], [56, -8, -2], [42, -8, -3], [56, 6, -11]];
   function mount(canvas, scene, call) {
     // Let the browser composite the three layers without reading GPU pixels
     // back to the CPU. The foreground doubles as the lamp's darkness mask.
@@ -39,6 +42,7 @@ const LumenScene = (() => {
       foeShown = 0,
       bloomK = 0;
     const wakes = [[], []],
+      echoWakes = [[], []],
       motes = [],
       rings = [],
       sparks = [];
@@ -50,6 +54,7 @@ const LumenScene = (() => {
       counter = null,
       arena = null,
       defeated = null,
+      keyAt = -1,
       orbE = 0,
       orbPulse = 0;
     let stillKey = '', slowFrames = 0, lowPower = false;
@@ -82,6 +87,8 @@ const LumenScene = (() => {
     function clearEffects() {
       motes.length = rings.length = sparks.length = 0;
       wakes[0].length = wakes[1].length = 0;
+      echoWakes[0].length = echoWakes[1].length = 0;
+      keyAt = -1;
       shake = flash = hurtFx = diveFx = hit = orbPulse = 0;
       comet = cast = counter = defeated = null;
     }
@@ -108,6 +115,7 @@ const LumenScene = (() => {
       const lobby = S.mode === 'lobby';
       selfPos = lobby ? [w * 0.51, h * 0.33] : S.mode === 'over' ? [w * 0.76, h * 0.36] : [w * (narrow ? 0.14 : 0.17), h * 0.52];
       foePos = lobby ? [w * (small ? 0.76 : 0.735), h * (small ? 0.25 : 0.39)]
+        : S.mode === 'map' ? [.833 * w, .43 * h]
         : [w * (narrow ? 0.84 : 0.8), h * (narrow ? 0.46 : 0.5)];
       orbPos = [w * 0.5, h * (narrow ? 0.5 : 0.51)];
       return { u, narrow, small, lobby };
@@ -141,7 +149,6 @@ const LumenScene = (() => {
       if (document.hidden || now - prev < (still ? 100 : 16)) return;
       const dt = min(0.06, (now - prev) / 1000);
       prev = now;
-      clock += dt;
       const S = scene();
       if (!S) return;
       const { u, narrow, small, lobby } = layout(S);
@@ -165,15 +172,28 @@ const LumenScene = (() => {
       const follow = 1 - Math.exp(-dt * 3.8);
       panX = still ? 0 : panX + (aimX - panX) * follow;
       panY = still ? 0 : panY + (aimY - panY) * follow;
-      const t = still ? 2 : clock;
       const time = seconds();
       if (S.mode !== 'fight') {
-        if (arena) clearEffects();
+        // A resumed final strike can resolve before the first battle frame.
+        if (arena || defeated || cast) clearEffects();
       } else if (S.foe || (defeated && time - defeated.time >= .78)) defeated = null;
       const age = defeated ? (time - defeated.time) / .78 : 0;
       const dissolve = min(1, age * 1.8);
       const foe = S.foe || defeated;
-      if (cast && time - cast.t > .94) cast = null;
+      if (cast && time - cast.t > 1.04) cast = comet = null;
+      // Hold the pose on contact, then let the swimmer overshoot and settle.
+      // Real time still drives input, sound, counterattacks and the reward.
+      const impact = cast ? time - cast.t - windup - flight : -1;
+      const held = impact > 0 ? min(impact, cast.hold) : 0;
+      const after = max(0, impact - held);
+      if (impact < 0 || after > 0) clock += dt;
+      const t = still ? 2 : clock;
+      const force = cast ? cast.s * (cast.charged ? 1.23 : .9) : 0;
+      hit = impact < 0 ? 0 : min(1.6, force * Math.exp(-11 * after));
+      const recoil = force * 1.87 * sin(17 * after) * Math.exp(-8.5 * after);
+      const wave = cast?.charged ? min(1, after / .53) : 0;
+      const tide = comet?.charged ? 1 + impact / flight : 0;
+      const keyPulse = max(0, 1 - (time - keyAt) / .24);
       const bite = counter ? (time - counter.time) / biteTime : 0;
       if (counter && bite >= 1 && !counter.landed) {
         counter.landed = true;
@@ -189,11 +209,16 @@ const LumenScene = (() => {
       const shakeX = !still && shake > .01 ? (Math.random() - .5) * shake * 18 * u : 0;
       const shakeY = !still && shake > .01 ? (Math.random() - .5) * shake * 14 * u : 0;
       arena = battle.frame(S, foe, { w, h, t, dt, time, hit, hurt: hurtFx, rush, charge: orbE,
-        pulse: orbPulse, release: cast, panX, panY, shakeX, shakeY });
+        pulse: orbPulse, release: cast, panX, panY, shakeX, shakeY, held, recoil, keyPulse, tide, wave });
       if (arena) {
         selfPos = arena.pilot.pixel.slice(0, 2);
         foePos = arena.rival.pixel.slice(0, 2);
         orbPos = arena.orb.slice(0, 2);
+        if (comet && impact >= 0) {
+          if (impact < flight) contact(comet, S.orb?.combo >= 3);
+          comet = null;
+          orbE = orbPulse = 0;
+        }
       }
       const key = S.hue + ':' + S.seed + ':' + w + 'x' + h;
       if (!back || backKey !== key) {
@@ -232,11 +257,13 @@ const LumenScene = (() => {
       // the creature
       foeShown += ((foe ? 1 : 0) - foeShown) * (still || lobby ? 1 : 1 - pow(.92, dt * 60));
       if (foe && foeShown > 0.02 && dissolve < 1) {
+        const portrait = S.mode === 'map' && portraits[foe.v];
         const base = arena ? arena.rival.radius / (foe.v === 1 ? 122 : 100)
+          : portrait ? portrait[0] * u / (foe.v === 1 ? 122 : 100)
           : min(w * (small ? .00185 : .00154), h * .00234);
         const tense = foe.charge != null ? pow(1 - foe.charge, 2) : 0;
-        const fx = foePos[0] + (arena ? 0 : (sin(t * .5) * 12 + panX * 14) * u),
-          fy = foePos[1] + (arena ? 0 : (cos(t * .9) * 10 + panY * 12) * u - sin(t * 2.25) * 3.5 * base);
+        const fx = foePos[0] + (arena || portrait ? 0 : (sin(t * .5) * 12 + panX * 14) * u),
+          fy = foePos[1] + (arena || portrait ? 0 : (cos(t * .9) * 10 + panY * 12) * u - sin(t * 2.25) * 3.5 * base);
         water.save();
         water.globalAlpha = min(1, foeShown * 1.2) * (1 - dissolve);
         O.halo(water, fx, fy, 260 * base * (foe.warn ? 1.25 : 1), (foe.warn ? '#ffd36e' : foe.color) + Math.round(34 + tense * 60 + hit * 80).toString(16).padStart(2, '0'));
@@ -245,16 +272,32 @@ const LumenScene = (() => {
         const size = base * (1 - hit * .065 + rush * .11) * (.9 + .1 * foeShown);
         const power = hit + tense * .35;
         water.translate(fx, fy);
+        if (portrait) water.translate(portrait[1] * u, (portrait[2] + 1.7 * cos(t)) * u);
+        if (arena && foe.boss) crown(foe, t);
         if (foe.v === 1) water.scale(-1, 1);
         // Give the wild ray indigo wings so it stays distinct from the pilot.
         const tint = arena && foe.v === 1 ? '#9372fa' : foe.color;
         if (!models?.animal(water, foe.v, size * (foe.v === 1 ? 122 : 100), t, power,
-          panX - .65 * panY, tint, foe.boss, dissolve, arena?.rival, rush - .4 * hit)) {
+          (panX - .65 * panY) * (portrait ? .12 : 1), tint, foe.boss, dissolve, arena?.rival, rush - .4 * recoil)) {
+          if (portrait && (foe.v === 1 || foe.v === 5)) water.scale(.69, .69);
           if (foe.v === 1) water.rotate(PI / 2);
           O.animal(water, foe.v, 0, 0, size, t, power, false);
         }
         water.restore();
         foePos = [fx, fy];
+      }
+      if (arena?.companion) {
+        const ally = arena.companion, { v, color } = S.companion;
+        const pulse = .38 * ally.keyPulse + (S.orb?.ready ? .24 : 0);
+        water.save();
+        water.translate(ally.pixel[0], ally.pixel[1]);
+        O.halo(water, 0, 0, ally.radius * (2.6 + pulse), color + '64');
+        if (!models?.animal(water, v, ally.radius, t + 1.2, pulse, 0, color, false, 0, ally, arena.stroke)) {
+          if (v === 1) water.rotate(PI / 2);
+          else water.scale(-1, 1);
+          O.animal(water, v, 0, 0, ally.radius / (v === 1 ? 177 : 105), t + 1.2, pulse, true);
+        }
+        water.restore();
       }
       // the swimmer
       const pilot = S.pilot ?? 1;
@@ -280,6 +323,17 @@ const LumenScene = (() => {
         if (!models?.animal(water, pilot, radius, t, beat * .26 + hurtFx * .36, panY, S.color, false, 0, arena?.pilot, arena?.stroke)) {
           water.rotate(PI / 2 + .15 * sin(t * 1.6));
           O.animal(water, pilot, 0, 0, radius / 177, t, .3 + beat * .4, true);
+        }
+        water.restore();
+      }
+      if (arena?.echo) {
+        const echo = arena.echo;
+        water.save();
+        water.translate(echo.pixel[0], echo.pixel[1]);
+        water.globalAlpha = .94;
+        if (!models?.animal(water, 1, echo.radius, t, 0, 0, '#ffb333', false, 0, echo, echo.stroke)) {
+          water.rotate(PI / 2);
+          O.animal(water, 1, 0, 0, echo.radius / 177, t, 1, true);
         }
         water.restore();
       }
@@ -322,7 +376,7 @@ const LumenScene = (() => {
       c.globalCompositeOperation = 'source-over';
       if (arena) {
         drawWaterLight(t, S, foe, u);
-        drawCharge(S, max(u, .7 * min(w / 640, h / 740)), t, sx, sy, beat, dt);
+        drawCharge(S, max(u, .7 * min(w / 640, h / 740)), t, sx, sy, beat, dt, time);
         if (counter && !counter.landed) {
           counter.target = selfPos;
           // A bite comes towards the camera, so the wake widens on approach.
@@ -365,9 +419,37 @@ const LumenScene = (() => {
       shake *= pow(0.82, elapsed);
       flash *= pow(0.82, elapsed);
       hurtFx *= pow(0.93, elapsed);
-      hit *= pow(0.88, elapsed);
       diveFx *= pow(0.958, elapsed);
     }
+    // A fan of suspended scales sits behind the guardian's silhouette.
+    function crown(foe, t) {
+      const { rival, view } = arena;
+      const [x, y, z] = rival.center;
+      const tint = foe.enraged ? '#ff6043' : '#ffc356';
+      const r = rival.size * (1.25 + .04 * sin(t * (foe.warn ? 5 : 1.7)));
+      water.save();
+      water.globalCompositeOperation = 'lighter';
+      for (let i = -4; i <= 4; i++) {
+        const a = i * .38 + .04 * cos(1.7 * t);
+        const [px, py, d] = view.project([x + r * sin(a), y + r * cos(a), z - .32]);
+        const length = r * d * (i === 0 ? .25 : i % 2 ? .11 : .18);
+        water.save();
+        water.translate(px - foePos[0], py - foePos[1]);
+        water.rotate(a);
+        O.halo(water, 0, 0, length * 1.8, tint + '92');
+        water.beginPath();
+        water.moveTo(0, -length);
+        water.lineTo(.18 * length, 0);
+        water.lineTo(0, .51 * length);
+        water.lineTo(-.18 * length, 0);
+        water.fillStyle = tint;
+        water.fill();
+        O.oval(water, 0, -.1 * length, .05 * length, .33 * length, '#fff4bd');
+        water.restore();
+      }
+      water.restore();
+    }
+
     // Light suspended in the space between the reef and the viewer.
     // Each fleck stays in world space when orbiting the stage.
     function drawWaterLight(t, S, foe, u) {
@@ -395,22 +477,22 @@ const LumenScene = (() => {
       }
       c.globalAlpha = min(.48, .045 + .13 * orbE + .32 * dash + .16 * player);
       O.halo(c, ...selfPos, pilot.radius * 1.3, S.color);
-      if (!reduced.matches) drawWakes(t, arena, S.color, u, max(dash, intro, player * .6));
+      if (!reduced.matches) drawWakes(t, arena, S.color, u, max(dash, intro, player * .6, pilot.keyPulse * .7));
       c.restore();
     }
 
     // Sample the two outer vertices using the manta's fin motion. Keeping
     // their recent positions in world space lets the camera circle a trail.
-    function drawWakes(t, { pilot, view, stroke }, color, u, speed) {
+    function drawWakes(t, { pilot, view, stroke }, color, u, speed, paths = wakes) {
       const sweep = .61 * sin(t * 2.52 - 2.8 + .804) - .81 * stroke;
       const bank = .06 * sin(t * 1.2), roll = .13 * sin(t * 1.25);
       for (let side = 0; side < 2; side++) {
-        const path = wakes[side], sign = side ? 1 : -1;
+        const path = paths[side], sign = side ? 1 : -1;
         const x = .402 - .34 * stroke, y = sign * cos(sign * sweep + roll), z = sign * sin(sign * sweep + roll);
         const p = pilot.center.map((v, j) => v + pilot.size * (
           pilot.basis[j] * (cos(bank) * x - sin(bank) * y) +
           pilot.basis[j + 3] * (sin(bank) * x + cos(bank) * y) + pilot.basis[j + 6] * z));
-        path.push({ t, p });
+        if (path[path.length - 1]?.t !== t) path.push({ t, p });
         while (path.length > 22 || t - path[0].t > .25) path.shift();
         if (path.length < 2) continue;
         const [x0, y0] = view.project(path[0].p), [x1, y1] = view.project(p);
@@ -485,23 +567,42 @@ const LumenScene = (() => {
       O.oval(c, x, y, r * .85, r * .62, '#fffdea', -.25);
       c.restore();
     }
-    // The last hit releases a school of pearls. They reach the lamp before
-    // the existing room transition, independent of grading and payout.
+    // A fan of pearls curls back toward the moving lamp as the camera recovers.
     function drawReward(age, sx, sy, u) {
+      const { view, pilot, rival } = arena;
+      const from = defeated.origin || rival.center, to = pilot.center;
       c.save();
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < (defeated.boss ? 18 : 10); i++) {
         const [a, b, z] = dust[i];
         const k = (age - a * .29) / .71;
         if (k < 0 || k >= 1) continue;
-        const ease = k * k * (3 - 2 * k);
-        const x = defeated.x + (sx - defeated.x) * ease;
-        const y = defeated.y + (sy - defeated.y) * ease + (b - .65) * u * 210 * sin(PI * k);
-        const size = (2.6 + z * 3.4) * u;
+        const point = q => {
+          const ease = q * q * (3 - 2 * q), spread = sin(PI * q);
+          const p = from.map((v, j) => v + (to[j] - v) * ease);
+          p[1] += spread * (.18 + .63 * cos(b * TAU + 1.5 * q));
+          p[2] += spread * 1.02 * sin(b * TAU + 1.5 * q);
+          return view.project(p);
+        };
+        const [x, y, d] = point(k), tail = point(max(0, k - .09));
+        const size = (.021 + z * .024) * d;
+        const tint = i % 2 ? '#ffbd49' : defeated.color;
         c.globalAlpha = min(1, k * 9, (1 - k) * 9);
-        O.halo(c, x, y, size * 5, i % 2 ? '#fbb253a8' : defeated.color + '99');
+        c.beginPath();
+        c.moveTo(tail[0], tail[1]);
+        c.lineTo(x, y);
+        c.strokeStyle = tint + '9d';
+        c.lineWidth = size * .72;
+        c.stroke();
+        O.halo(c, x, y, size * 5, tint + 'ba');
         O.oval(c, x, y, size, size, '#fffadb');
       }
+      if (!defeated.collected && age > .73) {
+        defeated.collected = true;
+        ring(sx, sy, .65, '#ffdc89');
+      }
+      c.globalAlpha = sin(PI * max(0, 2 * age - 1)) ** 2;
+      O.halo(c, sx, sy, 124 * u, '#ffc868a0');
       c.restore();
     }
     function drawRipples(time, u) {
@@ -610,8 +711,25 @@ const LumenScene = (() => {
       c.save();
       c.translate(x, y);
       c.rotate(-0.3 + 0.16 * sin(t));
-      const n = min(P.combo || 0, 8), gold = n >= 5 || bloomK > 0.1;
+      const n = min(P.combo || 0, 8), gold = P.ready || n >= 5 || bloomK > 0.1;
       const orbit = r * 1.44 + u * 7;
+      if (P.ready) {
+        // Twin wakes echo the fin tips of the ray that will emerge on release.
+        c.save();
+        c.rotate(t * 2.4);
+        const reach = orbit + 7 * u;
+        for (const tint of ['#ffc24c', '#66ffeb']) {
+          c.rotate(PI);
+          c.beginPath();
+          c.arc(0, 0, reach, -1.7, 0);
+          c.arc(0, 0, reach - u * 3, 0, -1.7, true);
+          c.fillStyle = tint + 'cb';
+          c.fill();
+          O.halo(c, reach, 0, 13 * u, tint);
+          O.oval(c, reach, 0, 2 * u, 5 * u, '#fffbe8');
+        }
+        c.restore();
+      }
       function belt(front) {
         const a = front ? 0 : PI;
         c.beginPath();
@@ -651,7 +769,7 @@ const LumenScene = (() => {
       }
       c.restore();
     }
-    function drawCharge(S, u, t, sx, sy, beat, dt) {
+    function drawCharge(S, u, t, sx, sy, beat, dt, time) {
       const P = S.orb;
       if (!P) {
         comet = null;
@@ -659,7 +777,6 @@ const LumenScene = (() => {
         orbE = orbPulse = 0;
         return;
       }
-      const time = seconds();
       const color = P.color || S.color;
       const charging = P.phase === 'ask' || P.phase === 'retype' || P.phase === 'teach';
       const target = charging ? 1 - Math.exp(-(P.n || 0) / 6) : 0;
@@ -691,51 +808,64 @@ const LumenScene = (() => {
           c.globalAlpha = 1;
         } else {
           trail(sx, sy, ox, oy, 1 - (1 - k) ** 2, p.arc * u, 0.24, 4.5 * u + 0.5, p.color);
+          if (arena.companion && (P.ready || comet?.charged)) {
+            const [x, y] = arena.companion.pixel;
+            trail(x, y, ox, oy, k, 54 * u, .19, 3.4 * u, S.companion.color, '#ffde8c');
+          }
         }
       }
       if (comet) drawComet(time, ox, oy, u, strong);
       else if (charging) {
         const r = (9 + 20 * orbE) * u * (1 + 0.13 * orbPulse + 0.05 * beat + 0.04 * sin(t * 2.4));
-        pearl(P, ox, oy, r, color, t, u);
+        pearl(P, ox, oy, r, P.ready ? '#ffbf52' : color, t, u);
       }
       c.restore();
     }
+    function accentOf({ charged, sure, surge }, strong) {
+      return charged || sure ? '#ffd36e' : surge ? '#7cf2de' : strong ? '#ffb791' : null;
+    }
     function drawComet(time, x, y, u, strong) {
-      const { t, s, color, sure, surge, size } = comet;
+      const { t, color, sure, charged, size } = comet;
       const k = (time - t - windup) / flight;
-      const accent = sure ? '#ffd36e' : surge ? '#7cf2de' : strong ? '#ffb791' : null;
+      const accent = accentOf(comet, strong);
       const r = size * u;
       if (k < 0) {
         const pull = (time - t) / windup;
         c.translate(x - 14 * pull * u, y);
         c.scale(1 - 0.38 * pull, 1 + 0.18 * pull);
         O.halo(c, 0, 0, r * 3, color + 'b5');
-        O.oval(c, 0, 0, r, r, sure ? '#ffd36e' : color);
+        O.oval(c, 0, 0, r, r, charged || sure ? '#ffd36e' : color);
         O.oval(c, 0, 0, r * 0.62, r * 0.62, '#fffbe8');
+      } else if (arena.echo) {
+        const { echo, view } = arena;
+        const [ex, ey] = echo.pixel;
+        trail(x, y, ex, ey, 1, 13 * u, .88, 8 * u, '#ffb839', '#72fbea');
+        O.halo(c, ex, ey, echo.radius * 1.35, '#ffb53562');
+        drawWakes(view.time, { pilot: echo, view, stroke: echo.stroke }, '#ffcf58', u, 1.32, echoWakes);
       } else if (k < 1) {
         const progress = k * (0.25 + 0.75 * k);
         stream(arena.core, arena.rival.center, progress, size / 128, color, accent);
-      } else {
-        comet = null;
-        orbE = orbPulse = 0;
-        if (k > 2) return; // A background tab may have skipped the entire strike.
-        hit = min(1.6, hit + 0.9 * s);
-        ring(...foePos, s, color, 0, true);
-        spark(...foePos, Math.round(32 * s), color, 5 + s);
-        if (accent) {
-          ring(...foePos, 0.66 * s, accent, 0.08);
-          spark(...foePos, 14, accent, 8);
-        }
-        flash = max(flash, 0.12 * s);
-        shake = max(shake, 0.42 * s);
       }
+    }
+    function contact(shot, strong) {
+      const s = shot.charged ? 1.55 : shot.s;
+      const color = shot.charged ? '#62f7e1' : shot.color;
+      const accent = accentOf(shot, strong);
+      ring(...foePos, s, color, 0, true);
+      spark(...foePos, Math.round(28 * s), color, 5 + s);
+      if (accent) {
+        ring(...foePos, .66 * s, accent, .08);
+        spark(...foePos, shot.charged ? 25 : 14, accent, shot.charged ? 10 : 8);
+      }
+      flash = max(flash, .12 * s);
     }
     frame = requestAnimationFrame(draw);
     return {
       mote(color = '#9ffcef') {
         if (reduced.matches) return;
         const arc = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 37);
-        motes.push({ t: seconds(), d: 0.25, color, arc });
+        keyAt = seconds();
+        motes.push({ t: keyAt, d: 0.25, color, arc });
         if (motes.length > 40) motes.shift();
       },
       unmote() {
@@ -745,9 +875,13 @@ const LumenScene = (() => {
         if (motes.length > 40) motes.shift();
       },
       // Return the milliseconds until contact. Scoring never waits for a rendered frame.
-      release(strength = 1, color = '#9ffcef', sure = false, surge = false) {
+      release(strength = 1, color = '#9ffcef', sure = false, surge = false, { charged = false } = {}) {
         const size = (14 + 14 * orbE) * (0.74 + 0.26 * strength);
-        if (!reduced.matches) cast = comet = { t: seconds(), s: strength, color, sure, surge, size };
+        if (!reduced.matches) {
+          echoWakes[0].length = echoWakes[1].length = 0;
+          const hold = charged ? .06 : sure || surge ? .043 : strength >= 1 ? .026 : 0;
+          cast = comet = { t: seconds(), s: strength, color, sure, surge, size, charged, hold };
+        }
         return Math.round(1000 * (windup + flight));
       },
       shatter() {
@@ -769,8 +903,7 @@ const LumenScene = (() => {
       finish(foe) {
         if (reduced.matches) return;
         const { v, color, boss } = foe;
-        defeated = { v, color, boss, time: seconds(), x: foePos[0], y: foePos[1] };
-        ring(...selfPos, .5, '#ffdc89', .62);
+        defeated = { v, color, boss, time: seconds(), origin: arena?.rival.center };
       },
       ring(strength = 1, color, atSelf = false) {
         const p = atSelf ? selfPos : foePos;

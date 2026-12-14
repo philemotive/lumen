@@ -91,6 +91,38 @@ test('With WebGL unavailable every animal can swim, charge and finish a room, th
   assert.equal(tick(100), tick(100));
 });
 
+test('Tidebreak and every companion share the impact clock across frame rates and motion settings', () => {
+  for (const reduced of [false, true]) {
+    const { stage, state, tick } = fixture(reduced);
+    for (let v = 0; v < 6; v++) {
+      state.mode = 'fight';
+      state.companion = { v, color: '#89f4ea' };
+      state.foe = { v: (v + 1) % 6, color: '#ffd36e', boss: true, enraged: v % 2 === 0 };
+      state.orb = { n: 2, phase: 'ask', combo: 2, ready: true };
+      tick(160);
+      assert.ok(stage.target().x > 50, 'damage targets the rival, not the companion');
+      stage.mote();
+      tick(60);
+      state.orb = { phase: 'done', combo: 3 };
+      const hit = stage.release(1.4, '#ffd36e', true, true, { charged: true });
+      assert.equal(hit, 410);
+      const frame = [17, 40, 120][v % 3];
+      for (let t = 0; t < hit + 80; t += frame) tick(frame);
+      stage.finish(state.foe);
+      state.foe = state.orb = state.companion = null;
+      tick(215);
+      tick(610);
+      state.mode = 'map';
+      state.foe = { v, color: '#ffd36e' };
+      const painted = tick(170);
+      assert.equal(stage.target(), null, 'the map portrait is outside the battle');
+      state.foe = null;
+      assert.ok(tick(160) > painted, 'sonar hides the portrait even with reduced motion');
+    }
+    stage.stop();
+  }
+});
+
 test('Reduced motion repaints on state changes and keeps the same impact timing', () => {
   const { stage, state, tick } = fixture(true);
   const first = tick(110);

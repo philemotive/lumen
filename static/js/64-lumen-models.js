@@ -139,7 +139,7 @@ const LumenModels = (() => {
     in vec2 tex;
     in float seed;
     uniform int part;
-    uniform float t, power, regal, opacity, dissolve, radius, strokePower;
+    uniform float t, power, regal, opacity, dissolve, radius, strokePower, keyPulse, spectral;
     uniform vec3 tint;
     out vec4 pixel;
 
@@ -230,6 +230,12 @@ const LumenModels = (() => {
           c += (.68 * tint + .21 * ice) * (stripe(lace-.50,.018) + .55 * stripe(lace-.57,.012));
           c += (ice + .18) * pulse * (.38 + .55 * strokePower) * (1. - smoothstep(.08,.38,abs(lace-.59)));
           c += .46 * spec + .24 * rim * ice;
+          // A keystroke sends light from the wingtips into the pearl.
+          float trace = abs(k + .12 * chord - keyPulse * 1.18);
+          c += .67 * ice * (1. - smoothstep(.0,.14,trace)) * min(1.,keyPulse * 6.);
+          if (spectral > 0.) {
+            c = .36 * c + vec3(.91,.42,.045) + ivory * (.29 * veins + .68 * rim + .62 * pulse);
+          }
         }
       } else if (part == 5) {
         c = tint * (.83 + .31 * key) + .32 * rim;
@@ -324,7 +330,7 @@ const LumenModels = (() => {
     gl.useProgram(program);
     const uniforms = {};
     for (const name of ['part', 't', 'power', 'regal', 'turn', 'tint', 'projection', 'opacity', 'dissolve',
-      'basis', 'vp', 'eye', 'center', 'radius', 'strokePower'])
+      'basis', 'vp', 'eye', 'center', 'radius', 'strokePower', 'keyPulse', 'spectral'])
       uniforms[name] = gl.getUniformLocation(program, name);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(data, start, count * stride), gl.STATIC_DRAW);
@@ -349,6 +355,8 @@ const LumenModels = (() => {
     function draw(ctx, id, radius, t, power, turn, tint, boss, dissolve, pose, stroke) {
       gl.uniform1f(uniforms.radius, pose?.size || 0);
       gl.uniform1f(uniforms.strokePower, stroke);
+      gl.uniform1f(uniforms.keyPulse, pose?.keyPulse || 0);
+      gl.uniform1f(uniforms.spectral, pose?.spectral ? 1 : 0);
       if (pose) {
         gl.uniformMatrix4fv(uniforms.vp, false, pose.view.vp);
         gl.uniform3fv(uniforms.eye, pose.view.eye);

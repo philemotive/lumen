@@ -239,6 +239,114 @@ test('Lantern status, retry marker and free Echo shell hint survive reload. Aide
   assert.ok(h.gmReady(h.gmCard(id)) >= 1);
 });
 
+test('Tidebreak pays on contact once even across a reload and the room damage cap', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  run.foe.surged = true; // isolate Tidebreak from the first fast-answer pearl
+  run.foe.hp = 6;
+  g.answer();
+  g.answer();
+  assert.equal(run.pearls, 0);
+  assert.equal(run.foe.hp, 4);
+  g.type('pwd');
+  g.press('Enter');
+  assert.equal(run.foe.strike.tide, 1);
+  assert.equal(run.pearls, 0);
+  const grades = g.gmDayRec().q;
+  g.Lumen.leave();
+  g.advance(1200);
+  assert.equal(run.pearls, 0);
+  const h = g.reload();
+  h.press('Enter');
+  const resumed = h.state().run;
+  assert.equal(resumed.foe.hp, 3);
+  assert.equal(resumed.pearls, 1);
+  assert.equal(resumed.stats.tidebreaks, 1);
+  assert.equal(h.gmDayRec().q, grades);
+  const again = h.reload();
+  again.press('Enter');
+  again.advance(1200);
+  assert.equal(again.state().run.pearls, 1);
+  assert.equal(again.state().run.stats.tidebreaks, 1);
+});
+
+test('Angler fang shortens Tidebreak to two clean answers. A winning bet pays two pearls', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  run.relics.push('fang');
+  run.foe.surged = true;
+  g.answer();
+  assert.equal(run.pearls, 0);
+  g.type('pwd');
+  g.press('Enter', { shiftKey: true });
+  assert.equal(run.foe.strike.tide, 2);
+  g.advance(1100);
+  assert.equal(run.pearls, 2);
+  assert.equal(run.stats.betsWon, 1);
+  g.answer();
+  assert.equal(run.stats.tidebreaks, 1);
+  g.answer();
+  assert.equal(run.pearls, 3);
+  assert.equal(run.stats.tidebreaks, 2);
+});
+
+test('Study and Lantern preserve a primed combo. A miss clears it and a correction cannot trigger it', () => {
+  const g = fixture(), run = g.resume(['l:pwd'], false);
+  run.combo = 2;
+  assert.equal(g.state().Q.phase, 'teach');
+  g.answer();
+  assert.equal(run.combo, 2);
+  g.press('Tab');
+  assert.equal(g.state().Q.lantern, true);
+  g.answer();
+  assert.equal(run.combo, 2);
+  assert.equal(run.pearls, 0);
+  g.type('oops');
+  g.press('Enter', { shiftKey: true });
+  assert.equal(run.combo, 0);
+  g.press('Enter');
+  g.answer();
+  assert.equal(run.combo, 0);
+  assert.equal(run.pearls, 0);
+  assert.equal(run.stats.tidebreaks || 0, 0);
+});
+
+test('A room recap counts every pearl since entry and persists without paying again', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  run.pearls = 7;
+  run.foe.entry = { clean: 0, missed: 0, helped: 0, pearls: 7, breaks: 0 };
+  run.foe.name = 'Jellyfish';
+  run.foe.v = 0;
+  run.foe.hp = 6;
+  for (let i = 0; i < 6; i++) g.answer();
+  const last = run.lastRoom;
+  assert.equal(last.name, 'Jellyfish');
+  assert.equal(last.clean, 6);
+  assert.equal(last.flawless, true);
+  assert.equal(last.breaks, 2);
+  assert.equal(run.companion, 0, 'the first species is a valid companion');
+  assert.equal(last.total, 5); // room, first surge and two Tidebreaks
+  assert.equal(run.pearls, 12);
+  const h = g.reload();
+  h.press('Enter');
+  assert.equal(h.state().mode, 'map');
+  assert.equal(h.state().run.lastRoom.total, 5);
+  assert.equal(h.state().run.companion, 0);
+  assert.equal(h.state().run.pearls, 12);
+});
+
+test('A guided clear retires the previous companion without awarding a flawless clear', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  run.companion = 4;
+  run.foe.entry = { clean: 0, missed: 0, helped: 0, pearls: 0, breaks: 0 };
+  run.foe.hp = 1;
+  run.foe.v = 1;
+  run.foe.answers = Array(5).fill('linux');
+  g.press('Tab');
+  g.answer();
+  assert.equal(run.lastRoom.flawless, false);
+  assert.equal(run.lastRoom.breaks, 0);
+  assert.equal(run.companion, null);
+});
+
 test('An interrupted strike lands once after reload. Leaving cancels the original timer', () => {
   const g = fixture(), run = g.resume(['l:pwd']);
   g.type('pwd');
@@ -287,6 +395,31 @@ test('A held Enter cannot reveal an answer and a correction is never a second gr
   assert.equal(g.gmDayRec().q, 1);
   assert.equal(g.C.mem['l:pwd'].lrn.ok, 0);
   assert.equal(run.stats.clean, 0);
+});
+
+test('A reload between shoal waves preserves the room totals, streak and companion eligibility', () => {
+  const g = fixture(), run = g.resume(['l:pwd']);
+  run.pearls = 11;
+  run.combo = 2;
+  run.foe.entry = { clean: 0, missed: 0, helped: 0, pearls: 11, breaks: 0 };
+  run.foe.pack = { affix: 'kindred', kin: ['linux', null], n: 1, total: 2, clean: true };
+  run.foe.hp = 1;
+  g.type('pwd');
+  g.press('Enter');
+  g.advance(500);
+  assert.equal(run.pearls, 14); // first surge, Tidebreak, wave
+  assert.equal(run.foe.pack.n, 2);
+  const h = g.reload();
+  h.press('Enter');
+  const resumed = h.state().run;
+  assert.equal(resumed.foe.entry.pearls, 11);
+  assert.equal(resumed.combo, 3);
+  resumed.foe.hp = 5;
+  for (let i = 0; i < 5; i++) h.answer();
+  assert.equal(resumed.lastRoom.total, resumed.pearls - 11);
+  assert.equal(resumed.lastRoom.clean, 6);
+  assert.equal(resumed.lastRoom.breaks, 2);
+  assert.equal(resumed.companion, 0);
 });
 
 test('Clean echoes pay once, and a clean shoal commits its reward before animation', () => {
