@@ -14,11 +14,13 @@ cards count as due again every 8–15 questions. A handful of cards took over th
 almost no weight. Repeats of not-due cards earn nothing in FSRS, so the loop was wasted effort.
 
 ## The rule
-1. **A bag per run.** Every card of the pool goes into the run's bag. A card that was asked leaves the
-   bag. When the bag is empty, it refills (a new "lap", shown in the HUD).
+1. **One bag for all dives.** Every card of the pool goes into the bag. A card that was asked leaves the
+   bag. When the bag is empty, it refills (a new "lap", shown in the HUD). The bag goes on in the next dive
+   (`L().deal`); before, each dive began with a full bag and the lowest stars, so short dives asked the
+   same cards again and the rest never came. After a refill the last third of the pool (at most 40) rests.
 2. **Star tiers from low to high.** Stars are snapshotted when the run starts (they change as you play).
-   A pick comes from the lowest star tier that still has cards in the bag; 1 pick in 5 comes from the
-   next tier up (never lower). The HUD can show "Level 1 cleared".
+   A pick comes from the lowest star tier that still has cards in the bag; 1 pick in 3 comes from any
+   tier above it (never lower). The HUD can show "Level 1 cleared".
 3. **Inside a tier** the existing preferences only order the cards: due first, subject of the fight,
    kin, weights. They never empty a tier or override the bag.
 4. **Exceptions that bypass the bag (learning needs these):**
@@ -27,10 +29,13 @@ almost no weight. Repeats of not-due cards earn nothing in FSRS, so the loop was
    - **Learning step:** a card still being learned (42-learn.js) may come back when its step is ready, at
      most 1 such pick in 10, at most 2 steps per card per run. Retries and steps share these slots.
    - **Overdue lane:** a card that is truly overdue in FSRS (days since review ≥ stability) may jump its
-     tier: at most 1 pick in 3 and 2 per room.
+     tier: at most 1 pick in 3 and 2 per room, and not if it was asked a short while ago.
    - Forced moves (echoes, revenge, chains, tactics, gyms) keep their own logic.
-5. **A thin pool grows.** If the bag pool is under about 25 cards, new cards are introduced sooner.
-6. **Grading is unchanged.** FSRS decides what is learned. A right answer to a not-due card gives no
+5. **Spent subjects leave the room.** A room asks every subject once, but not one that has no unasked card
+   left in the bag. Before, such a subject (C, network) repeated its cards while others had unasked ones.
+6. **All wordings in turn.** Every wording of a card comes once before one returns (`L().worded`).
+7. **A thin pool grows.** If the bag pool is under about 25 cards, new cards are introduced sooner.
+8. **Grading is unchanged.** FSRS decides what is learned. A right answer to a not-due card gives no
    FSRS credit (only due recalls grow stability), so variety never inflates mastery.
 
 ## Learning principles behind it

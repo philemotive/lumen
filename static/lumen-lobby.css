@@ -431,3 +431,6 @@
   .lm-diver { margin-top: 10px; }
   .lm-deck { gap: 10px 18px; padding-block: 12px; }
 }
+
+/* the pace of new cards, under the lobby's line of advice */
+.lm-intro .lm-pace { margin: -14px 0 24px; color: #a9c4cf; font-size: 13.5px; line-height: 1.5; }

@@ -240,6 +240,7 @@ function gmGrade(id, right, assisted, sure, written) {
   if (written == null) written = !!(GM && GM.D && typeof duelTyping === 'function' && duelTyping(GM.D));
   const g = !right ? 1 : assisted || !written ? 2 : sure ? 4 : 3;
   if (typeof gmDayAnswer === 'function') gmDayAnswer(right);
+  if (typeof gmFormLog === 'function' && !(right && assisted)) gmFormLog(right ? 1 : 0);
   { const C0 = gmState(); C0.qn = (C0.qn || 0) + 1; C0.lastQ = C0.lastQ || {}; C0.lastQ[id] = C0.qn; }
   const C = gmState(), v = C.cards[id] || [0, C.plays + 1, 0, 0];
   const was = v[0];
@@ -1318,7 +1319,8 @@ function gmStart() {
   if (!C.tut[base] && base !== 'pack') g.tut = base;
   g.flow = 0;
   g.snd = gmLevelSound(spec.L);
-  grooveStart(g.snd.style, spec.boss, g.snd.mod);
+  GR.piece = Belle.another(GR.piece);
+  grooveStart(g.snd.style, spec.boss, g.snd.mod, true);
   grooveSet(1);
   gmStartSound();
   gmScreen = 'play';

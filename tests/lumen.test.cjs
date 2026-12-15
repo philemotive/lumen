@@ -91,7 +91,8 @@ test('A perfect six-card start graduates all subjects and checks them again afte
   assert.equal(g.gmDayRec().q, 18);
   assert.equal(g.gmDayRec().grad, 6);
   assert.equal(g.C.lumen.week.due, 12);
-  assert.equal(g.gmNewRoom(), 6);
+  assert.equal(g.gmDayMax(), 18);   // sixty right answers: the fastest pace
+  assert.equal(g.gmNewRoom(), 10);
   for (const id of ids) {
     assert.equal(g.C.mem[id].sp, 0);
     assert.ok(!g.gmCardFix(g.gmCard(id)));
@@ -155,7 +156,7 @@ test('A known card is asked in other words, never the same wording twice in a ro
 
 test('Starting the time tracker preserves the daily schedule and streak totals', () => {
   const g = fixture(), day = g.gmDayRec();
-  Object.assign(day, { q: 18, ok: 18, grad: 6, newN: 6 });
+  Object.assign(day, { q: 18, ok: 18, grad: 6, newN: g.gmDayMax() });
   const before = { ...day };
   g.gmTimeRec();
   assert.deepEqual({ ...g.gmDayRec() }, before);
@@ -287,10 +288,6 @@ test('An early repeat does not reset a learning gap, add XP or unlock more intro
   assert.equal(g.C.mem[id].lrn.ok, 2);
   assert.equal(g.C.lumen.week.due, 1);
   assert.ok(g.C.lumen.sxp.linux > 0);
-  Object.assign(g.gmDayRec(), { q: 25, ok: 25, helped: 25 });
-  assert.equal(g.gmDayMax(), 6);
-  g.gmDayRec().helped = 0;
-  assert.equal(g.gmDayMax(), 7);
 });
 
 test('Lantern status, retry marker and free Echo shell hint survive reload. Aided reviews never prove mastery', () => {
@@ -535,10 +532,10 @@ test('Clean echoes pay once, and a clean shoal commits its reward before animati
 
 test('No hidden shortcut past the daily cap, even with an empty active deck', () => {
   const g = fixture();
-  g.gmDayRec().newN = 6;
+  const cap = g.gmDayRec().newN = g.gmDayMax();
   g.press('Enter');
   assert.equal(g.state().run, null);
-  assert.equal(g.gmDayRec().newN, 6);
+  assert.equal(g.gmDayRec().newN, cap);
   assert.equal(g.C.intro.length, 0);
 });
 
@@ -712,4 +709,24 @@ test('"Choose your next recall" never appears, and a choice saved by an older ve
   const k = h.reload();
   k.press('Enter');
   assert.notEqual(k.state().Q?.phase, 'choose');
+});
+
+test('New cards follow the share of right answers, in both directions', () => {
+  const g = fixture(), pace = (right, n = 60) => { g.C.form = Array.from({ length: n }, (_, i) => (i < right ? 1 : 0)); return g.gmDayMax(); };
+  assert.equal(pace(10, 10), 10);          // too few answers to tell: the start pace
+  assert.equal(pace(60), 18);
+  assert.equal(pace(54), 11);              // 90%
+  assert.equal(pace(48), 6);               // 80%
+  assert.equal(pace(42), 3);               // 70%
+  assert.equal(pace(20), 1);
+  let last = 0;
+  for (let right = 0; right <= 60; right++) { const n = pace(right); assert.ok(n >= last); last = n; }
+});
+
+test('Right answers on cards that are not due yet count for the pace too', () => {
+  const g = fixture();
+  g.resume([g.cards.find(c => c.deck === 'linux').id]);
+  for (let i = 0; i < 5; i++) g.answer();
+  assert.equal(g.gmDayRec().q, 1, 'the day counter leaves early repeats out');
+  assert.deepEqual(Array.from(g.C.form), [1, 1, 1, 1, 1]);
 });

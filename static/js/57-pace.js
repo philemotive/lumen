@@ -1,7 +1,7 @@
 // A fixed schedule for introductions. Recall quality still determines review intervals.
 'use strict';
 const GM_FLOOR_INTERVAL = 2;
-const gmCadence = () => 'One card per Relay wave or every ' + GM_FLOOR_INTERVAL + ' Descent floors, up to ' + gmDayMax() + ' new today (more after a long, clean session).';
+const gmCadence = () => 'One card per Relay wave or every ' + GM_FLOOR_INTERVAL + ' Descent floors, up to ' + gmDayMax() + ' new today (' + gmPaceWhy() + ').';
 function gmPaceLog(c, it, right, helped) {
   if (!c || it.k === 'vs' || it.k === 'chain') return;
   // how often it was right in a row, and how often today

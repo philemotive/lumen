@@ -315,13 +315,19 @@ const Lumen = (() => {
   // The card keeps its schedule; only what counts as right for this question changes.
   const askAnswer = (c, a) => (a?.a ? { ...c, keys: a.a, altKeys: a.alt || [] } : c);
   // A card asked in a new way only once it has been answered at least once. Never the same wording twice
-  // in a row for a card. Returns an index: 0 is the card's own task, n is asksOf(c)[n - 1].
+  // in a row for a card, and all of them before one comes back. Returns an index: 0 is the card's own task, n is asksOf(c)[n - 1].
   function pickAsk(c) {
     const asks = asksOf(c);
     if (!asks.length || !gmMem(c.id)?.n) return 0;
     const last = L().asked?.[c.id] ?? 0;
     const options = [...Array(asks.length + 1).keys()].filter(i => i !== last && !(i === 0 && isHard()));
-    return options[Math.floor(Math.random() * options.length)];
+    // every wording of a card comes once before one returns
+    const W = (L().worded ||= {}), used = W[c.id] || [];
+    let open = options.filter(i => !used.includes(i));
+    if (!open.length) { W[c.id] = []; open = options; }
+    const i = open[Math.floor(Math.random() * open.length)];
+    (W[c.id] ||= []).push(i);
+    return i;
   }
   const askAt = (c, i) => (i > 0 ? asksOf(c)[i - 1] || null : null);
   // Question formats (output → command, speed round; fix it and fill the gap are off) live in 64-lumen-formats.js.
@@ -341,13 +347,34 @@ const Lumen = (() => {
     const missing = foe.subjects.filter(d => !foe.answers.includes(d));
     return Math.max(missing.length, roomGoal(foe.boss) - foe.answers.length);
   }
-  // The question bag (docs/question-order.md): a card asked in this run leaves the bag, the bag refills when empty.
-  // Stars are snapshotted per run; a pick comes from the lowest star tier left, 1 in 5 from the next one up.
+  // The question bag (docs/question-order.md): a card that was asked leaves the bag, the bag refills when empty.
+  // The bag outlives a dive (L().deal): a new dive goes on where the last one stopped, so every card gets its turn.
+  // Stars are snapshotted per run; a pick comes from the lowest star tier left, 1 in 3 from any tier above it.
   // Miss retries, learning steps and the overdue lane may bypass the bag, each with a cap.
   const TACTICS_ON = false;
-  const BAG_STEP_GAP = 10, BAG_STEP_MAX = 2, BAG_RETRY_MAX = 2, BAG_UP = 5, BAG_OVERDUE_EVERY = 3, BAG_OVERDUE_ROOM = 2;
+  const BAG_STEP_GAP = 10, BAG_STEP_MAX = 2, BAG_RETRY_MAX = 2, BAG_UP = 3, BAG_OVERDUE_EVERY = 3, BAG_OVERDUE_ROOM = 2;
+  // the long log of the bag: how many questions so far, and when each card was asked last
+  function dealOf(R) {
+    const S = L();
+    if (!S.deal) {
+      S.deal = { no: 0, lap: 1, from: 1, at: {} };
+      for (const id of R?.bag?.asked || []) S.deal.at[id] = ++S.deal.no;   // a dive from before the log
+    }
+    return S.deal;
+  }
+  // how many questions ago a card was asked. outside retries and learning steps a card rests for a third of the pool
+  const restOf = (c) => { const D = dealOf(run()); return D.at[c.id] ? D.no - D.at[c.id] + 1 : Infinity; };
+  const bagRest = (full) => Math.min(40, Math.floor(full.length / 3));
+  // subjects with no unasked card left when the room began: the room does without them instead of repeating their cards
+  function spentOf(R, foe, full) {
+    if (foe.spent) return foe.spent;
+    const B = bagOf(R), open = new Set(full.filter((c) => !B.asked.includes(c.id)).map((c) => c.deck));
+    return (foe.spent = open.size ? subjectsOf(full).filter((d) => !open.has(d)) : []);
+  }
   function bagOf(R, full) {
-    const B = R.bag && typeof R.bag === 'object' ? R.bag : (R.bag = {});   // an older run builds it lazily
+    const D = dealOf(R);
+    const B = R.bag && typeof R.bag === 'object' ? R.bag
+      : (R.bag = { lap: D.lap, asked: Object.keys(D.at).filter((id) => D.at[id] >= D.from) });
     B.lap ||= 1; B.asked ||= []; B.stars ||= {}; B.steps ||= {}; B.retries ||= {};
     B.slot ??= -99; B.n ||= 0;
     for (const c of full || []) if (B.stars[c.id] == null) B.stars[c.id] = stars(c);
@@ -387,13 +414,14 @@ const Lumen = (() => {
     if (foe.pick) {
       const pk = foe.pick;
       delete foe.pick;
-      const spent = R.bag?.asked || [];   // a move family is a choice of subject, not a way around the bag
-      const fam = all.filter(c => c.deck === pk.deck && c.cat === pk.cat && !needsTeach(c) && !spent.includes(c.id));
+      const gone = R.bag?.asked || [];   // a move family is a choice of subject, not a way around the bag
+      const fam = all.filter(c => c.deck === pk.deck && c.cat === pk.cat && !needsTeach(c) && !gone.includes(c.id));
       if (fam.length) { all = fam; picked = pk; foe.pickNow = pk; }
     }
     // After studying a new subject, give the player a chance to recall it
     // before introducing another new card from that same subject.
-    const missing = picked ? [] : all.filter(c => !foe.answers.includes(c.deck));
+    const spent = spentOf(R, foe, full);
+    const missing = picked ? [] : all.filter(c => !foe.answers.includes(c.deck) && !spent.includes(c.deck));
     if (missing.length) all = missing;
     if (foe.studied && !picked) {
       const ready = all.filter(c => !foe.studied[c.deck] || !needsTeach(c));
@@ -423,7 +451,7 @@ const Lumen = (() => {
     const B = bagOf(R, full), picks = R.picks || 0;
     // the overdue lane: a card whose real review time has passed may jump its tier (1 pick in 3, 2 per room)
     if (!picked && picks % BAG_OVERDUE_EVERY === BAG_OVERDUE_EVERY - 1 && (foe.overdueN || 0) < BAG_OVERDUE_ROOM) {
-      const od = cand.filter((c) => overdueDays(c) >= 1).sort((a, b) => overdueDays(b) - overdueDays(a))[0];
+      const od = cand.filter((c) => overdueDays(c) >= 1 && (!B.asked.includes(c.id) || restOf(c) > bagRest(full))).sort((a, b) => overdueDays(b) - overdueDays(a))[0];
       if (od) { foe.overdueN = (foe.overdueN || 0) + 1; return od; }
     }
     // a learning step that is ready may come back: 1 bypass in 10 picks, 2 steps per card per run
@@ -437,14 +465,22 @@ const Lumen = (() => {
     if (!fresh.length && !picked && !full.some((c) => !B.asked.includes(c.id))) {
       B.asked = []; B.lap++; B.n = 0;   // the bag is empty: a new lap, and the stars are measured again
       B.stars = {}; bagOf(R, full);
+      const D = dealOf(R);
+      D.lap = B.lap; D.from = D.no + 1;
       fresh = all.filter((c) => !recent.has(c.id));
       if (!fresh.length) fresh = all;
     }
+    // this subject has nothing new left but others do: go there, unless the room still needs an answer from it
+    if (!fresh.length && !picked && !missing.length) fresh = full.filter((c) => !B.asked.includes(c.id) && !needsTeach(c));
+    // right after a refill the cards of the last rounds rest a little longer
+    const rested = fresh.filter((c) => restOf(c) > bagRest(full));
+    if (rested.length) fresh = rested;
     if (fresh.length) {
       const star = (c) => B.stars[c.id] ?? 0, low = Math.min(...fresh.map(star));
       const up = fresh.filter((c) => star(c) > low);
       let tier = low;
-      if (up.length && ++B.n % BAG_UP === 0) tier = Math.min(...up.map(star));
+      const jump = up.length && ++B.n % BAG_UP === 0;
+      if (jump) tier = star(up[Math.floor(Math.random() * up.length)]);
       cand = fresh.filter((c) => star(c) === tier);
     }
     // Theme preferences should never crowd out a scheduled question (due leads inside the tier, never gates the pool).
@@ -482,6 +518,8 @@ const Lumen = (() => {
     R.lastDeck = c.deck;
     R.recent = (R.recent || []).concat(c.id).slice(-5);
     R.picks = (R.picks || 0) + 1;
+    const D = dealOf(R);
+    D.at[c.id] = ++D.no;
     if (R.bag?.asked && !R.bag.asked.includes(c.id)) R.bag.asked.push(c.id);
   }
   // a graded answer. "sure" is the wager (Shift+Enter): sure and right is the strongest evidence,
@@ -500,7 +538,9 @@ const Lumen = (() => {
     // A copy has no memory yet. Its first real answer always starts learning.
     // Early repetitions advance the question clock without postponing the
     // scheduled question or awarding another step. A miss still counts.
+    if (right && helped) gmFormLog(0.5);   // the pace of new cards (43-flow.js). the other graded answers are logged in gmGrade
     if (right && memory && !wasDue) {
+      if (!helped) gmFormLog(1);
       C.qn = (C.qn || 0) + 1;
       return;
     }
@@ -557,14 +597,14 @@ const Lumen = (() => {
     if (R && stars(c) > before) (R.stats.evolved ||= []).push([c.id, before, stars(c)]);
   }
   // new species do not wait for a dead end on the map: when there is room, one swims up after a cleared
-  // fight, at most one every NEW_EVERY answers, and only while this floor has no open discovery left
-  const NEW_EVERY = 12;
+  // fight, at most one every newEvery() answers (sooner at a good pace), and only while this floor has no open discovery left
+  const newEvery = () => Math.max(5, Math.min(20, Math.round(100 / gmDayMax())));
   function swimUp() {
     const R = run();
     if (!R || overlay || mode !== 'map' || view !== 'lumen') return false;
     if (Object.values(R.map?.rooms || {}).some(r => r.t === 'discover' && !r.d)) return false;
-    const every = pool().length < 25 ? NEW_EVERY / 2 : NEW_EVERY;   // a thin pool grows sooner
-    if ((R.picks || 0) - (R.newPick ?? -NEW_EVERY) < every) return false;
+    const every = pool().length < 25 ? Math.ceil(newEvery() / 2) : newEvery();   // a thin pool grows sooner
+    if ((R.picks || 0) - (R.newPick ?? -99) < every) return false;
     const sp = newSpecies();
     if (!sp) return false;
     R.newPick = R.picks || 0;
@@ -756,8 +796,8 @@ const Lumen = (() => {
     if (typeof GR === 'undefined' || !GR.on) return { r: rootHz(), third: 1.25, step: 0.125 };
     const { chords, bpm } = grStyle();
     // GR.step points to the next sixteenth to be scheduled.
-    const [root, third] = chords[Math.floor(((GR.step || 64) - 1) / 16)];
-    return { r: grMtof(60 + root % 12), third: 2 ** ((third - root) / 12), step: 15 / (bpm + (GR.boss ? 12 : 0)) };
+    const [root, third] = chords[Math.floor(((GR.step || grBar() * 4) - 1) / grBar())];
+    return { r: grMtof(60 + root % 12), third: 2 ** ((third - root) / 12), step: Math.min(0.17, 15 / (bpm + (GR.boss ? 12 : 0))) };
   }
   // The rising pitch swells during flight, then cuts out just before contact.
   function flightSound(r, power, charged) {
@@ -961,7 +1001,8 @@ const Lumen = (() => {
     const R = run();
     if (!R) return;
     const z = zoneOf(R.floor);
-    grooveStart(z.style, !!boss, { tr: [0, 3, -2, 5, -5, 2, -3][z.i % 7], bpm: Math.min(18, z.i * 2) });
+    if (typeof Belle !== 'undefined') Belle.floor(R, L());   // its piece and how many sounds it has by now
+    grooveStart(z.style, !!boss, { tr: [0, 3, -2, 5, -5, 2, -3][z.i % 7], bpm: Math.min(18, z.i * 2) }, mode === 'fight');
     grooveSet(mode === 'fight' ? 1 + Math.min(4, R.combo || 0) : 1);
   }
 
@@ -1641,7 +1682,7 @@ const Lumen = (() => {
     const all = pool();
     foe.answers ||= [];
     foe.studied ||= {};
-    foe.subjects = subjectsOf(all);
+    { const spent = spentOf(R, foe, all); foe.subjects = subjectsOf(all).filter(d => !spent.includes(d) || foe.answers.includes(d)); }
     // An old save may refer to a workflow step that has since been paused.
     if (foe.chain?.slice(foe.phase).some(id => !all.some(card => card.id === id))) foe.chain = null;
     if (foe.choice && (!TACTICS_ON || !Object.values(foe.choice).every(option => all.some(card => card.id === option.id)))) delete foe.choice;   // a saved choice from before is dropped
@@ -2281,6 +2322,7 @@ const Lumen = (() => {
       M.at = M.cur = foe.key;
     }
     R.stats.kills++;
+    if (typeof Belle !== 'undefined') Belle.won(R);   // one more sound on this floor
     if (!foe.wild) {
       R.stats.rooms++;
       R.cleared++;
@@ -2541,6 +2583,7 @@ const Lumen = (() => {
     const R = run(), foe = R.foe, S = L();
     const m = WD.add(S, { sp: foe.wild.sp, stage: foe.wild.stage, lvl: foe.wild.lvl, card: foe.wild.card, lum: foe.lum, floor: R.floor, species: foe.wild.species });
     R.stats.caught = (R.stats.caught || 0) + 1;
+    if (typeof Belle !== 'undefined') Belle.won(R);
     const r = R.map.rooms[foe.key];
     if (r) {
       r.v = true;
@@ -5702,7 +5745,7 @@ const Lumen = (() => {
         overlay = null;
         ui.scrollTop = 0;
         if (run()) music(false);
-        else grooveStart('surf', false);
+        else grooveStart('surf', false, null, false);
       },
       returnLabel: () => returnMode === 'map' ? 'Back to map' : 'Back to lobby',
       exit(board) {
@@ -5737,6 +5780,7 @@ const Lumen = (() => {
     x.append(micro(R ? zoneOf(R.floor).name + '  ·  Floor ' + R.floor : 'An endless dive', 'lm-place'));
     x.append(el('h1', 'lm-title', 'Lumen'));
     x.append(el('p', 'lm-copy', next));
+    if (state.runs) x.append(el('p', 'lm-pace', gmPaceWhy() + '  ·  ' + gmDayRec().newN + ' started today'));
     const row = el('div', 'lm-row');
     row.append(btn(R ? 'Continue  ·  ' + depthOf(R).toLocaleString('en') + ' m' : 'Dive', () => diveGate(R ? resume : start), 'lm-primary', 'down', 'Enter'));
     row.append(btn('Missions', openMissions, 'lm-ghost lm-open-missions', 'anchor', 'M'));
@@ -6886,5 +6930,5 @@ const Lumen = (() => {
   }) : null;
   // a due recall made elsewhere (lean back): half the subject xp a typed one gives in the dive
   const skillFrom = (c, gain) => addSkillXp(c, 2 + Math.round(Math.min(30, gain) * 3));
-  return { enter, leave, key, learned, start, skillFrom, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD, _fight: (...a) => fight(...a), _next: (foe) => { const c = nextCard(foe); if (c) remember(c); return c; }, _miss: (c) => noteMiss(c), _know: () => knowIt(), _L: () => L(), _go: (k) => goRoom(k), _take: (k, i) => takeItem(k, i), _openPacks: () => openPacks(), _floorClear: () => { const R = run(); R.descend ||= { got: 0 }; floorClear(R); paint(); }, _dive: () => diveDown(), _use: () => startBloom(), _drop: (d) => collectDrop(d), _busy: v => { busy = v; }, _overlay: () => overlay };
+  return { enter, leave, key, learned, start, skillFrom, asksOf, toggleHard, markNames, _state: () => ({ mode, Q, run: run() }), _events: () => EV, _genMap: R => genMap(R), _wild: () => WD, _fight: (...a) => fight(...a), _pickAsk: (c) => pickAsk(c), _next: (foe) => { const c = nextCard(foe); if (c) remember(c); return c; }, _miss: (c) => noteMiss(c), _know: () => knowIt(), _L: () => L(), _go: (k) => goRoom(k), _take: (k, i) => takeItem(k, i), _openPacks: () => openPacks(), _floorClear: () => { const R = run(); R.descend ||= { got: 0 }; floorClear(R); paint(); }, _dive: () => diveDown(), _use: () => startBloom(), _drop: (d) => collectDrop(d), _busy: v => { busy = v; }, _overlay: () => overlay };
 })();

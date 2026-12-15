@@ -1,9 +1,10 @@
 // the daily rhythm and the isaac / brotato feel of the descent.
 //
 // learning load (so day 2 never brings a pile of cards):
-//   new cards    at most GM_NEW_DAY a day (every source: runs, packs, the shop, "learn now"). a little every
+//   new cards    GM_NEW_DAY a day to start with, then 1 to 18 depending on how many answers are right (GM_PACE;
+//                every source: runs, packs, the shop, "learn now"). a little every
 //                day beats a lot once (the spacing effect works across days, cramming does not)
-//   reviews      when GM_DUE_PAUSE cards or more are due, new cards wait: first what you are about to forget
+//   reviews      when gmDuePause() cards or more are due, new cards wait: first what you are about to forget
 //   the pack     cards you already knew come back from the pack at most GM_BACK_DAY a day
 // consistency:
 //   the streak   a day counts with GM_DAY_GOAL answers. every 7 days a 🧊 freeze (at most 2): a missed day
@@ -13,7 +14,7 @@
 //   between floors   isaac's screen between floors: the way down, where you are, what waits
 //   guardians        a VS screen before an elite or a boss
 //   the build        brotato's stat sheet and isaac's item list: what your run is made of
-const GM_NEW_DAY = 6, GM_DUE_PAUSE = 25, GM_BACK_DAY = 3, GM_DAY_GOAL = 12;
+const GM_NEW_DAY = 10, GM_BACK_DAY = 3, GM_DAY_GOAL = 12;
 const gmDayNow = () => Math.floor((gmNow() - new Date(gmNow()).getTimezoneOffset() * 60000) / GM_DAY);
 function gmDayRec() {
   const C = gmState(), d = gmDayNow();
@@ -29,19 +30,36 @@ function gmDayRec() {
   return C.today;
 }
 // how many new cards may still start today, and why not
-// the daily cap grows with a good day: +1 for every 25 right answers today while 90% or more are right,
-// up to GM_NEW_DAY_TOP. a long, clean session earns more new cards; the learning steps (at most 6 at once)
-// and the due pause still keep half learned cards from piling up
-const GM_NEW_DAY_TOP = 15;
+// the pace follows your answers: the more you get right, the more new cards a day, and the other way round.
+// GM_PACE: share of right answers among the last GM_FORM_N → new cards a day, straight lines in between.
+// the day's own counter (q, ok) cannot tell: it leaves out right answers on cards that were not due yet,
+// but counts every miss. so every answer goes into its own short log (C.form: 1 right, 0.5 with a hint, 0 wrong)
+const GM_FORM_N = 60, GM_FORM_MIN = 20;
+const GM_PACE = [[0.6, 1], [0.7, 3], [0.8, 6], [0.85, 8], [0.9, 11], [0.95, 15], [1, 18]];
+function gmFormLog(v) { const C = gmState(); C.form = (C.form || []).concat(v).slice(-GM_FORM_N); }
+// the share of right answers, or null while there are too few to tell
+function gmFormRate() { const F = gmState().form || []; return F.length < GM_FORM_MIN ? null : F.reduce((a, b) => a + b, 0) / F.length; }
 function gmDayMax() {
-  const T = gmDayRec(), q = T.q || 0, ok = (T.ok || 0) - (T.helped || 0);
-  const extra = q >= 20 && ok / q >= 0.9 ? Math.floor(ok / 25) : 0;
-  return Math.min(GM_NEW_DAY_TOP, GM_NEW_DAY + extra);
+  const r = gmFormRate();
+  if (r == null) return GM_NEW_DAY;
+  if (r <= GM_PACE[0][0]) return GM_PACE[0][1];
+  const i = GM_PACE.findIndex(p => r <= p[0]), [r0, n0] = GM_PACE[i - 1], [r1, n1] = GM_PACE[i];
+  return Math.round(n0 + (n1 - n0) * (r - r0) / (r1 - r0));
+}
+// the other limits move along, or they would hold a good pace back (and let a bad one pile up)
+const gmBetween = (lo, v, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+const gmLearnMax = () => gmBetween(3, gmDayMax() * 0.6, 10);                // in their learning steps at once
+const gmShakyMax = () => gmBetween(16, 24 + (gmDayMax() - 6) * 3, 60);      // not settled yet
+const gmDuePause = () => gmBetween(18, 25 + (gmDayMax() - 6) * 2.5, 50);    // due cards that make new ones wait
+function gmPaceWhy() {
+  const r = gmFormRate();
+  return r == null ? gmDayMax() + ' new cards a day to start with; your answers set the pace from here' :
+    Math.round(r * 100) + '% of your last answers were right: ' + gmDayMax() + ' new card' + (gmDayMax() === 1 ? '' : 's') + ' a day';
 }
 function gmDayStartLeft() { return Math.max(0, gmDayMax() - gmDayRec().newN); }
 function gmDayBlock() {
   const due = typeof gmDueCount === 'function' ? gmDueCount() : 0;
-  if (due >= GM_DUE_PAUSE) return { k: 'due', due };
+  if (due >= gmDuePause()) return { k: 'due', due };
   if (gmDayStartLeft() <= 0) return { k: 'day' };
   return null;
 }
@@ -70,8 +88,8 @@ function gmNewByDeck(days) {
 const gmDayBackLeft = () => Math.max(0, GM_BACK_DAY - gmDayRec().back);
 function gmDayWhy(b) {
   if (!b) return '';
-  if (b.k === 'due') return '📚 ' + b.due + ' cards are due: first those, then new ones (new cards wait under ' + GM_DUE_PAUSE + ' due)';
-  return '🌙 that was today\'s ' + gmDayMax() + ' new cards. more tomorrow: a little every day sticks, a lot at once does not';
+  if (b.k === 'due') return '📚 ' + b.due + ' cards are due: first those, then new ones (new cards wait under ' + gmDuePause() + ' due)';
+  return '🌙 that was today\'s ' + gmDayMax() + ' new cards (' + gmPaceWhy() + '). the more you get right, the more come';
 }
 
 /* ------------------------------------------------------------------ the streak */
@@ -109,7 +127,7 @@ function gmDayEl(noStreak) {
   const f = (ico, big, small, cls, tip) => { const x = el('div', 'day-k' + (cls ? ' ' + cls : '')); x.appendChild(el('span', 'i', ico)); x.appendChild(el('b', '', big)); x.appendChild(el('small', '', small)); if (tip) x.title = tip; box.appendChild(x); };
   if (!noStreak) f('🔥', st.n + (st.n === 1 ? ' day' : ' days'), st.done ? 'today done' : Math.max(0, GM_DAY_GOAL - T.q) + ' answers to keep it', st.done ? 'ok' : 'todo', 'a day counts with ' + GM_DAY_GOAL + ' answers. every 7 days in a row: a 🧊 freeze, which saves the streak on a day you miss');
   if (st.freeze && !noStreak) f('🧊', '×' + st.freeze, 'freeze', '', 'a missed day uses one, and the streak lives on');
-  f('📚', String(due), due ? 'due now' : 'nothing due', due >= GM_DUE_PAUSE ? 'warn' : '', 'cards you are about to forget: they come first in every run');
+  f('📚', String(due), due ? 'due now' : 'nothing due', due >= gmDuePause() ? 'warn' : '', 'cards you are about to forget: they come first in every run');
   f('✨', T.newN + '/' + gmDayMax(), 'new today', b ? 'warn' : '', b ? gmDayWhy(b) : gmCadence());
   const lc = typeof gmLrnCounts === 'function' ? gmLrnCounts() : null;
   if (lc && (lc.learning || lc.sleep)) f('🎓', lc.learning + ' · ' + lc.sleep, 'learning · check tomorrow', '', 'learning: new cards in their 3 steps. check tomorrow: learned, waiting for the test after a night');
@@ -217,7 +235,7 @@ function gmBuildEl() {
 function gmTrophyOffer(R) {
   if (!R || R.trophyDone) return null;
   R.trophyDone = true;
-  if (typeof gmShaky === 'function' && gmShaky() >= GM_SHAKY_MAX) return null;
+  if (typeof gmShaky === 'function' && gmShaky() >= gmShakyMax()) return null;
   const b = gmDayBlock();
   if (b && b.k === 'due') return null;
   if (!gmNewRoom()) return null;
@@ -260,7 +278,7 @@ function gmTrophyAfter(c, right) {
 // after every descent, once: flip a coin. heads: a pack with at least one new card. tails: nothing.
 // only while a new card is allowed (free slots, not too much due)
 function gmFlipCan() {
-  if (typeof gmShaky === 'function' && gmShaky() >= GM_SHAKY_MAX) return 'your slots for new cards are full: learn the ones in progress first';
+  if (typeof gmShaky === 'function' && gmShaky() >= gmShakyMax()) return 'your slots for new cards are full: learn the ones in progress first';
   const b = gmDayBlock();
   if (b && b.k === 'due') return b.due + ' cards are due: first those';
   if (!gmNewRoom()) return 'finish pending cards or wait for a free learning slot';

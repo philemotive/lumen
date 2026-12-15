@@ -74,7 +74,7 @@ function showView(v) {
   if (v === 'subject') renderSubject(SUBJ);
   if (v === 'lean') renderLean();
   if (v === 'levels') { if (typeof gmLastScreen !== 'undefined') gmLastScreen = null; renderLevels(); }
-  if (v !== 'levels' && typeof grooveStop === 'function') grooveStop();
+  Belle.follow(v);   // the background music: on while you type, the levels start their own
   if (v !== 'levels') document.body.classList.remove('gm-fs');
   if (v === 'ocean') Tide.enter();
   if (v === 'lumen') Lumen.enter();

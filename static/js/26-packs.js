@@ -529,7 +529,7 @@ function gmTrainPending(read) {
   duelNext(GM.D, spec);
   gmScreen = 'play';
   if (view !== 'levels') showView('levels');
-  grooveStart();
+  grooveStart(null, false, null, true);
   grooveSet(1);
   renderLevels();
 }
@@ -705,18 +705,18 @@ document.addEventListener('pointermove', e => {
 });
 
 /* ------------------------------------------------------------------ the gate for new cards */
-// learning needs room: no more than GM_SHAKY_MAX cards in progress at once (not settled yet, or still
+// learning needs room: no more than gmShakyMax() cards in progress at once (not settled yet, or still
 // waiting to be trained). a new card only comes when one of them settles (Lv 2, seal open: the same rule
 // as the sections). like the new-cards-per-day limit of spaced repetition apps: new cards are the
 // scarce thing, repetition of what you have is the plenty
-// two limits: at most GM_LEARN_MAX in their learning steps (or waiting to be trained) at the same time. cards that
-// are through their steps and only wait for the check after a night do not block the next one (up to GM_SHAKY_MAX
-// unsettled in all). so a day can bring six cards, but never a pile of half learned ones
-const GM_SHAKY_MAX = 24, GM_LEARN_MAX = 6, GM_NEW_PER_LEVEL = 2;
+// two limits: at most gmLearnMax() in their learning steps (or waiting to be trained) at the same time. cards that
+// are through their steps and only wait for the check after a night do not block the next one (up to gmShakyMax()
+// unsettled in all; both follow your pace, 43-flow.js). so a day can bring many cards, but never a pile of half learned ones
+const GM_NEW_PER_LEVEL = 2;
 function gmLearningNow(C) { C = C || gmState(); const no = C.noask || {}; return C.pending.length + C.intro.filter(id => !no[id] && gmCard(id) && ((C.mem && C.mem[id] && C.mem[id].lrn) || (!(C.mem && C.mem[id]) && !(C.cards[id] && C.cards[id][3])))).length; }
 function gmShaky(C) { C = C || gmState(); const no = C.noask || {}; return C.intro.filter(id => !no[id]).map(gmCard).filter(c => c && !gmCardFix(c)).length + C.pending.length; }
 // room for new cards: free slots of the gate, and today's limit (43-flow.js: a few a day, and none while many are due)
-const gmNewRoom = () => Math.max(0, Math.min(GM_SHAKY_MAX - gmShaky(), GM_LEARN_MAX - gmLearningNow(), typeof gmDayRoom === 'function' ? gmDayRoom() : 99));
+const gmNewRoom = () => Math.max(0, Math.min(gmShakyMax() - gmShaky(), gmLearnMax() - gmLearningNow(), typeof gmDayRoom === 'function' ? gmDayRoom() : 99));
 // a card that comes back from the vault keeps what you knew; it is due right away
 function gmFromVault(id) {
   const C = gmState(), v = C.vault && C.vault[id];
@@ -762,7 +762,7 @@ function gmGateEl() {
   const slots = el('span', 'gate-slots');
   for (let i = 0; i < gmDayMax(); i++) slots.appendChild(el('i', i < gmDayRec().newN ? 'busy' : ''));
   box.appendChild(slots);
-  box.appendChild(el('span', 'gate-t', room ? '🌱 room for ' + room + ' new card' + (room > 1 ? 's' : '') + ' now · ' + gmDayRec().newN + ' of ' + gmDayMax() + ' started today · ' + gmLearningNow() + ' in their learning steps' : dayB ? gmDayWhy(dayB) : (gmShaky() >= GM_SHAKY_MAX ? '🔒 ' + shaky + ' cards still have to settle (right once more after a night)' : '🔒 ' + gmLearningNow() + ' cards are in their learning steps: finish one (3 right answers) and the next new card comes')));
+  box.appendChild(el('span', 'gate-t', room ? '🌱 room for ' + room + ' new card' + (room > 1 ? 's' : '') + ' now · ' + gmDayRec().newN + ' of ' + gmDayMax() + ' started today · ' + gmLearningNow() + ' in their learning steps' : dayB ? gmDayWhy(dayB) : (gmShaky() >= gmShakyMax() ? '🔒 ' + shaky + ' cards still have to settle (right once more after a night)' : '🔒 ' + gmLearningNow() + ' cards are in their learning steps: finish one (3 right answers) and the next new card comes')));
   box.appendChild(el('small', '', gmCadence()));
   const H = C.halved;
   if (H && !H.undone && H.ids && H.ids.length) {

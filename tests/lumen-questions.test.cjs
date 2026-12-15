@@ -104,7 +104,7 @@ test('No card repeats inside a lap, and the bag refills only when empty', () => 
   assert.ok(run.bag.asked.length <= 2);
 });
 
-test('Tiers run from low star to high, with about one pick in five from the next tier up', () => {
+test('Tiers run from low star to high, with about one pick in three from the tiers above', () => {
   const { g, run, foe, ids } = setup(60, 0);
   next(g, foe);
   const stars = run.bag.stars;
@@ -191,4 +191,36 @@ test('"I know this" keeps a clean card out of this dive and the next, then it co
   run.lastClean = null;
   g.Lumen._know();
   assert.deepEqual(Object.keys(L.skip), [target]);
+});
+
+// Variety across dives: the bag goes on where the last dive stopped.
+const newDive = run => { delete run.bag; run.picks = 0; run.recent = []; run.revenge = []; };
+test('Short dives do not start over: every card gets its turn before one comes back', () => {
+  const { g, run, foe, ids } = setup(60, 0);
+  const seen = [];
+  for (let dive = 0; dive < 4; dive++) { newDive(run); for (let i = 0; i < 15; i++) seen.push(next(g, foe)); }
+  assert.equal(new Set(seen).size, ids.length);
+});
+
+test('A small subject that has run out leaves the room instead of repeating its cards', () => {
+  const g = fixture(), by = d => g.cards.filter(c => c.deck === d).map(c => c.id);
+  const ids = [...by('git').slice(0, 20), ...by('net').slice(0, 2)], run = g.resume(ids);
+  for (const id of ids) { g.C.cards[id] = [3, 1, 3, 4]; g.C.mem[id] = { s: 20, t: Date.UTC(2026, 8, 1, 12), n: 5, l: 0 }; }
+  delete run.bag; delete g.Lumen._L().deal;
+  const seen = [];
+  let foe;
+  for (let i = 0; i < ids.length; i++) {
+    if (i % 4 === 0) foe = { answers: [], studied: {}, subjects: [] };
+    const c = g.Lumen._next(foe);
+    foe.answers.push(c.deck);
+    seen.push(c.id);
+  }
+  assert.equal(new Set(seen).size, ids.length);
+});
+
+test('Every wording of a card comes once before one returns', () => {
+  const { g, ids } = setup(30, 0);
+  const c = ids.map(g.gmCard).find(x => g.Lumen.asksOf(g.gmDiveCard(x)).length >= 4), n = g.Lumen.asksOf(g.gmDiveCard(c)).length;
+  const got = Array.from({ length: n }, () => { const i = g.Lumen._pickAsk(g.gmDiveCard(c)); (g.Lumen._L().asked ||= {})[c.id] = i; return i; });
+  assert.equal(new Set(got).size, n);
 });

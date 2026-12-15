@@ -786,6 +786,7 @@ const Tide = (() => {
       const C = gmState();
       C.qn = (C.qn || 0) + 1;
       gmDayAnswer(correct);
+      if (typeof gmFormLog === 'function') gmFormLog(correct ? 1 : 0);
       return;
     }
     gmPaceLog(c, {}, correct, false);

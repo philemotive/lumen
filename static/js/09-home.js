@@ -78,6 +78,11 @@ function renderHome() {
   const rest = list.filter(x => !focus.includes(x));
   const top = focus[0] || list[0];
   const min = sessionMin(), plan = buildPlan(min, list);
+  // the green recap: today's once the session is done, before that the focus of the last one
+  const recap = recapEl();
+  if (recap) body.appendChild(recap);
+  const stats = dayStatsEl();   // the numbers: only once the session is done
+  if (stats) body.appendChild(stats);
   if (testDay()) body.appendChild(testDayBar());
   const at = activeTasksEl(CMD_DECKS);
   if (at) body.appendChild(at);
