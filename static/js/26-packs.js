@@ -529,7 +529,7 @@ function gmTrainPending(read) {
   duelNext(GM.D, spec);
   gmScreen = 'play';
   if (view !== 'levels') showView('levels');
-  grooveStart(null, false, null, true);
+  grooveStart();
   grooveSet(1);
   renderLevels();
 }

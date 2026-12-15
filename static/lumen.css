@@ -61,8 +61,7 @@ body.in-lumen #mission-bar {
   scrollbar-width: thin;
   scrollbar-color: #77c7d266 transparent;
 }
-#view-lumen[data-mode='lobby'] .lm-ui,
-#view-lumen[data-mode='over'] .lm-ui {
+#view-lumen[data-mode='lobby'] .lm-ui {
   background: linear-gradient(90deg, #010b1be0, #011529a0 34%, #03133010 70%), linear-gradient(0deg, #020a19e6, transparent 30%);
 }
 .lm-ui :is(button, .lm-card, .lm-deck, .lm-log, .lm-mapwrap, kbd) {

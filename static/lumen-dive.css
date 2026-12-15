@@ -1128,3 +1128,39 @@
 @media (prefers-reduced-motion: reduce) {
   .lm-map .lm-room:not(.v).can { animation: none; }
 }
+
+/* ---------- the subject sign over every question ---------- */
+.lm-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  align-self: center;
+  margin: 0 0 4px;
+  padding: 8px 22px 8px 14px;
+  border-radius: 14px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--ink) 34%, #04121f), color-mix(in srgb, var(--ink) 13%, #04121f));
+  border: 1.5px solid color-mix(in srgb, var(--ink) 70%, transparent);
+  box-shadow: 0 6px 22px #00060dcc, 0 0 34px -10px var(--ink);
+  text-align: left;
+  text-shadow: none;
+}
+.lm-sign svg { width: 38px; height: 38px; flex: none; fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.lm-sign svg .full { fill: var(--ink); stroke: none; }
+.lm-sign span { display: grid; gap: 1px; }
+.lm-sign b { font: 800 25px/1.05 var(--display, inherit); letter-spacing: -.01em; color: #fff; }
+.lm-sign small { font: 600 13px/1.25 var(--sans, inherit); color: color-mix(in srgb, var(--ink) 55%, #fff); letter-spacing: .01em; }
+.lm-card .lm-sign { align-self: flex-start; margin: 10px 0 6px; }
+@media (max-height: 760px), (max-width: 900px) {
+  .lm-sign { padding: 5px 14px 5px 10px; gap: 10px; }
+  .lm-sign svg { width: 26px; height: 26px; }
+  .lm-sign b { font-size: 18px; }
+  .lm-sign small { font-size: 11.5px; }
+}
+/* a question with a text or code block: the sign gets flat and the words smaller, so the whole block is visible */
+@media (min-width: 901px) { .lm-fightpage .lm-q:has(.lm-snippet) { max-height: calc(54vh - 74px); } }
+.lm-fightpage .lm-q:has(.lm-snippet) .lm-sign { padding: 4px 16px 4px 10px; gap: 10px; margin: 0; }
+.lm-fightpage .lm-q:has(.lm-snippet) .lm-sign svg { width: 26px; height: 26px; }
+.lm-fightpage .lm-q:has(.lm-snippet) .lm-sign span { display: flex; align-items: baseline; gap: 10px; }
+.lm-fightpage .lm-q:has(.lm-snippet) .lm-sign b { font-size: 21px; }
+.lm-fightpage .lm-q:has(.lm-snippet) h2 { font-size: clamp(16px, 1.45vw, 22px); }
+.lm-fightpage .lm-q:has(.lm-snippet) .lm-snippet { font-size: clamp(13px, 1.1vw, 16px); line-height: 1.38; padding-block: 8px; flex: none; }

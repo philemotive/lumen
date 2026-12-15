@@ -1,0 +1,58 @@
+/* Before sleep: no blue, little light, nothing that moves. The morning check is the same sheet, a bit brighter. */
+.lm-s-night { background: #060302f5; backdrop-filter: none; opacity: 1; transition: none; }
+.lm-s-night .lm-card {
+  --ice: #e9b27c;
+  --foam: #f0d9bf;
+  --foam2: #bfa58c;
+  --gold: #f0b26a;
+  width: min(760px, 94vw);
+  color: var(--foam);
+  background: linear-gradient(180deg, #1b100a, #120a06);
+  border-color: #e9b27c2e;
+  box-shadow: none;
+  animation: none;
+}
+.lm-s-night.morning { background: #0b0705e0; }
+.lm-s-night .lm-micro { color: var(--ice); }
+.lm-s-night .lm-sign { filter: sepia(.75) saturate(.7) brightness(.85); box-shadow: none; }
+.lm-s-night .lm-ev-q { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lm-s-night .lm-ev-q h2 { font-size: clamp(21px, 2.1vw, 28px); color: var(--foam); }
+.lm-s-night .lm-ev-q .lm-scene { margin: 0; font-size: 17px; color: var(--foam2); }
+.lm-s-night .lm-snippet { color: var(--foam); background: #00000055; border-color: #e9b27c2e; }
+.lm-s-night .lm-name { color: var(--gold); background: #e9b27c14; border-color: #e9b27c33; text-shadow: none; }
+.lm-s-night .lm-ev-pips i { width: 100%; max-width: 40px; height: 4px; background: #f0d9bf1f; }
+.lm-s-night .lm-ev-pips i.done { background: #b9824f; }
+.lm-s-night .lm-ev-pips i.now { background: #f0d9bf80; }
+.lm-s-night .lm-ev-typed {
+  min-height: 48px;
+  padding: 10px 14px;
+  font: 600 20px/1.4 var(--mono);
+  color: var(--foam);
+  background: #00000055;
+  border: 1px solid #e9b27c33;
+  border-radius: 10px;
+}
+.lm-s-night .lm-ev-typed.ok { border-color: #c9c07a; color: #e2dba0; }
+.lm-s-night .lm-ev-typed.bad { border-color: #c0714f; }
+.lm-s-night .lm-ev-typed .caret { animation: none; background: var(--ice); }
+.lm-s-night p { margin: 0; line-height: 1.5; }
+.lm-s-night h2, .lm-s-night h2 .lm-name { font-style: normal; }
+.lm-s-night .lm-quiz-info, .lm-night-why { color: #bfa58c; font-size: 14.5px; }
+.lm-night-answer { font-size: 16px; }
+.lm-night-answer code { font: 650 20px/1.4 var(--mono); color: #f0b26a; }
+.lm-s-night .lm-btn { align-self: flex-start; }
+.lm-s-night .lm-ghost { color: var(--foam2); border-color: #e9b27c2e; background: transparent; }
+.lm-s-night .lm-primary { color: #2a1509; background: #d99a63; box-shadow: none; }
+.lm-night-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px 26px; }
+.lm-night-list div { display: grid; align-content: start; gap: 2px; padding-left: 11px; border-left: 2px solid #c0714f; }
+.lm-night-list div.ok { border-color: #b9ae66; }
+.lm-night-list code { font: 600 15px/1.35 var(--mono); color: #f0b26a; }
+.lm-night-list span { font-size: 13.5px; color: #bfa58c; }
+/* lights out: an almost black screen that can stay open */
+.lm-s-night.off { background: #020101; }
+.lm-s-night.off .lm-card { width: auto; align-items: center; background: none; border: 0; opacity: .5; }
+.lm-s-night.off .lm-btn { align-self: center; }
+.lm-s-night.off .lm-ico { width: 42px; height: 42px; color: #b9824f; }
+/* the buttons on the start page: in the evening and after a night they ask for you */
+.lm-intro .lm-night-btn.now { background: #e9b27c1f; box-shadow: inset 0 0 0 1px #e9b27c66; }
+.lm-intro .lm-night-btn .lm-ico { color: #f0b26a; }

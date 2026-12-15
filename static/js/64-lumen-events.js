@@ -29,9 +29,9 @@ const LumenEvents = (() => {
   const DEPTH = { castaway: [1, 0.6], trial: [2, 0.55], vault: [3, 0.5], altar: [3, 0.45], rapids: [4, 0.35] };
   const MAX_PER_FLOOR = 3;
   const CURSES = {
-    gloom: ['Gloom', 'The lantern costs 1 more light', 'floor'],
-    teeth: ['Sharp teeth', 'Creatures bite 1 harder', 'floor'],
-    frail: ['Frail lamp', '−3 max light for the rest of the dive', 'dive'],
+    gloom: ['Gloom', 'The lantern costs 1 more pearl', 'floor'],
+    teeth: ['Sharp teeth', 'A wrong answer also costs 3 pearls', 'floor'],
+    frail: ['Frail lamp', 'One heart less for the rest of the dive', 'dive'],
   };
   const TRIAL_N = 5;
   const types = () => Object.keys(ROOMS);
@@ -103,6 +103,7 @@ const LumenEvents = (() => {
       const ok = !!typed.trim() && h.correct(c, typed);
       const inTime = Date.now() - T.t0 <= trialLimit(want, R.floor);
       R.stats.cards++;
+      h.met?.(c, ok);
       h.grade(c, ok, false, false);
       if (ok) {
         R.stats.clean++;
@@ -137,7 +138,7 @@ const LumenEvents = (() => {
         h.save();
         return { won: true, relic, key };
       }
-      const lost = (2 + Math.floor(R.floor / 5)) * (R.hard ? 2 : 1);
+      const lost = R.hearts ? 1 : (2 + Math.floor(R.floor / 5)) * (R.hard ? 2 : 1);
       const dead = T.ids.length ? h.hurt(lost) : false;
       h.save();
       return { won: false, lost: T.ids.length ? lost : 0, dead };
@@ -149,7 +150,7 @@ const LumenEvents = (() => {
       const pairs = [];
       const floorCurse = Math.random() < 0.5 ? 'gloom' : 'teeth';
       pairs.push({ curse: floorCurse, relic: h.rollRelic('epic') });
-      pairs.push({ curse: R.max > 8 ? 'frail' : floorCurse === 'gloom' ? 'teeth' : 'gloom', pearls: 12 + 2 * R.floor });
+      pairs.push({ curse: R.max > (R.hearts ? 3 : 8) ? 'frail' : floorCurse === 'gloom' ? 'teeth' : 'gloom', pearls: 12 + 2 * R.floor });
       r.deal = pairs;
       h.save();
       return pairs;
@@ -160,7 +161,7 @@ const LumenEvents = (() => {
       r.d = true;
       const [, , span] = CURSES[d.curse];
       if (d.curse === 'frail') {
-        R.max = Math.max(4, R.max - 3);
+        R.max = R.hearts ? R.max - 1 : Math.max(4, R.max - 3);
         R.light = Math.min(R.light, R.max);
       }
       R.curses = (R.curses || []).concat({ k: d.curse, to: span === 'dive' ? null : R.floor + 1 });
@@ -216,7 +217,7 @@ const LumenEvents = (() => {
       return true;
     }
 
-    const rapidsCost = (R) => (3 + Math.floor(R.floor / 4)) * (R.hard ? 2 : 1);
+    const rapidsCost = (R) => R.hearts ? 1 : (3 + Math.floor(R.floor / 4)) * (R.hard ? 2 : 1);
     function rapidsRide(r) {
       const R = h.run(), cost = rapidsCost(R);
       if (r.d || R.light <= cost) return false;
@@ -268,10 +269,10 @@ const LumenEvents = (() => {
       let res;
       if (o.right) {
         const p = h.pearls(3 + Math.floor(R.floor / 2));
-        const l = h.heal(2);
+        const l = h.heal(2, 0.15);
         res = { right: true, pearls: p, light: l };
       } else {
-        const lost = Math.min(Math.max(0, R.light - 1), R.hard ? 3 : 2);
+        const lost = Math.min(Math.max(0, R.light - 1), R.hearts ? 1 : R.hard ? 3 : 2);
         R.light -= lost;
         R.revenge = (R.revenge || []).filter((x) => x.id !== D.id).concat({ id: D.id, at: (R.picks || 0) + 2 });
         res = { right: false, lost, want: D.opts.find((x) => x.right)?.t };
@@ -329,9 +330,9 @@ const LumenEvents = (() => {
       }
       if (!T.started) {
         h.sheet('ev ev-trial', (card, close) => {
-          const lost = (2 + Math.floor(R.floor / 5)) * (R.hard ? 2 : 1);
+          const lost = R.hearts ? 1 : (2 + Math.floor(R.floor / 5)) * (R.hard ? 2 : 1);
           card.append(head('trial'), el('h2', '', 'The trial of sand'),
-            el('p', '', T.ids.length + ' recalls, typed from memory, each before its sand runs out. ' + T.need + ' in time wins a relic. Fewer costs ' + lost + ' light. Every answer is graded like a fight.'));
+            el('p', '', T.ids.length + ' recalls, typed from memory, each before its sand runs out. ' + T.need + ' in time wins a relic. Fewer costs ' + lost + (R.hearts ? ' heart' : ' light') + '. Every answer is graded like a fight.'));
           const list = el('div', 'lm-choices');
           list.append(btn('Turn the hourglass', () => { T.started = true; h.save(); showTrial(r); }, 'lm-choice', 'hourglass', '1'),
             btn('Not now', close, 'lm-choice', 'back', '2'));
@@ -353,6 +354,7 @@ const LumenEvents = (() => {
         pips.append(el('b', '', T.ok + ' in time  ·  need ' + T.need));
         card.append(pips);
         const box = el('div', 'lm-ev-q');
+        box.append(h.signEl(c));
         h.questionEl(box, c);
         card.append(box);
         const bar = el('div', 'lm-ev-bar');
@@ -469,12 +471,12 @@ const LumenEvents = (() => {
         if (res.won) {
           card.append(el('h2', '', 'The sand bows to you'), el('p', '', 'A relic rises from the hourglass.' + (res.key ? ' And a key: a vault on this floor can open.' : '')));
           card.append(h.relicEl(res.relic));
-        } else card.append(el('h2', '', 'The sand ran out'), el('p', '', res.lost ? 'The hourglass drinks ' + res.lost + ' light. Your misses come back as echoes.' : 'Nothing was left to ask.'));
+        } else card.append(el('h2', '', 'The sand ran out'), el('p', '', res.lost ? 'The hourglass drinks ' + res.lost + (h.run()?.hearts ? ' heart' : ' light') + '. Your misses come back as echoes.' : 'Nothing was left to ask.'));
         card.append(btn('Back to the map', close, 'lm-ghost', null, 'Esc'));
         if (h.overlay()) h.overlay().enter = close;
       });
       if (res.won) h.ring('#ffe39a');
-      else if (res.lost) h.flashText('Trial lost  ·  −' + res.lost + ' light', 'bad');
+      else if (res.lost) h.flashText('Trial lost  ·  −' + res.lost + (h.run()?.hearts ? ' heart' : ' light'), 'bad');
     }
 
     function openAltar(r) {
@@ -565,11 +567,11 @@ const LumenEvents = (() => {
             if (!res) return;
             if (res.right) {
               h.sfx('coin');
-              h.flashText('The diver surfaces  ·  +' + res.pearls + ' pearls' + (res.light ? ', +' + res.light + ' light' : ''), 'gold');
+              h.flashText('The diver surfaces  ·  +' + res.pearls + ' pearls' + (res.light ? ', +' + res.light + (h.run()?.hearts ? ' heart' : ' light') : ''), 'gold');
             } else {
               b.classList.add('wrong');
               h.sfx('miss');
-              h.flashText('Wrong fix  ·  −' + res.lost + ' light  ·  it comes back in a fight', 'bad');
+              h.flashText('Wrong fix  ·  −' + res.lost + (h.run()?.hearts ? ' heart' : ' light') + '  ·  it comes back in a fight', 'bad');
             }
             h.later(() => { if (h.overlay()?.ov.contains(list)) close(); }, res.right ? 900 : 1900);
           }, 'lm-choice lm-ev-cmd', null, String(i + 1));

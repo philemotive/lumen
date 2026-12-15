@@ -227,40 +227,40 @@ test('A recall check resumes between attempts and gives no grades or changes to 
   assert.equal(h.LumenCoach.summary(resumed.coach).recovered, 1);
   assert.equal(S.training.checked['n:i'], 7);
   assert.equal(S.training.draft, undefined);
-  assert.equal(S.run.map.shortcut, true);
+  assert.equal(S.training.shield, true);
   assert.equal(S.run.sonar, 1);
   assert.equal(h.LumenTraining.finish(S, resumed, 7), undefined);
   assert.equal(schedule(h), before);
   assert.equal(S.run.stats.recovered, undefined);
 });
 
-test('A multi-step mission banks one optional guardian shortcut, and preserves the full fight', () => {
+test('A multi-step mission banks one shield for the next dive, and the guardian stays sealed', () => {
   const g = fixture(), { C, LumenTraining: training } = g;
   const cards = g.gmNextNew(6).map(g.gmDiveCard);
   const job = training.plan(cards, C, 33, g.gmReady).routes.find(job => job.id === 'terminals');
   const S = C.lumen ||= {};
   const solve = mark => training.finish(S, { job, history: [mark, 'clean'] }, 33);
   assert.equal(solve('helped').won, false);
-  assert.equal(solve('miss').shortcut, false);
+  assert.equal(solve('miss').shield, false);
   assert.equal(S.training.banked, undefined);
-  assert.equal(solve('clean').shortcut, true);
+  assert.equal(solve('clean').shield, true);
   assert.equal(solve('clean').earned, false);
   assert.equal(S.training.banked, 1);
   assert.equal(C.intro.length, 0);
   g.press('Enter');
   const R = g.state().run;
   assert.equal(R.sonar, 1);
-  assert.equal(R.map.shortcut, true);
-  assert.equal(S.training.shortcut, undefined);
-  const start = R.map.at;
-  g.press('g');
-  assert.equal(R.map.at, start);
-  assert.equal(R.map.rooms[R.map.cur].t, 'boss');
-  assert.equal(R.stats.rooms, 0);
-  g.press('Enter');
+  assert.equal(R.cover, 1);
+  assert.equal(S.training.shield, undefined);
+  // every diver first: the guardian's room stays shut until then
+  const boss = Object.entries(R.map.rooms).find(([, r]) => r.t === 'boss');
+  for (const r of Object.values(R.map.rooms)) r.v = true;
+  boss[1].v = false;
+  g.Lumen._go(boss[0]);
+  assert.equal(R.foe, null);
+  for (const r of Object.values(R.map.rooms)) if (r.t === 'fight') r.d = true;
+  g.Lumen._go(boss[0]);
   assert.equal(R.foe.boss, true);
-  assert.equal(R.foe.answers.length, 0);
-  assert.equal(g.gmDayRec().q, 0);
 });
 
 test('A lantern with no additional clue costs no light or recall credit', () => {
@@ -459,10 +459,89 @@ test('Lethal mistakes stay lethal on reload, and the pearl payout is banked only
   const h = g.reload();
   h.press('Enter');
   h.advance(2000);
-  assert.equal(h.state().mode, 'over');
+  assert.equal(h.state().mode, 'lobby');
   assert.equal(h.state().run, null);
   assert.equal(h.C.lumen.bank, 7);
   assert.equal(h.C.lumen.hist.length, 1);
+});
+
+test('Lumen time is counted apart from the time of the whole app', () => {
+  const ticks = [], noop = () => {};
+  const C = { statsV: 1, recordV: 1, tlog: { total: 100000, days: { 7: 60000 } } };
+  const ctx = vm.createContext({ setInterval: f => ticks.push(f), addEventListener: noop, document: { hidden: false }, DB: { hero: {} },
+    gmState: () => C, gmDayNow: () => 7, gmSave: noop, view: 'today' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'js/45-time.js'), 'utf8'), ctx);
+  vm.runInContext('gmLastInput = Date.now()', ctx);
+  ticks[0]();
+  assert.equal(vm.runInContext('gmLumenTime().total', ctx), 0);
+  ctx.view = 'lumen';
+  ticks[0]();
+  assert.deepEqual([C.tlog.total, C.tlog.days[7], C.tlog.lumen.total, C.tlog.lumen.days[7]], [110000, 70000, 5000, 5000]);
+  vm.runInContext('gmLastInput = Date.now() - 61000', ctx);   // away
+  ticks[0]();
+  assert.equal(C.tlog.lumen.total, 5000);
+});
+
+test('A win offers three subjects, and the pack of the chosen one has at least one new card even on a full day', () => {
+  const g = fixture(), run = g.resume(['l:pwd', 'l:ls', 'l:ls -la']);
+  g.gmDayRec().newN = 99;
+  run.goal = [];
+  g.Lumen._win();
+  const S = g.C.lumen, decks = g.Lumen._gift();
+  assert.equal(S.gift.n, 1);
+  assert.equal(decks.length, 3);
+  assert.deepEqual([...g.Lumen._gift()], [...decks]);   // asking again does not change the offer
+  const had = [...g.C.intro], deck = decks[1];
+  g.Lumen._gift(g.decks.find(d => !decks.includes(d)));   // not on offer
+  assert.equal(S.gift.n, 1);
+  g.Lumen._gift(deck);
+  const D = S.packs[0], fresh = D.pack.filter(id => !had.includes(id));
+  assert.equal(S.gift.n, 0);
+  assert.equal(fresh.length, 1, 'the day is full: one new card, not more');
+  assert.equal(g.gmCard(fresh[0]).deck, deck);
+  assert.ok(D.pack.every(id => g.gmCard(id).deck === deck));
+  assert.ok(g.C.intro.includes(fresh[0]));
+  g.Lumen._gift(deck);
+  assert.equal(S.packs.length, 1);   // once per win
+});
+
+test('Old records are cleared once, and learning, pearls and the hardcore unlock stay', () => {
+  const g = fixture(), run = g.resume(['l:pwd']), S = g.C.lumen, mem = JSON.stringify(g.C.mem);
+  Object.assign(S, { records: undefined, best: 1752, bestFloor: 11, hardBest: 5, wins: 2, hist: [{ at: 1, depth: 1752, floor: 11 }],
+    scores: [{ points: 8815, old: true }], bounties: { n: 15, best: { pilot: 8815 } }, bank: 508, sxp: { git: 638 } });
+  const L = g.Lumen._L();
+  assert.deepEqual([L.best, L.bestFloor, L.hardBest, L.wins, L.hist.length, L.scores.length], [0, 0, undefined, undefined, 0, 0]);
+  assert.deepEqual([L.bounties.n, Object.keys(L.bounties.best).length, L.bank, L.sxp.git, L.hardFree], [15, 0, 508, 638, true]);
+  assert.equal(L.run, run);
+  assert.equal(JSON.stringify(g.C.mem), mem);
+  L.best = 40;
+  assert.equal(g.Lumen._L().best, 40);   // only once
+});
+
+test('The highscores count each card of a dive once, and a missed card never as one without a mistake', () => {
+  const g = fixture(), run = g.resume(['l:pwd', 'l:ls']);
+  g.C.lumen.scores = [{ at: 1, points: 0, cards: 9, clean: 9, floor: 2 }];
+  run.light = 1;
+  run.met = { 'l:ls': 1, 'l:pwd': 1 };   // both were right before, now one is missed
+  const id = g.state().Q.c.id;
+  g.type('zz');
+  g.press('Enter');
+  const h = g.reload();
+  h.press('Enter');
+  for (let i = 0; i < 80 && !h.C.lumen.log; i++) h.advance(50);
+  assert.equal(h.state().mode, 'lobby');
+  assert.equal(run.met[id], 0);
+  const { scores, log } = h.C.lumen;
+  assert.equal(scores.length, 2);
+  assert.deepEqual([scores[1].cards, scores[1].clean, scores[1].floor], [2, 1, 1]);
+  assert.equal(log.place, 2);
+  // back on the start page: Enter right after the last answer does not start the next dive, a moment later it does
+  h.press('Enter');
+  assert.equal(h.state().run, null);
+  h.advance(1600);
+  h.press('Enter');
+  h.advance(50);
+  assert.ok(h.state().run);
 });
 
 test('A held Enter cannot reveal an answer and a correction is never a second grade', () => {
@@ -619,7 +698,7 @@ test('Hardcore: a wrong answer on a known card ends the dive, honest misses and 
     g.press('Enter');
     assert.equal(g.state().Q.phase, 'wrong', 'no retry after a fatal miss');
     g.advance(3300);
-    assert.equal(g.state().mode, 'over');
+    assert.equal(g.state().mode, 'lobby');
     assert.equal(g.C.lumen.log.fatal.id, 'l:pwd');
     assert.equal(g.C.lumen.haunt[0], 'l:pwd');
   }
@@ -630,7 +709,7 @@ test('Hardcore: a wrong answer on a known card ends the dive, honest misses and 
     g.press('Enter');
     const h = g.reload();
     h.press('Enter');
-    assert.equal(h.state().mode, 'over');
+    assert.equal(h.state().mode, 'lobby');
   }
   // "I don't know" (Enter twice) costs two light, never the dive.
   {

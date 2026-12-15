@@ -118,7 +118,7 @@ test('every room of a real floor can be walked to, and every thing in a chamber 
         for (const id of all) if (LW.roomAt(W, id % W.w, Math.floor(id / W.w)) === key) inside++;
         assert.ok(inside > 0, 'room ' + key + ' (' + r.t + ') can be walked to on floor ' + f);
         if (r.t !== 'kelp') {
-          assert.equal(LW.tile(W, c.cx, c.cy), LW.FEATURE, 'its thing stands in the middle');
+          if (c.t !== 'calm') assert.equal(LW.tile(W, c.cx, c.cy), LW.FEATURE, 'its thing stands in the middle');
           assert.ok(['u', 'd', 'l', 'r'].some(d => {
             const [x, y] = LW.ahead(c.cx, c.cy, d);
             return all.has(y * W.w + x);
@@ -336,4 +336,30 @@ test('time of day: bright at noon, a warm tint at dusk, dark blue at night, smoo
   assert.ok(LW.tint(2)[2] > LW.tint(2)[0] && LW.tint(2)[3] > 0.1);
   assert.ok(Math.abs(LW.tint(23.99)[3] - LW.tint(0)[3]) < 0.01);
   assert.deepEqual(['night', 'dawn', 'day', 'dusk'], [2, 6, 12, 18].map(LW.partOfDay));
+});
+
+test('the dive: the guardian is sealed until it opens, and treasure stands beside the way in quiet rooms', () => {
+  for (let i = 0; i < 40; i++) {
+    const g = fixture(), f = 1 + i % 6, R = { floor: f, relics: [], stats: { miss: [] }, echoes: [] };
+    const M = g.Lumen._genMap(R), W = LW.build(M, 500 + i, f);
+    W.props = LW.genProps(W, M, f, { known: true, trainers: false, loot: 3, seal: true });
+    const boss = Object.keys(M.rooms).find(k => M.rooms[k].t === 'boss'), loot = W.props.filter(p => p.k === 'loot');
+    assert.equal(loot.length, 3);
+    for (const p of loot) assert.equal(M.rooms[p.room].t, 'calm');
+    const flood = () => {
+      const s = LW.spawn(W, M), seen = new Set([s.px + ',' + s.py]), q = [[s.px, s.py]], rooms = new Set();
+      while (q.length) {
+        const [x, y] = q.pop();
+        rooms.add(LW.roomAt(W, x, y));
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (LW.walkable(W, x + dx, y + dy) && !seen.has((x + dx) + ',' + (y + dy))) { seen.add((x + dx) + ',' + (y + dy)); q.push([x + dx, y + dy]); }
+      }
+      // a room counts when you stand in its chamber, not only in its passage
+      return [...Object.keys(W.rooms)].filter(k => { const c = W.rooms[k]; for (const s of seen) { const [x, y] = s.split(',').map(Number); if (x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1) return true; } return false; });
+    };
+    const shut = flood();
+    assert.ok(!shut.includes(boss), 'sealed');
+    for (const k of Object.keys(W.rooms)) if (M.rooms[k].t === 'fight') assert.ok(shut.includes(k), 'every diver can be reached');
+    for (const p of W.props) if (p.seal) p.open = true;
+    assert.ok(flood().includes(boss), 'open');
+  }
 });

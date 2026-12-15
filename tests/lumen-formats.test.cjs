@@ -109,16 +109,15 @@ test('Every card generates a valid question in each format it is eligible for', 
   assert.ok(counts.fix > 250 && counts.gap > 250 && counts.out > 200, JSON.stringify(counts));
 });
 
-test('Output to command shows no part of the answer and counts as a recall', () => {
+test('An output-only question saved by an older version resumes as a plain recall', () => {
   const g = fixture();
   const c = g.cards.find(x => F.eligible(x).includes('out') && x.deck === 'nvim');
   const f = F.make('out', c);
   assert.ok(f.b && f.a);
   const run = g.resume(c.id, { id: c.id, phase: 'ask', shown: g.time(), f });
   const { Q } = g.state();
-  assert.equal(Q.fmt.k, 'out');
+  assert.notEqual(Q.fmt?.k, 'out');
   assert.ok(!F.cue(Q));
-  assert.ok(Q.clues[0].toLowerCase().startsWith(c.desc.slice(0, 10).toLowerCase()));
   g.type(Q.text);
   g.press('Enter');
   assert.equal(Q.phase, 'done');
@@ -142,7 +141,7 @@ test('A speed round chains damage on clean answers in time and breaks when too s
   assert.equal(run.foe.speed, null);
 });
 
-test('Every question is from memory: fix it and fill the gap never appear, output and plain still do', () => {
+test('Every question says what it wants: fix it, fill the gap and output-only never appear', () => {
   const g = fixture();
   const c = g.cards.find(x => F.eligible(x).length === 3);
   const run = g.resume(c.id, { id: c.id, fresh: true });
@@ -153,8 +152,8 @@ test('Every question is from memory: fix it and fill the gap never appear, outpu
     seen.push(run.fmtLast);
     assert.ok(!g.LumenFormats.cue(Q), Q.fmt?.k);
   }
-  assert.ok(!seen.includes('fix') && !seen.includes('gap'), seen.join(','));
-  for (const k of ['out', 'plain']) assert.ok(seen.includes(k), k + ' ' + seen.join(','));
+  for (const k of ['fix', 'gap', 'out']) assert.ok(!seen.includes(k), k + ' ' + seen.join(','));
+  assert.ok(seen.includes('plain'), seen.join(','));
 });
 
 test('A fix it or fill the gap question saved by an older version resumes as a plain recall', () => {

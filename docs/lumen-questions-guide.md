@@ -2,7 +2,7 @@
 
 Today every card has one fixed question, its `task`. Players learn "this sentence → this answer"
 instead of the idea. Each card now gets **exactly 4 new questions** with the same answer, each from
-a different angle (see 2.). After a miss the game shows "The card: <task>", and the lantern hint
+a different situation (see 2.). After a miss the game shows "The card: <task>", and the lantern hint
 shows the task too, so a question may be harder or more indirect than the task, but it must be fair.
 
 Card data (keys, answer, alt, task, use, code) is in the deck JSON. The player always types the
@@ -60,41 +60,27 @@ Write for a beginner who reads English at B1 level and has never worked in an of
     number. Names with a dot or slash stay plain (app.log, src/utils, 1.1.1.1). Names that look like
     normal words go in double quotes: the session "work", the branch "feature", the folder "demo".
 
-## 2. The four angles
+## 2. The four questions
 
-Each card gets one question per angle. Kinds: angles A and B are usually `t`, C and D are `p`/`c`.
-Result: 1–2 `t` and 2–3 `p`/`c` (checker: ≥ 1 `t`, ≥ 2 `p`/`c`).
+Every card has one direct question and three real situations. All four lead to the same one answer.
 
-| Angle | Kind | It asks | Example (linux `kill -9 4242`) |
+| # | Kind | It asks | Example (git `git branch -D feature`) |
 |---|---|---|---|
-| A. Model | `t` | what the answer does or why, in other words (source: `use`) | "Which command ends process 4242 at once, with no chance to save its work?" |
-| B. Contrast | `t` or `p` | the nearest sibling does X; what does Y? | "Plain kill only asks process 4242 to stop. Which command forces it to stop?" |
-| C. Symptom | `p`/`c` | what you see → what you type | s: "Process 4242 hangs. A normal kill did nothing." q: "Stop it for sure. Type the command." |
-| D. Goal | `p`/`c` | what you need now, in another place than C | s: "A test server, process 4242, holds port 3000 and ignores every request to quit." q: "End it now. Type the command." |
+| 1 | `t` | what the command does, as a direct question | "Which command deletes the branch "feature" even if it was never merged?" |
+| 2-4 | `p` (nvim and C also `c`) | a real moment, then a clear task | s: "The branch "feature" was never merged. You are sure that you do not want this work." q: "Delete the branch by force, without the merge check." |
 
-### Theory (`t`): understanding, not the sentence again
-
-- Ask about the **effect** (what changes on screen, in the file, in the repo) or the **reason**
-  (when is this the right tool). Not the name, not history, not trivia.
-- **Contrast** is the strongest theory question. Pick the sibling card a player confuses this
-  one with (`dd`/`D`, `kill`/`kill -9`, `git stash`/`git stash -u`, `dig`/`dig +short`), state what
-  the sibling does, then ask for the difference. Naming the sibling's command is fine.
-- The question must be answerable from understanding the card (task + use), in one step.
-  No trick, no second card needed.
-- Do not reword the `task` by swapping one word. If it matches the task by shape, rewrite.
-
-### Practice (`p`, `c`): a real moment
-
-- Pattern: **where you are → what happened → what you need now**. `s` = place + what happened;
-  `q` = the ask. Every fact the answer needs is in `s`, `q` or `code`.
-- **Symptom (C)** starts from what you see: an output, a message, a wrong result. The player must
-  diagnose. Do not name the goal in the card's words. **Goal (D)** says what you want, in the
-  player's words. C and D use different places and reasons.
-- Everyday places: a home project, a course, a small website, a Raspberry Pi, weak wifi, a log file
-  that grew too big, a typo. No outside knowledge ("after the Jenkins job failed").
-- Give a **reason** that points to the flag or key: "A normal kill did nothing" points to `-9`.
-- `c`: show a small screen, output or snippet (≤ 6 lines), then ask. nvim: mark the cursor with `|`
-  and say so. Real tool output often prints the fix (git hints, "did you mean"): cut those lines.
+- **Name the deciding fact.** Merged or not merged, staged or not staged, keep or delete, this file or
+  all files, local or on the server. Without this fact two commands would be right, so the question is wrong.
+- **Never only an output.** linux, git, tmux and net questions do not show a screen or an error to guess
+  from. Say in words what happened and what you want. nvim may show text with the cursor `|`, C shows code.
+- **No clues by comparison.** Do not name the sibling command ("plain kill only asks, which one forces?").
+  That gives the answer away. Describe what should happen.
+- `s` = where you are and what you have. `q` = one clear task ("Delete the folder with everything inside.").
+  The task must make sense alone: never only "Type the command."
+- Use a different everyday reason in each question: a home project, a course, a small website, a full
+  disk, weak wifi. No outside knowledge.
+- C: when the card's own answer cannot be asked cleanly, give the question its own answer with a third
+  argument: `p('…', '…', { a: 'double *low, *high;', alt: ['…'] })`.
 
 ## 3. Exactly one answer
 
@@ -168,15 +154,15 @@ and operators leak (`0`, `1`, `int`, `a`, `<`): on an `int` card write the snipp
    — goal angle, names "demo".
 2. linux `ls -la` — `p('A tutorial says your project has a hidden file .env, but you cannot see it.', 'List all files here, hidden ones too, with owner, size and date.')`
    — symptom; "hidden" + "details" pins `-la`.
-3. linux `kill -9 4242` — `t('Plain kill only asks process 4242 to stop. Which command forces it to stop at once?')`
-   — contrast with the sibling.
+3. linux `kill -9 4242` — `p('The process 4242 does not react to a normal stop signal.', 'End it by force.')`
+   — "by force" decides it.
 4. nvim `dd` — `c('one\ntw|o\nthree', 'Normal mode. The cursor | is on the middle line. Which keys delete the whole line?')`
    — mode, cursor, scope rule out `D`.
 5. nvim `D` — `p('Normal mode. Your cursor is just before an old comment at the end of a line.', 'With one key, delete from the cursor to the end of the line.')`
 6. tmux `<C-b>d` — `p('Inside tmux on a server, a long backup is running. You want to log out.', 'Which keys leave the session and keep the backup running?')`
    — no "detach", reason given.
-7. net `dig +short example.org` — `t('A full DNS lookup prints a long report. Which command prints only the IP addresses of example.org?')`
-8. git `git stash -u` — `t('Plain stash leaves new, never-added files behind. Which command stashes your changes and takes those files along?')`
+7. net `dig +short example.org` — `p('You only need the IP address of example.org, no other text.', 'Ask with dig in the short form.')`
+8. git `git stash -u` — `p('Your unfinished work has changed files and also brand-new files that git does not track.', 'Put all of it away for later, the new files too.')`
 9. C `printf("hello\n");` (answer `6`) — `c('int n = printf("%d\\n", 12345);', 'The write succeeds. What number is stored in n?')`
    — new snippet, same rule (printf returns the characters written).
 10. C `break;` (answer `5`) — `c('int n = 0;\nswitch (2) { case 2: n += 2; case 3: n += 3; }', 'There is no break. What is n after the switch?')`
@@ -192,6 +178,8 @@ and operators leak (`0`, `1`, `int`, `a`, `<`): on an `int` card write the snipp
    — office jargon, slang, and only the key term as cue.
 
 ## Discussion
+
+This is the history of the first version. Where it speaks about contrast or symptom questions, section 2 replaces it.
 
 ### Reviewer A
 

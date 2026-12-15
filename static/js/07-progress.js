@@ -221,7 +221,7 @@ function renderSettings() {
     box.appendChild(ctl);
   };
   seg('caret', CARETS, document.body.dataset.caret, id => useUnlock({ kind: 'caret', id }));
-  seg('sound', [['on', 'on'], ['off', 'off']], lsGet('sound', 'on'), id => { lsSet('sound', id); if (id === 'on') sfx('coin'); else grooveStop(); if (view === 'test' || view === 'result') Belle.follow(view); });
+  seg('sound', [['on', 'on'], ['off', 'off']], lsGet('sound', 'on'), id => { lsSet('sound', id); if (id === 'on') sfx('coin'); Belle.refresh(); });
   seg('background music', [['chill', 'chill'], ['classic', 'classic'], ['off', 'off']], Belle.current(), id => Belle.choose(id));
   if (Belle.current() === 'chill') seg('music volume', [['quiet', 'quiet'], ['normal', 'normal'], ['loud', 'loud']], Belle.volume(), id => Belle.setVolume(id));
   seg('keyboard layout in the stats', [['qwerty', 'qwerty'], ['qwertz', 'qwertz']], lsGet('layout', 'qwerty'), id => { lsSet('layout', id); if (view === 'stats') renderStats(); });

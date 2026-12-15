@@ -78,7 +78,7 @@ function fixture(hero = {}, seed = 7) {
 }
 
 
-// Question order (docs/question-order.md): the bag, star tiers, retries, learning steps, the overdue lane.
+// Question order (docs/question-order.md): the bag, star tiers, retries, learning steps.
 function setup(n = 40, learning = 6) {
   const g = fixture(), pool = g.cards.filter(c => c.deck !== 'concepts').slice(0, n), ids = pool.map(c => c.id);
   const run = g.resume(ids);
@@ -104,20 +104,18 @@ test('No card repeats inside a lap, and the bag refills only when empty', () => 
   assert.ok(run.bag.asked.length <= 2);
 });
 
-test('Tiers run from low star to high, with about one pick in three from the tiers above', () => {
-  const { g, run, foe, ids } = setup(60, 0);
-  next(g, foe);
-  const stars = run.bag.stars;
-  let up = 0, n = 0;
-  for (let i = 0; i < 40; i++) {
-    const left = ids.filter(x => !run.bag.asked.includes(x));
-    const low = Math.min(...left.map(x => stars[x]));
-    const id = next(g, foe);
-    assert.ok(stars[id] >= low, 'picked below the lowest tier');
-    if (stars[id] > low) up++;
-    n++;
+test('As long as one-star cards are left only those come, in random order, then two stars, and so on', () => {
+  const orders = [];
+  for (let k = 0; k < 2; k++) {
+    const { g, run, foe, ids } = setup(60, 0);
+    for (let i = 0; i < k * 7; i++) g.Lumen._pickAsk(g.gmDiveCard(g.gmCard(ids[0])));   // another point of the dice
+    const order = ids.map(() => next(g, foe)), stars = order.map(id => run.bag.stars[id]);
+    assert.equal(new Set(order).size, ids.length);
+    assert.ok(new Set(stars).size >= 3);
+    assert.deepEqual(stars, stars.slice().sort((a, b) => a - b));
+    orders.push(order.join());
   }
-  assert.ok(up >= 4 && up <= 14, 'up picks ' + up + ' of ' + n);
+  assert.notEqual(orders[0], orders[1]);
 });
 
 test('A miss returns within 4-5 picks, again about 10 later, and at most twice', () => {
@@ -149,16 +147,6 @@ test('A learning step may bypass the bag, 1 in 10 picks and 2 per card', () => {
   }
   assert.ok(steps <= 6 + 2, 'repeats ' + steps);
   for (const n of Object.values(repeats)) assert.ok(n <= 2, 'a card repeated ' + n);
-});
-
-test('The overdue lane jumps the tier but is capped per room', () => {
-  const { g, foe, ids } = setup(40, 0);
-  const late = ids.slice(-5);
-  for (const id of late) g.C.mem[id] = { s: 2, t: Date.UTC(2026, 7, 20), n: 5, l: 0 };
-  const got = [];
-  for (let i = 0; i < 12; i++) got.push(next(g, foe));
-  assert.ok(got.some(id => late.includes(id)));
-  assert.equal(foe.overdueN, 2);   // the lane fired, then stopped at 2 per room
 });
 
 test('An old run without a bag still works and survives a reload', () => {

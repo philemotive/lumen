@@ -75,7 +75,7 @@ const LumenBounties = (() => {
   }
   const title = b => DEFS[b.id]?.[0](b) || b.id;
   const rewardOf = (b, zone) => b.reward === 'pearls' ? 3 + 2 * zone : b.reward === 'light' ? 2 : 1;
-  const rewardText = (b, zone) => b.reward === 'relic' ? 'an adaptation' : b.reward === 'light' ? '+' + rewardOf(b, zone) + ' light' : '+' + rewardOf(b, zone) + ' pearls';
+  const rewardText = (b, zone) => b.reward === 'relic' ? 'an adaptation' : b.reward === 'light' ? 'a chance for a heart' : '+' + rewardOf(b, zone) + ' pearls';
 
   // One gameplay event. Returns the bounties completed by it, already paid.
   function note(R, ev, d = {}, h = {}) {

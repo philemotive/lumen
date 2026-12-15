@@ -1319,8 +1319,7 @@ function gmStart() {
   if (!C.tut[base] && base !== 'pack') g.tut = base;
   g.flow = 0;
   g.snd = gmLevelSound(spec.L);
-  GR.piece = Belle.another(GR.piece);
-  grooveStart(g.snd.style, spec.boss, g.snd.mod, true);
+  grooveStart(g.snd.style, spec.boss, g.snd.mod);
   grooveSet(1);
   gmStartSound();
   gmScreen = 'play';

@@ -438,8 +438,7 @@ function gmRunFight(kind) {
   if (view !== 'levels') showView('levels');
   GM.snd = gmLevelSound(7000 + f * 37 + (R.seed % 50));
   if (GM.strat && typeof GR_STYLES !== 'undefined' && GR_STYLES[GM.strat.style]) GM.snd.style = GM.strat.style;
-  GR.piece = Belle.another(GR.piece);
-  grooveStart(GM.snd.style, boss, GM.snd.mod, true);
+  grooveStart(GM.snd.style, boss, GM.snd.mod);
   grooveSet(1);
   GM.roomKind = kind;
   gmStartSound();

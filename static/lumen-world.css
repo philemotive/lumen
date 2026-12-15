@@ -265,3 +265,21 @@
 .lm-dex { grid-template-columns: repeat(4, 1fr); max-height: 54vh; overflow: auto; padding-right: 4px; }
 .lm-tidelog-plan { font: 600 10px/1.8 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .12em; color: #6f8fa2; min-width: 66px; }
 .lm-tidelog-row { grid-template-columns: 70px repeat(auto-fill, minmax(88px, 1fr)); font-size: 11px; }
+
+/* ---- the walking map fills the whole screen; the instruments float above it ---- */
+.lm-world { position: static; width: min(1320px, 100%); pointer-events: none; }
+.lm-world-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: auto;
+}
+.lm-world-stage::after { background: linear-gradient(180deg, #010d1bcc, transparent 22%, transparent 84%, #010d1bb8); }
+.lm-world-head, .lm-world-foot { position: relative; z-index: 2; text-shadow: 0 1px 6px #000c; }
+.lm-world-head :is(button, .lm-world-room), .lm-world-foot :is(button, a) { pointer-events: auto; }
+.lm-world-foot { margin-top: auto; }
+.lm-world .lm-wdlg { left: max(7%, calc(50% - 560px)); right: max(7%, calc(50% - 560px)); bottom: 64px; }

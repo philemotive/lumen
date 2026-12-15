@@ -62,7 +62,11 @@ const LumenWorld = (() => {
           for (let x = c.x0; x <= c.x1; x++) if (hash(seed, x, y, 3) > 0.1) set(x, y, KELP);
         continue;
       }
-      if (c.t !== 'treasure') set(c.cx, c.cy, FEATURE);   // the treasure room's middle is a pedestal you walk onto
+      if (c.t === 'calm') {
+        // quiet water: nothing in the middle, a little coral garden beside the way
+        for (const [x, y] of [[c.cx - 2, c.cy - 1], [c.cx + 2, c.cy + 1], [c.cx + 2, c.cy - 1], [c.cx - 2, c.cy + 1]])
+          if (x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 && hash(seed, x, y, 24) < 0.6) set(x, y, CORAL);
+      } else if (c.t !== 'treasure') set(c.cx, c.cy, FEATURE);   // the treasure room's middle is a pedestal you walk onto
       // the corners grow coral or crumble into the rock: never on the way anywhere
       if (c.x1 - c.x0 >= 6 && c.y1 - c.y0 >= 4)
         corners.forEach(([x, y], i) => {
@@ -73,7 +77,7 @@ const LumenWorld = (() => {
     }
     // deeper floors grow kelp between places: patches in chambers, tufts across passages
     const patches = Math.max(0, Math.min(6, floor - 1));
-    const hosts = Object.values(rooms).filter(c => c.t !== 'kelp' && c.t !== 'start' && c.t !== 'boss')
+    const hosts = Object.values(rooms).filter(c => c.t !== 'kelp' && c.t !== 'start' && c.t !== 'boss' && c.t !== 'calm')
       .sort((a, b) => hash(seed, a.cx, a.cy, 20) - hash(seed, b.cx, b.cy, 20));
     for (const c of hosts.slice(0, patches)) {
       const left = hash(seed, c.cx, c.cy, 21) < 0.5, top = hash(seed, c.cx, c.cy, 22) < 0.5;
@@ -89,7 +93,7 @@ const LumenWorld = (() => {
 
   const tile = (W, x, y) => (x >= 0 && y >= 0 && x < W.w && y < W.h ? W.t[y * W.w + x] : ROCK);
   // props (signs, the clinic, trainers, gate boulders) stand on tiles and block them; pickups do not
-  const solid = p => p.k === 'sign' || p.k === 'clinic' || p.k === 'npc' || (p.k === 'gate' && !p.open);
+  const solid = p => p.k === 'sign' || p.k === 'clinic' || p.k === 'npc' || (p.k === 'loot' && !p.gone) || (p.k === 'gate' && !p.open);
   const propAt = (W, x, y) => (W.props || []).find(p => p.x === x && p.y === y && !(p.k === 'item' && p.got) && !p.gone && !(p.k === 'gate' && p.open)) || null;
   const walkable = (W, x, y) => WALK.has(tile(W, x, y)) && !(W.props || []).some(p => p.x === x && p.y === y && solid(p));
   const blockOf = (x, y) => mk(Math.floor(x / BW), Math.floor(y / BH));
@@ -177,7 +181,7 @@ const LumenWorld = (() => {
     if (start) add('sign', start, take(start, true, 41), { n: 0 });
     if (floor >= 2 && plain[0]) add('sign', plain[0], take(plain[0], true, 42), { n: 1 });
     if (start && floor >= 2 && floor % 3 === 2) add('clinic', start, take(start, true, 43));
-    if (floor >= 2) {
+    if (floor >= 2 && o.trainers !== false) {   // the dive has its five divers in the rooms already
       const foe = new Set(['fight', 'echo', 'shoal']);
       const t = plain.filter(c => c.y1 - c.y0 >= 4).sort((a, b) => foe.has(a.t) - foe.has(b.t))[0];
       const xy = t && take(t, true, 44);
@@ -188,10 +192,27 @@ const LumenWorld = (() => {
       const r = hash(W.seed, c.cx, c.cy, 46);
       add('item', c, take(c, false, 47), { kind: r < 0.5 ? 'shell' : r < 0.75 ? 'net' : 'potion', got: false });
     }
+    // treasure in the quiet rooms: a chest, an old jar, a giant clam. each one holds a question (65-lumen.js)
+    if (o.loot) {
+      const kinds = ['chest', 'urn', 'clam'], first = Math.floor(hash(W.seed, floor, 9, 61) * 3);
+      let left = o.loot;
+      for (const c of order.filter(c => c.t === 'calm')) {
+        const xy = left > 0 && (take(c, true, 60) || take(c, false, 61));   // never on the way through the room
+        if (xy) add('loot', c, xy, { kind: kinds[(first + left--) % 3] });
+      }
+    }
+    // the way to the guardian is shut until every diver is beaten
+    if (o.seal) {
+      const b = cs.find(c => c.t === 'boss');
+      if (b) for (let y = Math.max(0, b.y0 - 1); y <= b.y1 + 1; y++) for (let x = b.x0 - 1; x <= b.x1 + 1; x++) {
+        const inside = x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+        if (!inside && WALK.has(tile(W, x, y))) add('gate', b, [x, y], { gate: b.key, seal: true, open: false });
+      }
+    }
     if (o.known && floor >= 2 && hash(W.seed, floor, 3, 50) < 0.8) {
       const live = Object.entries(map.rooms).filter(([, r]) => !r.hidden);
       const nb = (r) => live.filter(([, q]) => Math.abs(q.x - r.x) + Math.abs(q.y - r.y) === 1);
-      const leaves = live.filter(([k, r]) => r.t !== 'boss' && r.t !== 'start' && !r.v && !r.d && nb(r).length === 1 && W.rooms[k])
+      const leaves = live.filter(([k, r]) => r.t !== 'boss' && r.t !== 'start' && r.t !== 'fight' && !r.v && !r.d && nb(r).length === 1 && W.rooms[k])
         .sort((a, b) => hash(W.seed, a[1].x, a[1].y, 51) - hash(W.seed, b[1].x, b[1].y, 51));
       for (const [k, r] of leaves) {
         const pk = mk(nb(r)[0][1].x, nb(r)[0][1].y), lc = W.rooms[k], pc = W.rooms[pk];
@@ -287,7 +308,7 @@ const LumenWorld = (() => {
     return true;
   }
   const PROP_OF = { start: 'rope', shop: 'hermit', wreck: 'wreck', pocket: 'pocket', discover: 'discover', secret: 'discover' };
-  const PROP_K = { sign: 'sign', gate: 'gate', clinic: 'clinic', item: 'chest' };
+  const PROP_K = { sign: 'sign', gate: 'gate', clinic: 'clinic' };
   // a prop of the atlas, standing on a tile (they may be taller than the tile)
   function atlasProp(ctx, name, x, y, T) {
     const f = BS.prop(name);
@@ -933,7 +954,116 @@ const LumenWorld = (() => {
       } else glyph(ctx, v.dropOf?.(p.kind) || v.icon('pearl'), cx, y + T * 0.55 + bob, T * 0.4, col, 1.6, rgba(col, 0.3));
     }
   }
+  // the gate to the guardian while divers are left: heavy bars with a warm light behind them
+  function bars(ctx, cx, cy, T, t, still) {
+    const top = cy - T * 0.42, bot = cy + T * 0.42, k = still ? 0.7 : 0.6 + 0.4 * Math.sin(t * 1.6);
+    ctx.save();
+    const g = ctx.createLinearGradient(0, top, 0, bot);
+    g.addColorStop(0, 'rgba(255,190,90,.06)');
+    g.addColorStop(1, 'rgba(255,170,70,' + (0.34 * k).toFixed(3) + ')');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - T * 0.46, top, T * 0.92, bot - top);
+    ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      const x = cx + i * T * 0.18;
+      for (const [w, col, dx] of [[0.1, '#120c08', 0.012], [0.075, '#6d5233', 0], [0.022, '#e9c07a', -0.016]]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = T * w;
+        ctx.beginPath();
+        ctx.moveTo(x + T * dx, top);
+        ctx.lineTo(x + T * dx, bot);
+        ctx.stroke();
+      }
+    }
+    for (const y of [cy - T * 0.16, cy + T * 0.16]) {
+      for (const [w, col, dy] of [[0.1, '#120c08', 0.014], [0.07, '#7a5c39', 0], [0.02, '#f0cc8c', -0.016]]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = T * w;
+        ctx.beginPath();
+        ctx.moveTo(cx - T * 0.44, y + T * dy);
+        ctx.lineTo(cx + T * 0.44, y + T * dy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  // a small gold sparkle: there is something in it
+  function glint(ctx, cx, cy, T, t, still) {
+    const k = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 3 + cx * 0.05), g = ctx.createRadialGradient(cx, cy + T * 0.25, 0, cx, cy + T * 0.25, T * 0.95);
+    g.addColorStop(0, 'rgba(255,211,110,' + (0.22 + 0.16 * k).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,211,110,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - T, cy - T * 0.75, T * 2, T * 2);
+    ctx.strokeStyle = 'rgba(255,240,200,' + (0.35 + 0.6 * k).toFixed(3) + ')';
+    ctx.lineWidth = T * 0.03;
+    const r = T * (0.07 + 0.07 * k), x = cx + T * 0.24, y = cy + T * 0.02;
+    ctx.beginPath();
+    ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+    ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the jar and the clam (and the chest, until its picture has loaded)
+  function lootArt(ctx, kind, x, y, T, t, still) {
+    const cx = x + T / 2, cy = y + T * 0.5;
+    shadow(ctx, cx, y + T * 0.86, T * 0.36, 0.35);
+    if (kind === 'urn') {
+      const g = ctx.createLinearGradient(cx - T * 0.3, 0, cx + T * 0.3, 0);
+      g.addColorStop(0, '#6d3d2a'); g.addColorStop(0.35, '#d08a5c'); g.addColorStop(1, '#5a2f22');
+      ctx.strokeStyle = '#8a5138';
+      ctx.lineWidth = T * 0.06;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * T * 0.2, cy - T * 0.16, T * 0.1, T * 0.15, 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(cx - T * 0.11, cy - T * 0.4);
+      ctx.bezierCurveTo(cx - T * 0.08, cy - T * 0.2, cx - T * 0.36, cy - T * 0.16, cx - T * 0.29, cy + T * 0.08);
+      ctx.bezierCurveTo(cx - T * 0.24, cy + T * 0.26, cx - T * 0.12, cy + T * 0.3, cx - T * 0.1, cy + T * 0.38);
+      ctx.lineTo(cx + T * 0.1, cy + T * 0.38);
+      ctx.bezierCurveTo(cx + T * 0.12, cy + T * 0.3, cx + T * 0.24, cy + T * 0.26, cx + T * 0.29, cy + T * 0.08);
+      ctx.bezierCurveTo(cx + T * 0.36, cy - T * 0.16, cx + T * 0.08, cy - T * 0.2, cx + T * 0.11, cy - T * 0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e0a070';
+      ctx.beginPath(); ctx.ellipse(cx, cy - T * 0.4, T * 0.14, T * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2a1510';
+      ctx.beginPath(); ctx.ellipse(cx, cy - T * 0.4, T * 0.09, T * 0.025, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,28,18,.75)';
+      ctx.lineWidth = T * 0.025;
+      for (const yy of [-0.06, 0.02]) { ctx.beginPath(); ctx.ellipse(cx, cy + yy * T, T * 0.3, T * 0.06, 0, 0.15, Math.PI - 0.15); ctx.stroke(); }
+    } else if (kind === 'clam') {
+      const fan = (dir, col, rim) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(cx - T * 0.4, cy + T * 0.12);
+        for (let i = 0; i < 5; i++) ctx.quadraticCurveTo(cx - T * 0.4 + T * 0.16 * (i + 0.5), cy + T * 0.12 + dir * T * (0.3 + 0.16 * Math.sin(Math.PI * (i + 0.5) / 5)), cx - T * 0.4 + T * 0.16 * (i + 1), cy + T * 0.12 + (i === 4 ? 0 : dir * T * (0.12 + 0.16 * Math.sin(Math.PI * (i + 1) / 5))));
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = T * 0.02;
+        ctx.stroke();
+      };
+      fan(-1, '#8f6bb0', '#d9bff0');
+      ctx.fillStyle = '#3a1f46';
+      ctx.beginPath(); ctx.ellipse(cx, cy + T * 0.1, T * 0.34, T * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+      const p = ctx.createRadialGradient(cx - T * 0.04, cy + T * 0.01, 0, cx, cy + T * 0.06, T * 0.12);
+      p.addColorStop(0, '#fff'); p.addColorStop(1, '#b9c9e6');
+      ctx.fillStyle = p;
+      ctx.beginPath(); ctx.arc(cx, cy + T * 0.05, T * 0.11, 0, Math.PI * 2); ctx.fill();
+      fan(0.55, '#a985c9', '#e6d2f7');
+    } else {
+      ctx.fillStyle = '#7a4f2c';
+      ctx.fillRect(cx - T * 0.34, cy - T * 0.02, T * 0.68, T * 0.34);
+      ctx.fillStyle = '#99683b';
+      ctx.beginPath(); ctx.roundRect(cx - T * 0.36, cy - T * 0.28, T * 0.72, T * 0.28, T * 0.12); ctx.fill();
+      ctx.fillStyle = '#ffd36e';
+      ctx.fillRect(cx - T * 0.06, cy - T * 0.07, T * 0.12, T * 0.16);
+    }
+    glint(ctx, cx, y + T * 0.2, T, t, still);
+  }
   function propArt(ctx, p, x, y, T, t, still, v) {
+    if (p.k === 'loot') return lootArt(ctx, p.kind, x, y, T, t, still);
     const bob = still ? 0 : Math.sin(t * 2.2 + p.x) * T * 0.04;
     if (p.k === 'sign') {
       shadow(ctx, x + T / 2, y + T * 0.9, T * 0.3, 0.3);
@@ -1023,6 +1153,103 @@ const LumenWorld = (() => {
     }
   }
 
+  /* ---------------------------------------------------------------- colour and fog */
+  // the colour of the water: cool turquoise above, deep blue below, warm where the lamp falls, and the light of the
+  // surface wandering over the sand. v.hue turns it a little from zone to zone
+  function grade(ctx, v, lx, ly, camx, camy) {
+    const { cw, ch, T, t, still } = v, hue = (v.hue || 0) * 0.5, R = (v.sight || 8) * T;
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    const sea = ctx.createLinearGradient(0, 0, 0, ch);
+    sea.addColorStop(0, 'hsla(' + (172 + hue) + ',70%,64%,.55)');
+    sea.addColorStop(1, 'hsla(' + (218 + hue) + ',70%,58%,.5)');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.globalCompositeOperation = 'soft-light';
+    const lamp = ctx.createRadialGradient(lx, ly, 0, lx, ly, R);
+    lamp.addColorStop(0, 'rgba(255,214,140,1)');
+    lamp.addColorStop(0.45, 'rgba(255,190,120,.62)');
+    lamp.addColorStop(1, 'rgba(255,200,150,0)');
+    ctx.fillStyle = lamp;
+    ctx.fillRect(lx - R, ly - R, R * 2, R * 2);
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, R * 0.8);
+    glow.addColorStop(0, 'rgba(150,104,52,.34)');
+    glow.addColorStop(0.5, 'rgba(120,84,48,.15)');
+    glow.addColorStop(1, 'rgba(90,70,50,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(lx - R, ly - R, R * 2, R * 2);
+    for (let i = 0; i < 16; i++) {
+      // each patch belongs to a place in the world and drifts around it
+      const gx = ((i * 5.37 * T - camx) % (cw + T * 4) + cw + T * 4) % (cw + T * 4) - T * 2, gy = ((i * 3.71 * T - camy) % (ch + T * 4) + ch + T * 4) % (ch + T * 4) - T * 2;
+      const d = Math.hypot(gx - lx, gy - ly);
+      if (d > R) continue;
+      const k = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.9 + i * 1.7), r = T * (0.9 + 0.5 * k);
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+      g.addColorStop(0, 'hsla(' + (176 + hue) + ',80%,70%,' + (0.1 * k * (1 - d / R)).toFixed(3) + ')');
+      g.addColorStop(1, 'hsla(' + (176 + hue) + ',80%,70%,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
+    }
+    ctx.restore();
+  }
+  // the further away, the softer: the finished picture is laid over itself from smaller and smaller copies, each one
+  // starting further out, so it melts away from the diver without an edge. then the distance sinks into the blue.
+  // [size of the copy, its blur, where it begins and where it is full, in sights from the diver]
+  const SOFT = [[1 / 3, 1.4, 0.5, 0.95], [1 / 6, 2.1, 0.85, 1.35], [1 / 14, 2.6, 1.25, 2]];
+  const softCv = [];
+  function distance(ctx, v, lx, ly) {
+    if (typeof document !== 'object') return;
+    const { cw, ch, T, sight } = v, R = sight * T, hue = 210 + (v.hue || 0) * 0.5;
+    SOFT.forEach(([k, blur, from, full], i) => {
+      const c = (softCv[i] ||= document.createElement('canvas')), w = Math.ceil(cw * k), h = Math.ceil(ch * k);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g = c.getContext('2d');
+      g.globalCompositeOperation = 'copy';
+      g.filter = 'blur(' + blur + 'px)';
+      // each copy is made from the one before it: cheap, and softer than one big step
+      g.drawImage(i ? softCv[i - 1] : ctx.canvas, 0, 0, w, h);
+      g.filter = 'none';
+      softMask.push([c, g, w, h, k, from, full]);
+    });
+    for (const [c, g, w, h, k, from, full] of softMask) {
+      g.globalCompositeOperation = 'destination-in';
+      const m = g.createRadialGradient(lx * k, ly * k, R * from * k, lx * k, ly * k, R * full * k);
+      m.addColorStop(0, 'rgba(0,0,0,0)');
+      m.addColorStop(0.5, 'rgba(0,0,0,.55)');
+      m.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = m;
+      g.fillRect(0, 0, w, h);
+      ctx.drawImage(c, 0, 0, cw, ch);
+    }
+    softMask.length = 0;
+    const far = Math.max(cw, ch) * 0.72, deep = v.allSeen ? 0.5 : 1, d = ctx.createRadialGradient(lx, ly, R * 0.75, lx, ly, Math.max(R * 1.5, far));
+    d.addColorStop(0, 'hsla(' + hue + ',55%,9%,0)');
+    d.addColorStop(0.35, 'hsla(' + hue + ',55%,9%,' + 0.34 * deep + ')');
+    d.addColorStop(1, 'hsla(' + (hue + 8) + ',60%,6%,' + 0.82 * deep + ')');
+    ctx.fillStyle = d;
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  const softMask = [];
+
+  // the kelp in its bright green, coloured once per picture: a filter on every plant in every frame is what made
+  // beds stutter. cut a pixel inside, so the next picture of the sheet does not bleed over
+  const litCache = new Map();
+  function litKelp(f) {
+    const key = f.sx + ':' + f.sy;
+    let c = litCache.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = f.sw - 2;
+      c.height = f.sh - 2;
+      const g = c.getContext('2d');
+      g.filter = 'brightness(2.1) saturate(1.5)';
+      g.drawImage(f.img, f.sx + 1, f.sy + 1, f.sw - 2, f.sh - 2, 0, 0, c.width, c.height);
+      litCache.set(key, c);
+    }
+    return c;
+  }
+
   function draw(ctx, v) {
     const { W, map, T, t, cw, ch, still } = v, pal = v.pal || palette(v.hue || 0);
     const camx = v.cam.x * T + T / 2 - cw / 2, camy = v.cam.y * T + T / 2 - ch / 2;
@@ -1030,14 +1257,13 @@ const LumenWorld = (() => {
     ctx.fillRect(0, 0, cw, ch);
     const tx0 = Math.max(-2, Math.floor(camx / T) - 1), ty0 = Math.max(-2, Math.floor(camy / T) - 2);
     const tx1 = Math.ceil((camx + cw) / T) + 1, ty1 = Math.ceil((camy + ch) / T) + 2;
-    const fogOf = {};
-    const fog = key => {
-      if (key == null) return 2;
-      if (fogOf[key] != null) return fogOf[key];
-      const r = map.rooms[key];
-      return (fogOf[key] = !r || !v.seen(r) ? 2 : !v.reach(r) ? 1 : 0);
-    };
-    const sx = x => Math.round(x * T - camx), sy = y => Math.round(y * T - camy);
+    // FOG OF WAR: near(x, y) is 1 around the diver and falls to 0 with the distance: creatures and things only show
+    // near you. the ground goes on, but softer and darker the further away it is (distance, above)
+    const sight = v.sight || 99;
+    const near = (x, y) => Math.max(0, Math.min(1, (sight + 0.8 - Math.hypot(x - v.player.x, y - v.player.y)) / 2.4));
+    // whole device pixels, and the ground and the diver from the same rounded camera: nothing wobbles while it glides
+    const D = v.dpr || 1, rx0 = Math.round(camx * D), ry0 = Math.round(camy * D);
+    const sx = x => (Math.round(x * T * D) - rx0) / D, sy = y => (Math.round(y * T * D) - ry0) / D;
     const open = (x, y) => tile(W, x, y) !== ROCK;
     const A = atlas();
     // the ground
@@ -1055,7 +1281,7 @@ const LumenWorld = (() => {
             }
           }
           if (!edge) {
-            if (hh < 0.18) {
+            if (hh < 0.18 && !v.sight) {
               ctx.fillStyle = pal.rock;
               ctx.beginPath();
               ctx.arc(px + T * (0.3 + hh * 2), py + T * (0.4 + hh), T * (0.12 + hh * 0.4), 0, Math.PI * 2);
@@ -1152,12 +1378,12 @@ const LumenWorld = (() => {
           ctx.fillStyle = 'rgba(5,15,25,.18)';
           ctx.fillRect(px, py, T * 0.12, T + 1);
         }
-        if (gf && k === SAND && hh > 0.9 && fog(roomAt(W, x, y)) < 2) {
+        if (gf && k === SAND && hh > 0.9) {
           const dec = A.tile(hh > 0.985 ? 'bones_0' : hh > 0.95 ? 'tubeworm_0' : 'pebbles_0');
-          if (dec) ctx.drawImage(dec.img, dec.sx, dec.sy, dec.sw, dec.sh, px, py, T, T);
+          if (dec) ctx.drawImage(dec.img, dec.sx + 1, dec.sy + 1, dec.sw - 2, dec.sh - 2, px, py, T, T);
         }
         // shells, pebbles and starfish on open sand
-        if (!gf && k === SAND && fog(roomAt(W, x, y)) < 2) {
+        if (!gf && k === SAND) {
           if (hh > 0.93) {
             ctx.fillStyle = '#ff9b6e';
             const cx = px + T * 0.6, cy = py + T * 0.62, s = T * 0.13;
@@ -1212,12 +1438,20 @@ const LumenWorld = (() => {
         continue;
       }
       if (o.k === 'prop') {
-        if (fog(roomAt(W, o.p.x, o.p.y)) < 2) {
+        const a = near(o.p.x, o.p.y);
+        if (a > 0) {
           const q = o.p;
-          if (A && q.k === 'npc' && blit(ctx, A.diverFrame('trainer', q.f || 'd', frameOf(t, false)), sx(q.x) + T / 2, sy(q.y) + T * 0.38, T * 1.9)) continue;
-          if (A && PROP_K[q.k] && atlasProp(ctx, PROP_K[q.k], sx(q.x), sy(q.y), T)) continue;
+          ctx.globalAlpha = a;
+          const art = q.k === 'loot' && q.kind === 'chest' ? 'chest' : PROP_K[q.k];
+          if (A && art && atlasProp(ctx, art, sx(q.x), sy(q.y), T)) {
+            if (q.k === 'loot') glint(ctx, sx(q.x) + T / 2, sy(q.y) + T * 0.2, T, t, still);
+            if (q.seal) bars(ctx, sx(q.x) + T / 2, sy(q.y) + T * 0.5, T, t, still);
+            ctx.globalAlpha = 1;
+            continue;
+          }
           propArt(ctx, q, sx(q.x), sy(q.y), T, t, still, v);
         }
+        ctx.globalAlpha = 1;
         continue;
       }
       if (o.k === 'pal') {
@@ -1237,8 +1471,7 @@ const LumenWorld = (() => {
         ctx.restore();
         continue;
       }
-      const px = sx(o.x), py = sy(o.y), key = roomAt(W, o.x, o.y), fg = fog(key);
-      if (fg === 2) continue;
+      const px = sx(o.x), py = sy(o.y), key = roomAt(W, o.x, o.y);
       if (o.k === KELP) {
         const r = map.rooms[key];
         const bed = map.rooms[bedFor(W, map, key)];
@@ -1261,54 +1494,27 @@ const LumenWorld = (() => {
             if (under) ctx.globalAlpha = 0.55;
             ctx.translate(px + T / 2 + ox + s2, py + T * 0.95 + oy);
             if (a3 > 0.5) ctx.scale(-1, 1);
-            ctx.filter = 'brightness(1.25) saturate(1.15)';
-            ctx.drawImage(f.img, f.sx, f.sy, f.sw, f.sh, -T * 0.5 * sc, -T * sc, T * sc, T * sc);
+            const lit = litKelp(f);
+            ctx.drawImage(lit, 0, 0, lit.width, lit.height, -T * 0.5 * sc, -T * sc, T * sc, T * sc);
             ctx.restore();
           }
         } else kelpTile(ctx, px, py, T, t, W.seed, o.x, o.y, spent, still, under);
       } else if (o.k === CORAL && A && A.tile('coral_' + Math.floor(hash(W.seed, o.x, o.y, 9) * 3))) {
         const cf = A.tile('coral_' + Math.floor(hash(W.seed, o.x, o.y, 9) * 3));
-        ctx.drawImage(cf.img, cf.sx, cf.sy, cf.sw, cf.sh, px - T * 0.1, py - T * 0.35, T * 1.2, T * 1.35);
+        ctx.drawImage(cf.img, cf.sx + 1, cf.sy + 1, cf.sw - 2, cf.sh - 2, px - T * 0.1, py - T * 0.35, T * 1.2, T * 1.35);
       } else if (o.k === CORAL) coral(ctx, px, py, T, hash(W.seed, o.x, o.y, 9), t, still);
       else {
-        const c = W.rooms[key];
-        if (c) {
+        const c = W.rooms[key], a = near(o.x, o.y);
+        if (c && a > 0) {
           // the thing in the middle stands a little taller than a tile
           ctx.save();
+          ctx.globalAlpha = a;
           ctx.translate(px + T / 2, py + T * 0.8);
           ctx.scale(1.4, 1.4);
           ctx.translate(-px - T / 2, -py - T * 0.8);
           feature(ctx, v, c, map.rooms[key], px, py, T, t);
           ctx.restore();
         }
-      }
-    }
-    // fog: rooms you have not found are dark, rooms out of reach are dim
-    for (const c of Object.values(W.rooms)) {
-      const fg = fog(c.key);
-      if (!fg) continue;
-      const [rx, ry] = c.key.split(',').map(Number);
-      const bx = sx(rx * BW), by = sy(ry * BH);
-      if (bx > cw || by > ch || bx + BW * T < 0 || by + BH * T < 0) continue;
-      ctx.fillStyle = fg === 2 ? 'rgba(2,8,16,.94)' : 'rgba(3,12,24,.5)';
-      for (let y = ry * BH; y < ry * BH + BH; y++)
-        for (let x = rx * BW; x < rx * BW + BW; x++) if (open(x, y)) ctx.fillRect(sx(x), sy(y), T, T);
-      if (fg === 2) {
-        // drifting murk at the edges
-        for (let i = 0; i < 4; i++) {
-          const a = hash(W.seed, rx, ry, 90 + i);
-          const fx = bx + T * (1 + a * (BW - 2)), fy = by + T * (1 + hash(W.seed, rx, ry, 95 + i) * (BH - 2));
-          const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, T * 2.2);
-          g.addColorStop(0, 'rgba(2,8,16,.55)');
-          g.addColorStop(1, 'rgba(2,8,16,0)');
-          ctx.fillStyle = g;
-          ctx.fillRect(fx - T * 2.2, fy - T * 2.2, T * 4.4, T * 4.4);
-        }
-      } else {
-        ctx.fillStyle = 'rgba(200,230,255,.55)';
-        ctx.font = '600 ' + Math.round(T * 0.3) + 'px ui-monospace, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('out of reach', sx(c.cx) + T / 2, sy(c.y0) + T * 0.2);
       }
     }
     // shafts of light from the surface
@@ -1340,11 +1546,12 @@ const LumenWorld = (() => {
       ctx.arc(b.x - camx, b.y - camy, b.r, 0, Math.PI * 2);
       ctx.stroke();
     }
+    grade(ctx, v, sx(P.x) + T / 2, sy(P.y) + T / 2, camx, camy);
     // the deep is dark: a near-black layer with light cut out around the headlamp, the creatures and the glowing things
     if (v.dark != null) {
       const dl = darkLayer(cw, ch), g = dl?.getContext('2d');
       if (g) {
-        const base = Math.max(0.38, Math.min(0.8, 0.4 + (v.dark || 0) * 0.35));
+        const base = Math.min(0.6, 0.22 + (v.dark || 0) * 0.35);
         const inKelp = tile(W, Math.round(P.x), Math.round(P.y)) === KELP;
         const flick = still ? 1 : 1 + Math.sin(t * 9.1) * 0.018 + Math.sin(t * 23.7) * 0.012;
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1371,7 +1578,7 @@ const LumenWorld = (() => {
         const glows = [];
         for (const c of Object.values(W.rooms)) {
           const r = map.rooms[c.key];
-          if (!r || fog(c.key) === 2) continue;
+          if (!r || near(c.cx, c.cy) <= 0) continue;
           const live = (r.t === 'fight' || r.t === 'echo' || r.t === 'shoal') && !r.d;
           const lit = live || r.t === 'start' || r.t === 'pocket' || r.t === 'discover' || r.t === 'shop' || r.t === 'boss';
           if (!lit) continue;
@@ -1412,6 +1619,7 @@ const LumenWorld = (() => {
         ctx.globalAlpha = 1;
       }
     }
+    if (v.sight) distance(ctx, v, sx(P.x) + T / 2, sy(P.y) + T / 2);
     // a name over what you are close to
     for (const lab of v.labels || []) {
       const px = sx(lab.x) + T / 2, py = sy(lab.y) - T * 0.55;

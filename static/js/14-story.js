@@ -3,8 +3,14 @@
 
 /* ------------------------------------------------------------------ sound: synthesised, no files */
 // short game sounds made with the web audio api. off with the switch in the appearance menu.
-let AC = null;
+let AC = null, soundHeld = false;
+// a break: every sound stops where it is (also the music) and goes on from there afterwards
+function holdSound(on) {
+  soundHeld = on;
+  if (AC) (on ? AC.suspend() : AC.resume()).catch(() => {});
+}
 function audio() {
+  if (soundHeld) return null;
   if (lsGet('sound', 'on') === 'off') return null;
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
   if (AC && AC.state === 'suspended') AC.resume().catch(() => {});

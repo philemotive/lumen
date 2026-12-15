@@ -84,8 +84,7 @@ function gmQuick() {
   gmScreen = 'play';
   if (view !== 'levels') showView('levels');
   GM.snd = gmLevelSound(1000 + Math.floor(Math.random() * 5000));
-  GR.piece = Belle.another(GR.piece);
-  grooveStart(GM.snd.style, false, GM.snd.mod, true);
+  grooveStart(GM.snd.style, false, GM.snd.mod);
   grooveSet(1);
   gmStartSound();
   renderLevels();

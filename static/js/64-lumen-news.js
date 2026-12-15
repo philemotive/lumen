@@ -3,6 +3,28 @@
 //   { v: version, title, items: [what you will notice in the game] }
 const LUMEN_NEWS = [
   {
+    v: '3.1', title: 'Before sleep',
+    items: [
+      'A short last round for the evening: 10 cards, first what you missed today, then what is new or shaky. No hearts, no points, no clock, warm dark colours.',
+      'In the morning the same cards wait for one more check, and you see how many stayed overnight. Evening, sleep, morning: that pair is what makes them last.',
+      'A win brings a pack: choose one of three subjects, at least one card in it is new. The start page shows how many new cards are left today.',
+      'The start page shows your highscores and the time you played. A dive ends right there, and Last dive opens the whole summary.',
+    ],
+  },
+  {
+    v: '3.0', title: 'Five hearts',
+    items: [
+      'A dive has five hearts at most. The rule is simple: a right answer hits the creature, a wrong answer lets it hit you and takes one heart. Nothing else in a fight costs a heart. There is no clock and there are no surprise attacks.',
+      'Only a shield can take a hit for you. Some items give you one on every floor. You see your shields next to your hearts.',
+      'New hearts are rare: a guardian leaves one now and then, the hermit sells one for many pearls, and with luck you find one in an orb, a potion, an air pocket or the clinic.',
+      'Hints cost pearls, not hearts.',
+      'A dive is one go. If you leave Lumen, reload or close the app, it ends where you were. Your pearls and your record are kept.',
+      'You win when you have answered every one of your cards right, from memory, in one dive. The top left shows how many are done.',
+      'Questions come by the stars of the card: first every one-star card in random order, then two stars, and so on. Misses and new cards still come back in between, or they would not stick.',
+      'Every floor has five rival divers, a guardian and its own song. The song begins with the base and plays on through map and fights; every diver you beat adds a sound, and the guardian gets all of it.',
+    ],
+  },
+  {
     v: '2.1', title: 'Items on pedestals',
     items: [
       'Loot is an item now, like in The Binding of Isaac. Items lie on pedestals; walk onto one and your diver holds it up, a jingle plays and a banner shows its name and a one-line tagline. What it does you learn by playing, and in the item log (Items in the lobby).',

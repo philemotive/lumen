@@ -13,7 +13,7 @@ const LumenRelics = (() => {
     lantern: ['Lantern', 'Strikes after a lantern hint deal +2'],
     subject: ['Specialist', 'Specialist and Polyglot bonuses +1'],
     pearl: ['Hoard', '+2 pearls for every room you clear'],
-    guard: ['Guard', 'The first bite in each room takes 1 less light'],
+    guard: ['Guard', 'One more shield on every floor'],
   };
   // the pieces that were already in the game, tagged so they join the builds
   const OLD = {
@@ -24,20 +24,20 @@ const LumenRelics = (() => {
   // [name, icon, what it does, rarity, tags]
   const NEW = {
     pulse: ['Pulse coral', 'pulse', 'From a ×3 combo, clean strikes deal +1', 'common', ['combo']],
-    chain: ['Chain siphonophore', 'chain', 'Every fifth strike of a combo heals 1 light and pays 1 pearl', 'rare', ['combo']],
+    chain: ['Chain siphonophore', 'chain', 'Every fifth strike of a combo pays 1 pearl and may bring a heart (rarely)', 'rare', ['combo']],
     jet: ['Squid jet', 'jet', 'Surges deal +2', 'common', ['surge']],
     riptide: ['Riptide fin', 'riptide', 'Two surges in a row: the second deals +3', 'rare', ['surge']],
     cowrie: ["Gambler's cowrie", 'cowrie', 'Won bets pay +1 pearl', 'common', ['bet', 'pearl']],
     dice: ['Nautilus dice', 'dice', 'Won bets deal +2 more', 'rare', ['bet']],
-    hedge: ['Hermit hedge', 'shield', 'Lost bets bite 1 less', 'rare', ['bet', 'guard']],
+    hedge: ['Hermit hedge', 'shield', 'One lost bet per floor costs no heart', 'rare', ['bet', 'guard']],
     wick: ['Glow wick', 'wick', 'Strikes with a lantern hint deal +2', 'common', ['lantern']],
     lesson: ['Lamp eel', 'eel', 'After a lantern hint, your next clean strike deals +3', 'rare', ['lantern']],
     fin: ['Specialist fin', 'target', 'Answers in your attuned subject deal +2 (attuned when found)', 'rare', ['subject']],
     poly: ['Polyglot wrasse', 'globe', 'The first clean answer of each subject in a room deals +2', 'common', ['subject']],
-    hoard: ["Dragon's hoard", 'hoard', 'Strikes deal +1 per 8 pearls you carry (up to +4). Drawback: bites take 1 more light', 'epic', ['pearl']],
-    kraken: ['Kraken heart', 'kraken', 'Clean strikes deal +1 per two in your combo (up to +5). Drawback: misses bite 2 harder', 'legendary', ['combo']],
-    glass: ['Glass Cannon', 'glass', 'Damage +3. Drawback: −3 max light', 'legendary', ['surge', 'bet']],
-    codex: ['Abyssal codex', 'codex', 'The lantern is free and hinted strikes deal full damage. Drawback: creatures strike a turn sooner', 'legendary', ['lantern']],
+    hoard: ["Dragon's hoard", 'hoard', 'Strikes deal +1 per 8 pearls you carry (up to +4)', 'epic', ['pearl']],
+    kraken: ['Kraken heart', 'kraken', 'Clean strikes deal +1 per two in your combo (up to +5). Drawback: a wrong answer also costs 3 pearls', 'legendary', ['combo']],
+    glass: ['Glass Cannon', 'glass', 'Damage +3. Drawback: one heart less', 'legendary', ['surge', 'bet']],
+    codex: ['Abyssal codex', 'codex', 'The lantern is free and hinted strikes deal full damage. Drawback: a wrong answer also costs 3 pearls', 'legendary', ['lantern']],
   };
   const ICONS = {
     pulse: 'M2 12h4l2-5 3 10 3-8 2 3h6',
@@ -85,6 +85,7 @@ const LumenRelics = (() => {
   let queue = [], timer = 0;
   // a relic fired: pulse its icon in the bar and float a short label
   function fire(k, label, tone = '') {
+    if (R()?.hearts && /light/.test(label)) return;   // a heart is luck: the game says it when one comes
     log.push({ k, label });
     if (log.length > 40) log.shift();
     queue.push({ k, label, tone, at: Date.now() });
@@ -160,7 +161,7 @@ const LumenRelics = (() => {
     const r = R();
     if (!r) return;
     if (k === 'glass') {
-      r.max = Math.max(4, r.max - 3);
+      r.max = r.hearts ? Math.max(1, r.max - 1) : Math.max(4, r.max - 3);
       r.light = Math.min(r.light, r.max);
     }
     if (k === 'fin' && !rx(r).attune) {
@@ -174,9 +175,9 @@ const LumenRelics = (() => {
     if (!r || !foe) return;
     if (has('codex')) {
       foe.charge = foe.chargeMax = Math.max(1, foe.charge - 1);
-      fire('codex', 'strikes a turn sooner', 'bad');
+      if (!r.hearts) fire('codex', 'strikes a turn sooner', 'bad');
     }
-    if (has('ink')) fire('ink', '+1 turn');
+    if (has('ink') && !r.hearts) fire('ink', '+1 turn');
     if (has('siren')) fire('siren', '−20% health');
   }
   function lantern(r) {

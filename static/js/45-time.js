@@ -25,14 +25,20 @@ function gmTimeRec() {
   if (!C.tlog) C.tlog = { total: 0, days: {} };
   return C.tlog;
 }
+// Lumen has its own clock inside the same log: the same active time, counted only while the Lumen page is open
+function gmLumenTime() { const T = gmTimeRec(); return (T.lumen ||= { total: 0, days: {} }); }
+function gmTimeTick(T, d) {
+  T.total += GM_TICK;
+  T.days[d] = (T.days[d] || 0) + GM_TICK;
+  // keep 90 days of history
+  for (const k of Object.keys(T.days)) if (+k < d - 90) delete T.days[k];
+}
 setInterval(() => {
   try {
     if (document.hidden || !DB || !DB.hero || Date.now() - gmLastInput > GM_IDLE) return;
     const T = gmTimeRec(), d = typeof gmDayNow === 'function' ? gmDayNow() : Math.floor(Date.now() / 864e5);
-    T.total += GM_TICK;
-    T.days[d] = (T.days[d] || 0) + GM_TICK;
-    // keep 90 days of history
-    for (const k of Object.keys(T.days)) if (+k < d - 90) delete T.days[k];
+    gmTimeTick(T, d);
+    if (view === 'lumen') gmTimeTick(gmLumenTime(), d);
     if (++gmTimeDirty >= 12) { gmTimeDirty = 0; if (typeof gmSave === 'function') gmSave(); }   // save about once a minute
   } catch (e) { /* time is a nice-to-have */ }
 }, GM_TICK);

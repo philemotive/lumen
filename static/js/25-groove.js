@@ -4,7 +4,7 @@
 // in the game, or with the sound switch of the app.
 'use strict';
 
-const GR = { on: false, level: 0, step: 0, next: 0, timer: null, loop: 0, typing: false, fight: false, piece: 0, layers: 1, bpm: 104, bus: null, style: 'lofi', boss: false };
+const GR = { on: false, level: 0, step: 0, next: 0, timer: null, bpm: 104, bus: null, style: 'lofi', boss: false };
 const GR_BAND = [['🥁', 'beat'], ['🎩', 'hats'], ['🎸', 'bass'], ['🎹', 'keys'], ['🎺', 'lead']];
 const GR_CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];   // a minor, f, c, g
 const grMtof = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -44,20 +44,14 @@ const GR_STYLES = {
   dark: { bpm: 84, chords: [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 49, 52]], drums: 'half', lead: 'sawtooth', arp: [0, 1, 0, 2] },
   ambient: { bpm: 100, chords: [[52, 55, 59], [48, 52, 55], [50, 53, 57], [47, 50, 54]], drums: 'soft', lead: 'sine', arp: [0, 2, 1, 0] },
 };
-// the chill set instead of the band (69-belle.js)
-const belleOn = () => typeof Belle !== 'undefined' && Belle.on();
-// sixteenths in a bar: four beats, or what the piece of the chill set has
-const grBar = () => (belleOn() ? Belle.piece().bar : 16);
 function grStyle() {
-  const plain = GR_STYLES[GR.style] || GR_STYLES.lofi, base = belleOn() ? Object.assign({}, plain, { bpm: Belle.piece().bpm, chords: Belle.piece().chords }) : plain, m = GR.mod;
-  if (belleOn() && GR.fight) base.bpm *= 1.3;   // the fight keeps the pulse of the map, only faster
+  const base = GR_STYLES[GR.style] || GR_STYLES.lofi, m = GR.mod;
   if (!m) return base;
-  return Object.assign({}, base, { bpm: base.bpm + (belleOn() ? 0 : m.bpm || 0), lead: m.lead || base.lead, drums: m.drums || base.drums,
+  return Object.assign({}, base, { bpm: base.bpm + (m.bpm || 0), lead: m.lead || base.lead, drums: m.drums || base.drums,
     chords: base.chords.map(ch => ch.map(n => n + (m.tr || 0))), arp: m.arp || base.arp });
 }
 // one sixteenth: which players play depends on how many have joined, how they play on the style
 function grStep(a, s, t) {
-  if (belleOn()) { Belle.step(a, s, t); return; }
   const S = grStyle(), bar = Math.floor(s / 16) % 4, st = s % 16, ch = S.chords[bar], L = GR.level, boss = GR.boss;
   const kick = { four: [0, 4, 8, 12], lofi: [0, 7, 10], half: [0, 10], funk: [0, 3, 6, 10], soft: [0, 8] }[S.drums];
   const snare = { four: [4, 12], lofi: [4, 12], half: [8], funk: [4, 12], soft: [] }[S.drums];
@@ -88,18 +82,11 @@ function grBeat() {
 function grTick() {
   const a = AC;
   if (!a || !GR.on) return;
-  if (document.hidden || GR.next < a.currentTime - 0.3) { GR.next = a.currentTime + 0.1; if (document.hidden) return; }   // no pile of late notes
   const spb = 60 / (grStyle().bpm + (GR.boss ? 12 : 0)) / 4;
-  // plan ahead, so a slow frame of the reef never makes the music drag. a fight stays close to your streak
-  const ahead = !belleOn() ? 0.12 : GR.fight ? 0.3 : 0.9;
-  while (GR.next < a.currentTime + ahead) { grStep(a, GR.step, GR.next); GR.next += spb; GR.step = (GR.step + 1) % (grBar() * 4); if (!GR.step) GR.loop++; }
+  while (GR.next < a.currentTime + 0.12) { grStep(a, GR.step, GR.next); GR.next += spb; GR.step = (GR.step + 1) % 64; }
 }
-// fight: the battle piece of the chill set plays (69-belle.js). left out, the scene stays as it is
-function grooveStart(style, boss, mod, fight) {
+function grooveStart(style, boss, mod) {
   if (style) GR.style = style;
-  const turn = GR.on && belleOn() && ((fight != null && fight !== GR.fight) || GR.piece !== GR.playing);   // another scene or piece: this one ends first
-  if (turn) grooveStop();
-  if (fight != null) GR.fight = fight;
   GR.mod = mod || null;
   GR.boss = !!boss;
   if (GR.on || !grMusicOn()) return;
@@ -107,12 +94,10 @@ function grooveStart(style, boss, mod, fight) {
   if (!a) return;
   GR.bus = a.createGain();
   GR.bus.gain.value = 0.5;
-  GR.out = GR.bus;
-  if (belleOn()) GR.out = Belle.bus(a, GR.bus); else GR.bus.connect(a.destination);
+  GR.bus.connect(a.destination);
   GR.on = true;
-  GR.step = GR.loop = 0;
-  GR.playing = GR.piece;
-  GR.next = a.currentTime + (turn ? 0.5 : 0.08);
+  GR.step = 0;
+  GR.next = a.currentTime + 0.08;
   GR.timer = setInterval(grTick, 25);
 }
 function grooveSet(n) { GR.level = Math.max(0, Math.min(5, n)); }
@@ -120,15 +105,15 @@ function grooveStop() {
   if (!GR.on) return;
   GR.on = false;
   clearInterval(GR.timer);
-  const bus = GR.out;
-  try { bus.gain.setTargetAtTime(0.0001, AC.currentTime, 0.08); setTimeout(() => bus.disconnect(), 800); } catch (e) { /* ignore */ }
+  const bus = GR.bus;
+  try { bus.gain.setTargetAtTime(0.0001, AC.currentTime, 0.12); setTimeout(() => bus.disconnect(), 800); } catch (e) { /* ignore */ }
   GR.level = 0;
 }
 // the band in the top bar: who is playing right now
 function grBandEl(level) {
   const box = el('div', 'gr-band' + (level >= 5 ? ' full' : ''));
   box.title = 'your band: every right move in a row brings in a player, a mistake sends them home';
-  (belleOn() ? Belle.BAND : GR_BAND).forEach(([ico, name], i) => { const s = el('span', i < level ? 'on' : '', ico); s.title = name; box.appendChild(s); });
+  GR_BAND.forEach(([ico, name], i) => { const s = el('span', i < level ? 'on' : '', ico); s.title = name; box.appendChild(s); });
   const m = el('button', 'gr-mute', grMusicOn() && lsGet('sound', 'on') !== 'off' ? '♪' : '♪̸');
   m.title = 'music on or off';
   m.onclick = () => { lsSet('root.music', grMusicOn() ? 'off' : 'on'); if (grMusicOn()) { grooveStart(); grooveSet(level); } else grooveStop(); renderLevels(); };

@@ -26,6 +26,7 @@ function showView(v) {
   if (SUBJECTS.includes(v)) { SUBJ = v; v = 'subject'; }
   // one game: the old game screens (Undertone, Relay, the Descent, classic levels) all lead to Lumen
   if (v === 'levels' || v === 'ocean') v = 'lumen';
+  if (view === 'lumen' && v !== 'lumen' && !Lumen.mayLeave()) return;   // leaving ends the dive: asked first
   // leaving a sudden death run ends it (and saves it)
   if (v !== 'test' && view === 'test' && T && T.death && T.started && !T.finished) { finish(performance.now()); return; }
   if (view === 'ocean') Tide.leave();
@@ -74,7 +75,8 @@ function showView(v) {
   if (v === 'subject') renderSubject(SUBJ);
   if (v === 'lean') renderLean();
   if (v === 'levels') { if (typeof gmLastScreen !== 'undefined') gmLastScreen = null; renderLevels(); }
-  Belle.follow(v);   // the background music: on while you type, the levels start their own
+  if (v !== 'levels' && typeof grooveStop === 'function') grooveStop();
+  Belle.follow(v);   // the music while you type; the dive starts its own
   if (v !== 'levels') document.body.classList.remove('gm-fs');
   if (v === 'ocean') Tide.enter();
   if (v === 'lumen') Lumen.enter();

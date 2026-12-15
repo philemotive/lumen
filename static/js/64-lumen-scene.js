@@ -152,7 +152,7 @@ const LumenScene = (() => {
       const dt = min(0.06, (now - prev) / 1000);
       prev = now;
       const S = scene();
-      if (!S) return;
+      if (!S || S.covered) return;
       const { u, narrow, small, lobby } = layout(S);
       if (still) {
         clearEffects();
@@ -227,8 +227,9 @@ const LumenScene = (() => {
         backKey = key;
         back = O.sea(w, h, S.seed % 7, S.hue);
       }
-      // the beat of the groove makes the water breathe a little
-      const beat = !still && typeof GR !== 'undefined' && GR.on && GR.lastBeat ? max(0, 1 - (performance.now() - GR.lastBeat) / 260) : 0;
+      // the beat of the music makes the water breathe a little
+      const lastBeat = (typeof Belle !== 'undefined' && Belle.beat()) || (typeof GR !== 'undefined' && GR.on && GR.lastBeat) || 0;
+      const beat = !still && lastBeat ? max(0, 1 - (performance.now() - lastBeat) / 260) : 0;
       lightShown += ((S.light ?? 1) - lightShown) * (still ? 1 : follow);
       bloomK += ((S.bloom ? 1 : 0) - bloomK) * (still ? 1 : 1 - pow(0.95, dt * 60));
       water.save();
