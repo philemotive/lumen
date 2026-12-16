@@ -51,8 +51,7 @@ Write for a beginner who reads English at B1 level and has never worked in an of
 7. **Simple grammar.** Present tense, active voice, "you". No double negatives, no "Which is NOT…".
    Numbers as digits.
 8. **Name the context.**
-   - nvim: start with the mode: "Normal mode." / "Insert mode." / "Visual mode." (the card's `ctx`).
-   - tmux: say if you are *inside tmux* (prefix keys) or *in the shell* (`tmux …` commands).
+   - nvim and tmux: the sign over the question shows the mode and where you type. Do not repeat it.
    - linux/net: say "on a Mac" or "on Linux" when the answer works on only one of them.
    - C: say the standard or sizes if the answer depends on them ("in C99 or later", "32-bit int").
 9. **No unclear "it" / "this".** Every "it" points to a word in the same or previous sentence.
@@ -73,6 +72,14 @@ Every card has one direct question and three real situations. All four lead to t
   all files, local or on the server. Without this fact two commands would be right, so the question is wrong.
 - **Never only an output.** linux, git, tmux and net questions do not show a screen or an error to guess
   from. Say in words what happened and what you want. nvim may show text with the cursor `|`, C shows code.
+- **Only the data, never the tool.** "Ask 1.1.1.1 about example.org" is right, "Type the dig command" is not.
+  Keep the names and numbers the answer needs and leave out the rest: no "using …", no "with one command",
+  no "with HEAD", no number of keys. The checker refuses a question that names its tool.
+- **Other right answers count.** Without the tool name a second command can be right (`wget` and `curl -O`).
+  Then add it to `TA_ALT` at the end of the deck file. If it does something else, say the difference in the question.
+- **The sign says where you are.** Do not write "Normal mode.", "Inside tmux," or "In the shell,".
+- **Talk like a friend.** "Who is using port 8080?", "Your wifi is slow, and the repository has 2 GB." Start with what
+  happened or what you want, not with a lesson. Read it aloud: if nobody would say it, write it again.
 - **No clues by comparison.** Do not name the sibling command ("plain kill only asks, which one forces?").
   That gives the answer away. Describe what should happen.
 - `s` = where you are and what you have. `q` = one clear task ("Delete the folder with everything inside.").

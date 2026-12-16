@@ -14,6 +14,10 @@ const DECKS = ['linux', 'nvim', 'tmux', 'net', 'git', 'c'];
 // Exam-style targets (q 110, s 180) are not enforced yet: the current questions were written for these.
 const LIMIT = { q: 170, s: 260, code: 400 };
 const LINES = 8;
+// A question never names the tool of its answer: "use dig" is half of the answer.
+const TOOLS = /(?<![\w./-])(dig|curl|wget|nc|lsof|netstat|scp|nmap|openssl|iperf3|tcpdump|mtr|traceroute|nslookup|dscacheutil|networksetup|awk|sed|grep|xargs|cut|uniq|jq|rsync|chmod|chown|systemctl|journalctl|crontab|nohup|pkill|gzip|ssh)(?![\w-])/gi;
+const ARGUMENT = new Set(['history | grep ssh']);   // here the word is what you look for
+const namesTool = (key, a) => (ARGUMENT.has(key) ? null : [...((a.s || '') + ' ' + a.q).matchAll(TOOLS)].map(m => m[0].toLowerCase()).find(t => (key.toLowerCase().match(TOOLS) || []).includes(t)));
 
 function load() {
   const noop = () => {};
@@ -68,6 +72,7 @@ function check(decks = DECKS) {
         if (seen.has(q.toLowerCase())) problems.push(`${at}: duplicate or same as the card task: ${q}`);
         seen.add(q.toLowerCase());
         for (const f of ['q', 's', 'code']) if (a[f] && a[f].length > LIMIT[f]) problems.push(`${at}: ${f} longer than ${LIMIT[f]}: ${a[f].slice(0, 60)}…`);
+        if (deck !== 'c' && namesTool(plain, a)) problems.push(`${at}: names the tool of its answer (${namesTool(plain, a)}): ${q}`);
         if (a.k === 'p' && !a.s) problems.push(`${at}: practice question without a situation: ${q}`);
         if (a.k === 'c' && !a.code) problems.push(`${at}: code question without code: ${q}`);
         if (a.code && a.code.split('\n').length > LINES) problems.push(`${at}: code longer than ${LINES} lines: ${q}`);

@@ -130,9 +130,10 @@ function buildDecks() {
     deck.rel = {};
     Object.keys(deck.data).forEach(cat => deck.data[cat].forEach(v => {
       const ctx = v.c || 'normal', raw = deck.raw && !v.keys, tok = raw ? rawTokens : vimTokens;
+      const alt = (v.alt || []).concat((window.TA_ALT?.[name]?.[v.k] || []).filter(k => !(v.alt || []).includes(k)));   // static/asks/<deck>.js: other right answers
       const card = {
         id: (deck.prefix || (deck.raw ? 'l' : ctx[0])) + ':' + v.k, deck: name, keys: v.k, desc: v.d, cat, ctx, raw,
-        tokens: tok(v.k), altKeys: v.alt || [], alts: (v.alt || []).map(tok), b: v.b, a: v.a, m: v.m, w: v.w,
+        tokens: tok(v.k), altKeys: alt, alts: alt.map(tok), b: v.b, a: v.a, m: v.m, w: v.w,
         parts: parts[v.k] || v.parts || autoParts(v, deck.raw && !v.keys && !deck.prefix), vary: varies[v.k] || null,
       };
       byId[card.id] = card;

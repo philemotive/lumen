@@ -3593,7 +3593,9 @@ const Lumen = (() => {
     return box;
   }
   function questionEl(box, c) {
-    box.append(markNames(el('h2', '', sent(c.desc))));
+    // the tmux tasks end with the name of the command, (kill-pane): right in a list, too much in a question
+    const task = c.deck === 'tmux' ? c.desc.replace(/\s*\([a-z]+-[a-z]+( [^)]*)?\)$/, '') : c.desc;
+    box.append(markNames(el('h2', '', sent(task))));
     if (c.quiz) {
       box.classList.add('lm-quiz');
       box.append(el('pre', 'lm-snippet', c.quiz.code));
@@ -5901,7 +5903,7 @@ const Lumen = (() => {
     response.append(line);
     main.append(response);
     const support = el('details', 'lm-support');
-    if (Q.notes) {
+    if (Q.notes && Q.phase !== 'ask') {   // while you have to remember it, notes would be a hint: they come with the answer
       main.classList.add('has-notes');
       support.append(notesEl(Q.notes));
     }
