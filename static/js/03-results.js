@@ -1,4 +1,4 @@
-// typeahead: charts, the result screen and the stats page
+// Lumen: charts, the result screen and the stats page
 'use strict';
 
 /* ------------------------------------------------------------------ charts */
@@ -247,47 +247,11 @@ function goalCard() {
   card.appendChild(el('p', '', tip));
   return card;
 }
-// which keys you miss, on the keyboard itself. one hue: the darker the key, the more often you miss it
+// the rows of the keyboard (70-typestats.js shows how often you miss each key)
 const KB_ROWS = {
   qwerty: ['1234567890', 'qwertyuiop', 'asdfghjkl;', 'zxcvbnm,./'],
   qwertz: ['1234567890', 'qwertzuiop', 'asdfghjkl', 'yxcvbnm,.-'],
 };
-function heatCard() {
-  const card = el('div', 'card');
-  const h = el('h3', '', 'keyboard ');
-  h.appendChild(el('small', '', 'how often you miss each key'));
-  card.appendChild(h);
-  const kb = el('div', 'kb'), tip = $('#tip');
-  for (const keys of KB_ROWS[lsGet('layout', 'qwerty')] || KB_ROWS.qwerty) {
-    const row = el('div', 'kb-row');
-    for (const k of keys) {
-      const v = DB.keys[k], n = v ? v[0] : 0, rate = n ? v[1] / n : 0, enough = n >= 20;
-      const key = el('div', 'kb-key' + (enough ? '' : ' none'), k);
-      if (enough) key.style.setProperty('--heat', Math.min(1, rate / 0.12).toFixed(3));
-      const text = enough ? 'key ' + k + '\npressed ' + n + ' times\nmissed  ' + (rate * 100).toFixed(1) + '%' : 'key ' + k + '\nnot enough data yet';
-      const move = e => {
-        tip.textContent = text;
-        tip.classList.add('on');
-        const tw = tip.offsetWidth;
-        tip.style.left = (e.clientX + 16 + tw > window.innerWidth ? e.clientX - tw - 12 : e.clientX + 16) + 'px';
-        tip.style.top = Math.max(8, e.clientY - 20) + 'px';
-      };
-      key.addEventListener('mouseenter', move);
-      key.addEventListener('mousemove', move);
-      key.addEventListener('mouseleave', () => tip.classList.remove('on'));
-      row.appendChild(key);
-    }
-    kb.appendChild(row);
-  }
-  card.appendChild(kb);
-  const lg = el('div', 'kb-legend');
-  lg.appendChild(document.createTextNode('never missed'));
-  lg.appendChild(el('i'));
-  lg.appendChild(document.createTextNode('missed 12% of the time or more'));
-  card.appendChild(lg);
-  return card;
-}
-
 const sf = { mode: 'all', range: 30 };
 
 function renderStats() {
@@ -313,118 +277,15 @@ function renderStats() {
   const unit = DECKS[sf.mode] ? 'cmd/min' : sf.mode === 'ascent' ? 'm' : 'wpm';
   const byMode = DB.results.filter(r => (sf.mode === 'all' ? !r.unit && !r.game : r.mode === sf.mode));
   const rs = byMode.filter(r => !sf.range || dn(r) > today - sf.range);
-
-  // per-day aggregation
-  const map = new Map();
-  for (const r of rs) {
-    let d = map.get(dn(r));
-    if (!d) map.set(dn(r), d = { x: dn(r), n: 0, wpm: 0, acc: 0, best: 0, time: 0 });
-    d.n++; d.wpm += r.wpm; d.acc += r.acc; d.time += r.duration; d.best = Math.max(d.best, r.wpm);
-  }
-  const days = [...map.values()].sort((a, b) => a.x - b.x);
-  for (const d of days) { d.avg = r1(d.wpm / d.n); d.accAvg = r1(d.acc / d.n); d.best = r1(d.best); }
-
-  // tiles
-  const daySet = new Set(DB.results.map(dn));
-  let streak = 0;
-  for (let d = daySet.has(today) ? today : today - 1; daySet.has(d); d--) streak++;
-  const wk = byMode.filter(r => dn(r) > today - 7).map(r => r.wpm);
-  const prev = byMode.filter(r => dn(r) > today - 14 && dn(r) <= today - 7).map(r => r.wpm);
-  const trend = wk.length && prev.length ? r1(mean(wk) - mean(prev)) : null;
-
-  const tiles = el('div', 'tiles');
-  const tile = (value, label, cls) => {
-    const t = el('div', 'tile');
-    t.appendChild(el('b', cls || '', value));
-    t.appendChild(el('small', '', label));
-    tiles.appendChild(t);
-  };
-  tile(rs.length ? r1(mean(rs.map(r => r.wpm))) : '-', 'average ' + unit);
-  tile(rs.length ? r1(Math.max(...rs.map(r => r.wpm))) : '-', 'best ' + unit);
-  tile(rs.length ? r1(mean(rs.map(r => r.acc))) + '%' : '-', 'average accuracy');
-  tile(trend == null ? '-' : (trend >= 0 ? '+' : '') + trend, unit + ' vs the week before', trend == null ? '' : trend >= 0 ? 'up' : 'down');
-  tile(rs.length, 'tests');
-  tile(fmtDur(rs.reduce((s, r) => s + r.duration, 0)), 'time typing');
-  tile(streak + (streak === 1 ? ' day' : ' days'), 'current streak');
-  body.appendChild(levelCard());
   if (!DECKS[sf.mode] && sf.mode !== 'ascent') body.appendChild(goalCard());
-  body.appendChild(tiles);
-
   if (!rs.length) {
     body.appendChild(el('div', 'empty-state', 'No results for this filter yet.'));
+    body.appendChild(levelCard());
     return;
   }
-
+  body.appendChild(typeStatsEl(rs, byMode, unit, sf.range));   // 70-typestats.js
   const stack = el('div', 'stack');
   body.appendChild(stack);
-  const chartCard = (title, legendHtml) => {
-    const card = el('div', 'chart-card');
-    const t = el('div', 'chart-title', title);
-    if (legendHtml) { const l = el('span', 'legend'); l.innerHTML = legendHtml; t.appendChild(l); }
-    card.appendChild(t);
-    const c = el('div', 'chart');
-    card.appendChild(c);
-    stack.appendChild(card);
-    return c;
-  };
-  const tipFor = d => dayLabelLong(d.x) + '\naverage  ' + d.avg + ' ' + unit + '\nbest     ' + d.best + ' ' + unit + '\naccuracy ' + d.accAvg + '%\ntests    ' + d.n;
-  const c1 = chartCard(unit + ' per day', '<i class="sw s1"></i>daily average <i class="sw s2"></i>daily best');
-  const c2 = chartCard('accuracy per day');
-  lineChart(c1, days, [{ get: d => d.best, cls: 's2' }, { get: d => d.avg, cls: 's1' }], { xfmt: dayLabel, tip: tipFor });
-  lineChart(c2, days, [{ get: d => d.accAvg, cls: 's1' }], { xfmt: dayLabel, yfmt: v => v + '%', tip: tipFor, max: 100 });
-
-  // day table
-  const dayCard = el('div', 'card');
-  dayCard.appendChild(el('h3', '', 'day by day'));
-  const wrap1 = el('div', 'scroll');
-  const t1 = el('table');
-  t1.innerHTML = '<thead><tr><th>day</th><th>tests</th><th>time</th><th>avg ' + unit + '</th><th>best ' + unit + '</th><th>accuracy</th></tr></thead>';
-  const tb1 = el('tbody');
-  for (const d of days.slice().reverse()) {
-    const tr = el('tr');
-    [dayLabelLong(d.x), d.n, fmtDur(d.time), d.avg.toFixed(1), d.best.toFixed(1), d.accAvg.toFixed(1) + '%'].forEach(v => tr.appendChild(el('td', '', v)));
-    tb1.appendChild(tr);
-  }
-  t1.appendChild(tb1); wrap1.appendChild(t1); dayCard.appendChild(wrap1);
-  stack.appendChild(dayCard);
-
-  // weak spots (always over everything you typed)
-  const two = el('div', 'two');
-  stack.appendChild(two);
-  const barCard = (title, sub, rows, emptyMsg, wide) => {
-    const card = el('div', 'card');
-    const h = el('h3', '', title + ' ');
-    h.appendChild(el('small', '', sub));
-    card.appendChild(h);
-    if (!rows.length) card.appendChild(el('div', 'muted', emptyMsg));
-    const max = Math.max(...rows.map(r => r.w), 1e-9);
-    for (const r of rows) {
-      const row = el('div', 'bar-row' + (wide ? ' wide' : ''));
-      row.appendChild(el('span', 'k', r.k));
-      const track = el('div', 'track'), fill = el('div', 'fill');
-      fill.style.width = Math.max(3, (r.w / max) * 100) + '%';
-      track.appendChild(fill); row.appendChild(track);
-      row.appendChild(el('span', 'v', r.v));
-      card.appendChild(row);
-    }
-    two.appendChild(card);
-  };
-  const slow = Object.entries(DB.bigrams).filter(([k, v]) => v[0] >= 5)
-    .map(([k, v]) => ({ k, w: v[1] / v[0], v: Math.round(v[1] / v[0]) + ' ms' }))
-    .sort((a, b) => b.w - a.w).slice(0, 10);
-  barCard('slowest letter pairs', 'time between the two keys', slow, 'Keep typing. This fills in after a few tests.');
-  const keysBad = Object.entries(DB.keys).filter(([k, v]) => v[0] >= 30 && v[1] > 0)
-    .map(([k, v]) => ({ k, w: v[1] / v[0], v: ((v[1] / v[0]) * 100).toFixed(1) + '% missed' }))
-    .sort((a, b) => b.w - a.w).slice(0, 10);
-  barCard('most missed keys', 'how often you hit something else', keysBad, 'Keep typing. This fills in after a few tests.');
-  two.appendChild(heatCard());
-
-  const sw = slowWords().slice(0, 10).map(s => ({ k: s.w, w: 1 / Math.max(s.wpm, 5), v: s.wpm ? Math.round(s.wpm) + ' wpm' : 'missed' }));
-  barCard('slowest words', 'the training mode has a drill for them', sw, 'Keep typing. This fills in after a few tests.', true);
-  const vr = Object.entries(DB.vim).filter(([k, v]) => v[0] >= 2 && v[1] < v[0])
-    .map(([k, v]) => ({ k: k.slice(k.indexOf(':') + 1), w: 1 - v[1] / v[0], v: Math.round((v[1] / v[0]) * 100) + '% first try' }))
-    .sort((a, b) => b.w - a.w).slice(0, 10);
-  if (Object.keys(DB.vim).length) barCard('commands to review', 'right on the first try', vr, 'Nothing to review.', true);
 
   // recent tests
   const recCard = el('div', 'card');
@@ -448,6 +309,7 @@ function renderStats() {
   }
   t2.appendChild(tb2); wrap2.appendChild(t2); recCard.appendChild(wrap2);
   stack.appendChild(recCard);
+  stack.appendChild(levelCard());
 }
 
 function deleteResult(r) {

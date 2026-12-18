@@ -1,4 +1,4 @@
-// typeahead: the economy of the card game.
+// Lumen: the economy of the card game.
 //   🪙 silver: what fights give (the old coins).  🟡 gold: rare, only for flawless levels, deep runs and
 //   trophies; the premium packs cost gold.  ✨ shards: from duplicate cards and unlocked cards; the forge
 //   turns them into cards or gold.

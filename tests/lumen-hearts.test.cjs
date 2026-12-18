@@ -145,7 +145,7 @@ test('A wrong answer takes one heart, a right one hits the creature, however lon
   assert.equal(R.light, 3);
 });
 
-test('The same for a guardian; new cards count too, and a shield takes one hit per floor', () => {
+test('The same for a guardian; new cards count too', () => {
   {
     const { g, run } = dive(), R = run(), foe = enterFight(g, R, true);
     foe.hp = foe.max = 500;
@@ -167,14 +167,22 @@ test('The same for a guardian; new cards count too, and a shield takes one hit p
     say(g, false, 1500);
     assert.equal(R.light, 3, 'the same card wrong again');
   }
-  {
-    const { g, run } = dive(), R = run(), foe = enterFight(g, R);
-    foe.hp = foe.max = 500;
-    R.relics.push('scales');
+});
+
+test('Nothing you carry softens a wrong answer, and nothing brings you back', () => {
+  const items = require('../static/js/64-lumen-items.js').LIST, gone = ['shell', 'scales', 'ink', 'moon', 'ballast', 'oracle', 'hedge', 'flare', 'anchor', 'squidjet'];
+  for (const it of items) assert.ok(!/shield|takes a hit|one more chance|is free|are free|skip/i.test(it.desc), it.id + ': ' + it.desc);
+  const all = [...new Set([...items.map(i => i.id), ...Object.keys(require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'static/js/64-lumen-relics.js'), 'utf8').replace("'use strict';", '') + ';LumenRelics').NEW), ...gone])];
+  for (const k of all) {
+    const { g, run } = dive(), R = run(), foe = enterFight(g, R, true);
+    foe.hp = foe.max = 5000;
+    R.relics.push(k, k, k);
+    Object.assign(R, { suit: true, cover: 3, charm: true, light: 2 });   // leftovers of an old save
     say(g, false, 1500);
-    assert.equal(R.light, 5);
+    assert.equal(R.light, 1, k + ' took the hit');
     say(g, false, 1500);
-    assert.equal(R.light, 4);
+    g.advance(4000);
+    assert.equal(run(), null, k + ' saved you');
   }
 });
 

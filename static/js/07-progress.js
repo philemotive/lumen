@@ -1,4 +1,4 @@
-// typeahead: xp, levels, ranked ladders, unlocks, quests and the celebrations
+// Lumen: xp, levels, ranked ladders, unlocks, quests and the celebrations
 'use strict';
 
 /* ------------------------------------------------------------------ xp, levels, streak */
@@ -138,8 +138,8 @@ const THEMES = [
   ['paper', 'paper', 10, '#f3f1ea', '#2747d9'],
 ];
 const CARETS = [['line', 'line', 1], ['block', 'block', 3], ['under', 'underline', 5]];
-const lsGet = (k, d) => { try { const v = localStorage.getItem('typeahead.' + k); return v == null ? d : v; } catch (e) { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem('typeahead.' + k, v); } catch (e) { /* ignore */ } };
+const lsGet = (k, d) => { try { const v = localStorage.getItem('lumen.' + k); return v == null ? d : v; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem('lumen.' + k, v); } catch (e) { /* ignore */ } };
 function unlocksAt(lvl) {
   return THEMES.filter(t => t[2] === lvl).map(t => ({ kind: 'theme', id: t[0], name: t[1] + ' display', bg: t[3], accent: t[4] }))
     .concat(CARETS.filter(c => c[2] === lvl).map(c => ({ kind: 'caret', id: c[0], name: c[1] + ' caret' })));

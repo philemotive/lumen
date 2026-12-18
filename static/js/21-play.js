@@ -1,4 +1,4 @@
-// typeahead: difficulty and the game layer. you choose how much help you get (easy, medium, hard),
+// Lumen: difficulty and the game layer. you choose how much help you get (easy, medium, hard),
 // per subject and for the daily session. on top of the learning: a combo for clean answers, big
 // tasks as boss fights, a chest at the end of a session, a medal for every day of the week and a
 // daily xp goal. all of it rewards doing the work cleanly, none of it adds a clock.

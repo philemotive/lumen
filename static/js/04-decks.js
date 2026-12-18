@@ -1,4 +1,4 @@
-// typeahead: the command decks: nvim, linux and C cards, spaced repetition, the card engine
+// Lumen: the command decks: nvim, linux and C cards, spaced repetition, the card engine
 'use strict';
 
 /* ------------------------------------------------------------------ more to learn from: parts of commands */

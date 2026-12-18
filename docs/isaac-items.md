@@ -1,5 +1,8 @@
 # Items, the Isaac way
 
+Since version 3.2 everything that softens a wrong answer is out of the game: guard and shields, `shell`,
+`scales`, `ink`, `moon`, `ballast`, `oracle`, `squidjet`, `flare` and `anchor`. This page is the first plan.
+
 Loot stops being a menu. Items lie on pedestals in the world; you walk onto one, your diver holds it up,
 and a banner shows its name and a one-line tagline. What it does you learn by playing (and in the item log).
 Every item changes how the next fights feel; stats are visible in a small stat column like Isaac's.

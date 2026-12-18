@@ -14,20 +14,19 @@ snippet, not the `keys`; the C "task" the player knows is the card's `quizPrompt
 ```js
 // static/asks/<deck>.js
 (() => {
-const t = q => ({ k: 't', q });              // theory: no situation, no code
-const p = (s, q) => ({ k: 'p', s, q });      // practice: s = short real situation, q = the ask
-const c = (code, q) => ({ k: 'c', code, q }); // practice: code/screen/output in a box + the ask
+const p = (s, q, own) => ({ k: 'p', s, q, ...own });       // s = what happened, q = the ask
+const c = (code, q, own) => ({ k: 'c', code, q, ...own });  // the same with code in a box; own = { s, a, alt }
 (window.TA_ASKS ||= {}).<deck> = {
-  '<card keys exactly as in the JSON "keys">': [t('…'), t('…'), p('…', '…'), c('…', '…')],
+  '<card keys exactly as in the JSON "keys">': [p('…', '…'), p('…', '…'), p('…', '…'), c('…', '…', { s: '…' })],
 };
 })();
 ```
 
 - The object key is the card's `keys`, byte for byte (also for C, where `keys` and `answer`
   differ, e.g. key `return 0;` has the answer `EXIT_FAILURE`).
-- The game shows `s` as a small paragraph above `q`, and `code` in a monospace box under `q`.
+- The game shows `s` first, then `code` in a monospace box, then `q`.
   It is **plain text**: no Markdown, backticks show up literally.
-- `t` counts as theory. Every `p` and every `c` counts as practice, so a `c` must be a real task.
+- There are no textbook questions (`t`) any more. The checker refuses them, and every question without a situation `s`.
 - Check your deck: `node tools/check_asks.cjs <deck>`. It must print no problems for your cards.
   It drops any question that leaks the answer (5.), so a "dropped" line means: rewrite.
 
@@ -61,17 +60,27 @@ Write for a beginner who reads English at B1 level and has never worked in an of
 
 ## 2. The four questions
 
-Every card has one direct question and three real situations. All four lead to the same one answer.
+Every card has four real situations that lead to the same one answer. No textbook question
+("Which command …?", "What does … return?") without a story.
 
-| # | Kind | It asks | Example (git `git branch -D feature`) |
-|---|---|---|---|
-| 1 | `t` | what the command does, as a direct question | "Which command deletes the branch "feature" even if it was never merged?" |
-| 2-4 | `p` (nvim and C also `c`) | a real moment, then a clear task | s: "The branch "feature" was never merged. You are sure that you do not want this work." q: "Delete the branch by force, without the merge check." |
+- **Something happened to you.** The best ones begin with a slip: "You pressed Enter too early, and your commit is
+  called "asdf"." Then comes the task: "Open the commit again and write a real message."
+- **It must be true.** The tool really behaves like that, the message really looks like that, the numbers are right.
+  Compile C code before you write what it prints.
+- **A cursor position is not a situation.** Not "The cursor is on the s. Go to the t.", but "You want to fix the end
+  of this word, but you went one letter too far."
+- **Code stands in the code block,** never in the sentence: a call with arguments, an assignment, a declaration, a tag.
+  The name of one function or variable may stay in the text. The checker refuses the rest.
 
 - **Name the deciding fact.** Merged or not merged, staged or not staged, keep or delete, this file or
   all files, local or on the server. Without this fact two commands would be right, so the question is wrong.
 - **Never only an output.** linux, git, tmux and net questions do not show a screen or an error to guess
   from. Say in words what happened and what you want. nvim may show text with the cursor `|`, C shows code.
+- **The test for every word:** could the player know it without being told? Then it is part of the answer and stays out.
+  Only things that come from outside may be in the question: the name of *this* file, server, branch or the number you want.
+  Out: `ifconfig.me`, `/etc/hosts`, port 53 for DNS, 443 for https, `en0`, `755`, `EDITOR`, `.gitignore`, `origin`, `%h`.
+  In: notes.txt, example.org, port 8080 of *your* server, "every 2 seconds". When a fact is out, other right answers
+  must count (`TA_ALT`). `KNOW` in `tools/check_asks.cjs` guards the ones that went wrong before.
 - **Only the data, never the tool.** "Ask 1.1.1.1 about example.org" is right, "Type the dig command" is not.
   Keep the names and numbers the answer needs and leave out the rest: no "using …", no "with one command",
   no "with HEAD", no number of keys. The checker refuses a question that names its tool.

@@ -54,27 +54,21 @@ const Lumen = (() => {
     diver: ['Pearl diver', 'pearl', '+1 pearl for every creature you clear', 'common'],
     remora: ['Remora', 'heart', 'Each room you clear may bring a heart (rarely)', 'common'],
     slack: ['Slack tide', 'clock', 'A surge needs 25% less speed', 'common'],
-    scales: ['Mirror scales', 'shield', 'One shield on every floor', 'rare'],
-    ink: ['Ink sac', 'drop', 'Creatures need one more turn before they strike', 'rare'],
-    shell: ['Pressure shell', 'shell', 'One shield on every floor', 'rare'],
     rhythm: ['Tidal rhythm', 'wave', 'Your first surge in each room may bring a heart (rarely)', 'rare'],
     fang: ['Angler fang', 'fang', 'Every 2 clean strikes trigger Tidebreak and raise combo damage (up to +4)', 'rare'],
     crown: ['Coral crown', 'crown', 'Guardians take 30% more damage', 'rare'],
     eye: ['Deep eye', 'eye', 'Every floor shows its whole map, secret room included', 'rare'],
     heart: ['Abyssal heart', 'heart', 'The guardian leaves you its heart twice as often', 'epic'],
     siren: ['Siren song', 'wave', 'Creatures have 20% less health', 'epic'],
-    moon: ['Moon jelly', 'moon', 'Once: losing your last heart leaves you one', 'epic'],
   };
   const STACK = new Set(['lure', 'organ']);
   const RAR_W = { common: 10, rare: 5, epic: 1.6 };
   const RAR_PRICE = { common: 9, rare: 14, epic: 22 };
   // what you keep between dives, bought with banked pearls
   const GEAR = [
-    ['suit', 'Reinforced suit', 'One shield at the start of every dive', 40],
     ['kit', 'Sonar kit', 'Start every dive with 2 sonar pings', 30],
     ['lamp', 'Spare lamp', 'Start every dive with a random adaptation', 60],
     ['chart', 'Chart table', 'See every room of a floor from the start (not the secret)', 50],
-    ['moon', 'Moon charm', 'Once per dive: losing your last heart leaves you one', 120],
   ];
   const TRAITS = {
     armored: ['Armored', 'shield', 'Every strike deals 1 less'],
@@ -124,6 +118,7 @@ const Lumen = (() => {
     fang: 'M4 5h16l-3 6-2-3-3 11-3-11-2 3Z',
     eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
     moon: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10Z',
+    chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
     back: 'M20 12H4M11 5 4 12 11 19',
     pause: 'M8 5v14M16 5v14',
     reset: 'M3 11a9 9 0 1 1 2.4 7M3 4v7h7',
@@ -221,7 +216,7 @@ const Lumen = (() => {
   const IM = typeof LumenItems === 'object' ? LumenItems : null;
   if (IM) IM.install({ RELICS, P, api: {} });
   const IT = (hook, ctx) => (IM && IM[hook]?.(ctx)) || 0;
-  const ST = () => IM ? IM.stats(run()) : { damage: nOf('organ'), light: run()?.max || 0, tempo: has('slack') ? 25 : 0, luck: 0, guard: has('shell') ? 1 : 0 };
+  const ST = () => IM ? IM.stats(run()) : { damage: nOf('organ'), light: run()?.max || 0, tempo: has('slack') ? 25 : 0, luck: 0 };
   const ACTIVE0 = 'bloomburst';
   const activeOf = R => IM?.get(R?.active || ACTIVE0) || { id: ACTIVE0, name: 'Glow Bloom burst', tagline: 'Bloom!', charge: 10, icon: 'leaf', desc: 'Your next 3 clean strikes hit twice as hard and delay the creature' };
   // every item found, over all dives (the item log)
@@ -307,8 +302,8 @@ const Lumen = (() => {
     return use ? { use } : null;
   }
   // The same answer, asked in other words. static/asks/<deck>.js holds at least four questions per card:
-  // theory (t), a real situation (p) and code or a screen to read (c). Index 0 is always the card's own
-  // task, so a known card never comes back as the one sentence that gives away its answer.
+  // always a real situation (p), or one with code or a screen to read (c). Index 0 stands for the card's own
+  // task, which is only asked when a card has no questions.
   // Two cards with the same keys in different modes (o, I in visual mode) are told apart as 'keys@mode'.
   const ASK_KINDS = new Set(['t', 'p', 'c']);
   function asksOf(c) {
@@ -330,9 +325,11 @@ const Lumen = (() => {
   // in a row for a card, and all of them before one comes back. Returns an index: 0 is the card's own task, n is asksOf(c)[n - 1].
   function pickAsk(c) {
     const asks = asksOf(c);
-    if (!asks.length || !gmMem(c.id)?.n) return 0;
+    if (!asks.length) return 0;
+    // the plain task of a card is a label, not a question: it tells too much, and it has no real situation
+    if (!gmMem(c.id)?.n) return 1;
     const last = L().asked?.[c.id] ?? 0;
-    const options = [...Array(asks.length + 1).keys()].filter(i => i !== last && !(i === 0 && isHard()));
+    const options = [...Array(asks.length + 1).keys()].filter(i => i !== last && i !== 0);
     // every wording of a card comes once before one returns
     const W = (L().worded ||= {}), used = W[c.id] || [];
     let open = options.filter(i => !used.includes(i));
@@ -532,6 +529,10 @@ const Lumen = (() => {
   // a graded answer. "sure" is the wager (Shift+Enter): sure and right is the strongest evidence,
   // sure and wrong is a false memory (hypercorrection: it resets the card and sticks once corrected)
   function grade(c, right, helped, sure) {
+    if (SX) {   // the log behind the stats page: every answer, how fast and how it went wrong
+      const mine = Q?.c?.id === c.id, R0 = run();
+      SX.note(L(), { at: Date.now(), id: c.id, right, helped, ms: mine ? performance.now() - Q.tShown : 0, how: mine ? Q.how : 1, typed: mine ? Q.tried : '', stars: stars(c), bet: sure, n: R0 ? R0.stats.cards : 0 });
+    }
     if (!right) {   // today's misses: they lead the round before sleep (64-lumen-night.js)
       const M = (L().slips ||= {}), now = Date.now();
       for (const k of Object.keys(M)) if (now - M[k] > 864e5) delete M[k];
@@ -1070,16 +1071,14 @@ const Lumen = (() => {
     const max = HEARTS - (dv === 'archivist' || dv === 'echo' ? 1 : 0);
     const rested = restedNow();
     S.run = { floor: 1, light: max, max, pearls: 0, sonar: gear('kit') ? 2 : 0, relics: [], combo: 0, best: 0, picks: 0, recent: [], revenge: [], cleared: 0, seed: Date.now() % 100000,
-      stats: { clean: 0, helped: 0, missed: 0, surge: 0, rooms: 0, kills: 0, learned: [], miss: [], cards: 0 }, charm: gear('moon') };
-    Object.assign(S.run, { hearts: true, suit: !!(gear('suit') || S.boon === 'light') });
+      stats: { clean: 0, helped: 0, missed: 0, surge: 0, rooms: 0, kills: 0, learned: [], miss: [], cards: 0 } };
+    S.run.hearts = true;
+    S.run.began = Date.now();
     live = true;
     S.run.goal = pool().map((c) => c.id);   // what you have to answer to win
     S.run.done = {};
     Object.assign(S.run, { diver: dv, current: currentId(), rested, rested0: rested, hard: !!S.hard && hardOpen(), nets: WD ? WD.NETS : 0, active: ACTIVE0, itemsSeen: [] });
-    if (S.training?.shield) {
-      S.run.cover = 1;   // earned in a mission
-      delete S.training.shield;
-    }
+    if (S.boon === 'sonar') S.run.sonar += 3;
     if (S.training?.banked) {
       S.run.sonar += S.training.banked;
       S.training.banked = 0;
@@ -1151,8 +1150,9 @@ const Lumen = (() => {
     R.light = Math.min(R.max, R.light + n);
     return R.light - before;
   }
-  // guard takes light off every bite, never below 1; the Abyss Mark adds one
-  const biteCost = n => H() ? 1 : Math.max(1, n + (IM ? IM.bitePlus(run()) : 0) - ST().guard);
+  // the old game of light: the Abyss Mark adds one to every bite
+  const biteCost = n => H() ? 1 : Math.max(1, n + (IM ? IM.bitePlus(run()) : 0));
+  const SX = typeof LumenStats === 'object' ? LumenStats : null;   // 64-lumen-stats.js, optional
   // BOUNTIES (64-lumen-bounties.js, optional): three goals per zone, the dive score, lamp colours
   const BN = typeof LumenBounties === 'object' ? LumenBounties : null;
   const bHost = {
@@ -1187,32 +1187,14 @@ const Lumen = (() => {
   const HEARTS = 5;
   const H = () => !!run()?.hearts;
   const lt = (n) => H() ? (n === 1 ? '1 heart' : n + ' hearts') : n + ' light';
-  // a wrong answer (or a reveal) always costs a heart, whatever the card. Only a shield can take the hit, and you
-  // see the shields you have next to your hearts.
-  function heartMiss(foe, o) {
-    const R = run(), toll = Math.min(R.pearls, tollOf(foe)), free = freeMiss(foe, o);
+  // a wrong answer (or a reveal) always costs a heart, whatever the card and whatever you carry. There are no
+  // shields and no second life: keep it that way.
+  function heartMiss(foe) {
+    const R = run(), toll = Math.min(R.pearls, tollOf(foe));
     if (toll) R.pearls -= toll;
     const tail = toll ? '  ·  −' + toll + (toll === 1 ? ' pearl' : ' pearls') : '';
-    if (free) { flashText(free + tail, 'gold'); return false; }
     flashText(foe.name + ' hits you  ·  −1 heart' + tail, 'bad');
     return hurt(1);
-  }
-  // shields: some are used up for good (the suit, an item you used), the others grow back on the next floor
-  const floorShields = () => ST().guard + (has('scales') ? 1 : 0) + (typeof LumenRelics === 'object' && LumenRelics.setLevel?.('guard') ? 1 : 0);
-  const shieldsUsed = (R) => (R.guarded?.floor === R.floor ? R.guarded.n : 0);
-  const shieldsOf = (R) => (R.suit ? 1 : 0) + (R.cover || 0) + Math.max(0, floorShields() - shieldsUsed(R));
-  function freeMiss(foe, o) {
-    const R = run();
-    if (o.bet && has('oracle') && !foe.oracleUsed) { foe.oracleUsed = true; return 'Oracle Pearl  ·  the lost bet is free'; }
-    if (foe.boss && has('ink') && (foe.inkUsed || 0) < 2) { foe.inkUsed = (foe.inkUsed || 0) + 1; return 'Ink Sac  ·  the guardian misses you'; }
-    if (R.guarded?.floor !== R.floor) R.guarded = { floor: R.floor, n: 0, bet: false };
-    if (o.bet && has('hedge') && !R.guarded.bet) { R.guarded.bet = true; return 'Hermit hedge  ·  the lost bet is free'; }
-    if (!shieldsOf(R)) return null;
-    if (floorShields() > R.guarded.n) R.guarded.n++;
-    else if (R.cover > 0) R.cover--;
-    else R.suit = false;
-    const left = shieldsOf(R);
-    return 'Your shield breaks  ·  ' + (left ? left + ' left' : 'the next hit costs a heart');
   }
   // what makes a wrong answer dearer takes pearls
   const tollOf = (foe) => (foe.traits?.includes('venom') ? 2 : 0) + (foe.traits?.includes('swift') ? 1 : 0)
@@ -1227,31 +1209,12 @@ const Lumen = (() => {
   // a bite: returns true when the dive is over
   function hurt(n) {
     const R = run();
-    if (R.hearts && R.suit) {
-      R.suit = false;
-      flashText('The suit takes the hit  ·  no heart lost', 'gold');
-      return false;
-    }
     n = biteCost(n);
     R.light -= n;
     const contact = stage?.hurt(Math.min(1.4, 0.5 + n * 0.18));
     if (contact) later(snd.bite, contact);
     else snd.bite();
     if (R.light > 0) return false;
-    if (has('moon')) {
-      R.relics.splice(R.relics.indexOf('moon'), 1);
-      R.light = R.hearts ? 1 : Math.ceil(R.max / 2);
-      flashText(R.hearts ? 'Moon jelly · one heart left' : 'Moon jelly · light restored');
-      sfx('level');
-      return false;
-    }
-    if (R.charm) {
-      R.charm = false;
-      R.light = R.hearts ? 1 : Math.ceil(R.max / 2);
-      flashText(R.hearts ? 'Moon charm · one heart left' : 'Moon charm · light restored');
-      sfx('level');
-      return false;
-    }
     R.light = 0;
     return true;
   }
@@ -1596,25 +1559,11 @@ const Lumen = (() => {
     const it = activeOf(R), foe = R.foe;
     if (it.id !== ACTIVE0) {
       if (it.id === 'kelpwrap' && !(foe && catchable(foe))) return flashText('Kelp Wrap needs a wild creature');
-      if (it.id === 'squidjet' && Q.net) return flashText('Put the net away first  ·  ↑');
       R.bloom = 0;
       snd.bloomIn();
       stage?.ring?.(1.1, '#9ffcef', true);
       flashText(it.name + '!', 'big');
-      if (it.id === 'squidjet') {
-        // the question is skipped: no grade, no miss, no turn
-        foe.q = null;
-        Q.phase = 'done';
-        Q.result = 'Skipped  ·  not graded';
-        busy = true;
-        save();
-        paint();
-        return later(() => ask(), 450);
-      }
-      if (R.hearts && (it.id === 'flare' || it.id === 'anchor')) R.cover = (R.cover || 0) + 1;
-      else if (it.id === 'flare') foe.charge = Math.min(foe.charge + foe.chargeMax, foe.chargeMax * 2);
-      else if (it.id === 'anchor') foe.charge += 2;
-      else if (it.id === 'kelpwrap') R.wrap = true;
+      if (it.id === 'kelpwrap') R.wrap = true;
       else if (it.id === 'pearlbomb') {
         const before = foe.hp;
         foe.hp = Math.max(foe.hp - (6 + Math.floor(R.floor / 3)), Math.min(before, (!foe.pack || foe.pack.n === foe.pack.total) ? roomLeft(foe) : 0));
@@ -1745,7 +1694,6 @@ const Lumen = (() => {
     let charge = boss ? (fe >= 10 ? 2 : 3) : fe <= 3 ? 4 : fe <= 9 ? 3 : 2;
     if (spec) charge = Math.max(1, charge + spec.charge);
     if (traits.includes('swift')) charge = Math.max(1, charge - 1);
-    if (has('ink')) charge++;
     const dmg = 1 + Math.floor((fe - 1) / 4) + Math.floor(late / 3) + (boss ? 1 : 0) + (R.hard ? 1 : 0) + (EV ? EV.biteExtra(R) : 0) + (spec ? spec.bite : 0);
     const kind = spec ? spec.name : FOES[v].toLowerCase();
     const name = boss ? z.boss : wild ? 'Wild ' + (spec ? spec.name : WD.nameOf(v, wst)) : echo ? 'Echo of ' + (spec ? spec.name : 'a ' + kind) : (traits.length ? TRAITS[traits[0]][0] + ' ' : st >= 3 ? STAR_NAME[st] + ' ' : '') + kind;
@@ -1766,7 +1714,7 @@ const Lumen = (() => {
     }
     RX('start', R.foe);
     if (pack && pack.affix !== 'rival') R.foe.name = sent((pack.affix === 'haunted' ? 'Haunted ' : 'Kindred ') + kind);
-    if (IX && !boss && !R.hearts) IX.init(R.foe, { floor: f, ink: has('ink') });
+    if (IX && !boss && !R.hearts) IX.init(R.foe, { floor: f });
     mode = 'fight';
     save();
     snd.start();
@@ -2129,6 +2077,8 @@ const Lumen = (() => {
       if (R.bloomLeft > 0) endBloom(true);
       if (foe.pack) foe.pack.clean = false;
       const known = knownCard(c) && !Q.situation;
+      Q.tried = typed;
+      Q.how = slip(typed, Q.text) ? 2 : confusedWith(c, typed) ? 4 : 1;
       grade(c, false, false, sure);
       noteMiss(c);
       bounty('miss', { deck: c.deck });
@@ -2150,18 +2100,15 @@ const Lumen = (() => {
         later(die, 3200);
         return;
       }
-      let bite = (foe.dmg + (foe.traits.includes('venom') ? 1 : 0)) * (sure && !(has('oracle') && !foe.oracleUsed && (foe.oracleUsed = true)) ? 2 : 1) * (foe.move === 'mimic' && c.id === foe.mimicId ? 2 : 1) * (R.hard ? 2 : 1);
-      const scales = !R.hearts && !tactic?.block && has('scales') && !foe.scalesUsed;
-      if (!R.hearts) bite += RX('bite', { foe, sure, bite, scales, block: !!tactic?.block });
-      if (scales) foe.scalesUsed = true;
-      else if (R.hearts) dead = heartMiss(foe, { bet: sure });
+      let bite = (foe.dmg + (foe.traits.includes('venom') ? 1 : 0)) * (sure ? 2 : 1) * (foe.move === 'mimic' && c.id === foe.mimicId ? 2 : 1) * (R.hard ? 2 : 1);
+      if (!R.hearts) bite += RX('bite', { foe, sure, bite, block: !!tactic?.block });
+      if (R.hearts) dead = heartMiss(foe);
       else if (!tactic?.block) dead = hurt(bite);
       if (foe.traits.includes('regen')) foe.hp = Math.min(foe.max, foe.hp + 2);
       save();
       paint();
       if (tactic?.block) flashText('Braced · bite blocked');
       else if (R.hearts) { /* heartMiss said it */ }
-      else if (scales) flashText('Mirror scales · no bite');
       else if (sure) flashText('Bet lost  ·  −' + biteCost(bite) + ' light', 'bad');
       else if (slipped && known) flashText('A slip, not a gap  ·  −' + biteCost(bite) + ' light', 'bad');
       tip('miss', 'Read it, then press Enter and recall it once more from memory to strike back.');
@@ -2182,10 +2129,11 @@ const Lumen = (() => {
     R.stats.missed++;
     R.stats.cards++;
     met(c, false);
+    Q.how = 3;
     grade(c, false, false, false);
     noteMiss(c);
     bounty('miss', { deck: c.deck });
-    const dead = R.hearts && heartMiss(foe, {});
+    const dead = R.hearts && heartMiss(foe);
     if (R.hearts) { /* heartMiss */ }
     else if (R.hard) R.light = Math.max(1, R.light - 2);
     else if (R.floor >= 3 && R.light > 1) R.light -= 1;
@@ -2688,6 +2636,8 @@ const Lumen = (() => {
       left: how === 'left' || how === 'break', long: how === 'break', won: how === 'won', cards: goalOf(R) };
     if (BN) S.log.score = BN.finish(R, S);
     addScore(S, R, S.log);
+    if (SX && S.log.tally) SX.dive(S, { at: S.log.at, ...S.log.tally, floor: R.floor, ms: R.began ? Date.now() - R.began : 0, miss: R.stats.missed, help: R.stats.helped, combo: R.best,
+      ...(how === 'won' ? { won: true } : { end: how === 'left' ? 'you left' : how === 'break' ? 'long break' : 'no hearts' }) });
     S.hist = (S.hist || []).concat({ at: Date.now(), depth, floor: R.floor, hard: !!R.hard }).slice(-30);
     S.run = null;
     R.foe = null;
@@ -3302,10 +3252,10 @@ const Lumen = (() => {
   }
   // The stat column, like Isaac's: damage, light, tempo, luck, guard. A stat that just changed shows an arrow.
   const STAT_ROWS = [['damage', 'Damage', 'bolt', 'Added to every clean strike'], ['light', 'Hearts', 'heart', 'The most hearts you can have'], ['tempo', 'Tempo', 'clock', 'How fast counts as a surge'],
-    ['luck', 'Luck', 'leaf', 'Net holds and critical hits'], ['guard', 'Guard', 'shield', 'Shields you get on every floor: each takes one hit']];
+    ['luck', 'Luck', 'leaf', 'Net holds and critical hits']];
   let statSeen = null;
   function statCol(R) {
-    const st = ST(), val = { damage: (IM ? IM.BASE_DAMAGE : 3) + st.damage, light: st.light, tempo: 100 + st.tempo, luck: st.luck, guard: st.guard };
+    const st = ST(), val = { damage: (IM ? IM.BASE_DAMAGE : 3) + st.damage, light: st.light, tempo: 100 + st.tempo, luck: st.luck };
     const now = Date.now(), first = !statSeen || statSeen.run !== R.seed;
     if (first) statSeen = { run: R.seed, v: { ...val }, at: {} };
     const col = el('div', 'lm-statcol');
@@ -3593,9 +3543,16 @@ const Lumen = (() => {
     return box;
   }
   function questionEl(box, c) {
+    // everywhere the same clean question; the task is only for cards that have none
+    const ask = asksOf(c).find(a => !a.a);
+    if (ask) {
+      askEl(box, ask);
+      markNames(box);
+      return;
+    }
     // the tmux tasks end with the name of the command, (kill-pane): right in a list, too much in a question
     const task = c.deck === 'tmux' ? c.desc.replace(/\s*\([a-z]+-[a-z]+( [^)]*)?\)$/, '') : c.desc;
-    box.append(markNames(el('h2', '', sent(task))));
+    box.append(markNames(el('h2', 'lm-qtext', sent(task))));
     if (c.quiz) {
       box.classList.add('lm-quiz');
       box.append(el('pre', 'lm-snippet', c.quiz.code));
@@ -3644,12 +3601,13 @@ const Lumen = (() => {
   }
   function askEl(box, a) {
     box.classList.add('lm-ask-' + a.k);
-    if (a.k === 'p' && a.s) box.append(el('p', 'lm-scene', a.s));
-    box.append(el('h2', '', a.q));
-    if (a.k === 'c' && a.code) {
+    // what happened, then the code in its own block, then the question
+    if (a.s) box.append(el('p', 'lm-qtext', a.s));
+    if (a.code) {
       box.classList.add('lm-quiz');
       box.append(el('pre', 'lm-snippet', a.code));
     }
+    box.append(el('h2', 'lm-qtext', a.q));
   }
   function notesEl(notes) {
     const box = el('aside', 'lm-notes');
@@ -4384,7 +4342,7 @@ const Lumen = (() => {
       box.classList.add('hearts');
       const row = el('span', 'lm-hearts');
       for (let i = 0; i < R.max; i++) row.append(ico('heart'));
-      box.append(row, el('span', 'lm-shields'));
+      box.append(row);
     }
     const bar = el('div', 'lm-light-bar');
     bar.style.setProperty('--ticks', Math.min(32, R.max));
@@ -4397,10 +4355,6 @@ const Lumen = (() => {
     box.title = R.light + ' of ' + R.max + (R.hearts ? ' hearts' : ' light');
     if (R.hearts) {
       [...box.querySelectorAll('.lm-hearts > *')].forEach((x, i) => x.classList.toggle('on', i < R.light));
-      const n = shieldsOf(R), sh = $('.lm-shields', box);
-      sh.replaceChildren(...Array.from({ length: n }, () => ico('shield')));
-      sh.title = n + (n === 1 ? ' shield: it takes' : ' shields: each takes') + ' one hit for you';
-      if (n) box.title += ', ' + n + (n === 1 ? ' shield' : ' shields');
     }
     box.setAttribute('aria-label', box.title);
     box.classList.toggle('low', R.light <= Math.max(2, R.max * 0.25));
@@ -5007,17 +4961,39 @@ const Lumen = (() => {
   }
   // a typed recall from memory in a small sheet; a miss shows the answer, then asks again from memory.
   // onDone(true) only for a clean first try (ungraded: the scheduler is not touched here)
-  // once: one try only, a miss shows the answer and that is it
+  // once: one try only. A miss (or Enter on an empty line) shows the right command and waits for OK; whatever
+  // closes the sheet then, the try is spent
   function recallSheet(card0, label, foot, onDone, onCancel, once) {
     const c = gmDiveCard(card0), want = txt(c);
     let typed = '', phase = 'ask', out, msg;
     const leave = fn => closeSheet(() => { paint(); root?.focus({ preventScroll: true }); fn?.(); });
+    const ok = () => { if (phase !== 'missed') return; phase = 'done'; leave(() => onDone(false)); };
+    const missed = () => {
+      const tried = typed.trim();
+      phase = 'missed';
+      sheet('gate', (box) => {
+        box.append(micro(label), signEl(c));
+        questionEl(box, c);
+        if (tried) box.append(el('p', 'lm-gate-tried', tried));
+        const right = el('div', 'lm-gate-right');
+        right.append(el('small', '', 'The correct answer'), el('code', '', want));
+        if (c.w) right.append(el('span', '', sent(c.w)));
+        box.append(right, btn('OK', ok, 'lm-primary', null, 'Enter'));
+      }, ok);
+      overlay.typing = true;
+      overlay.locked = true;
+      overlay.key = (e) => {
+        e.preventDefault();
+        if (e.key === 'Enter' || e.key === 'Escape') ok();
+        return true;
+      };
+    };
     const draw = () => {
       out.textContent = typed;
       out.classList.toggle('lm-caret', phase === 'ask' || phase === 'retry');
       msg.replaceChildren();
       if (phase === 'wrong') {
-        msg.append(el('span', '', 'Not quite. The answer is '), el('code', '', want), el('span', '', once ? '  ·  Enter' : '  ·  Enter, then recall it from memory'));
+        msg.append(el('span', '', 'Not quite. The answer is '), el('code', '', want), el('span', '', '  ·  Enter, then recall it from memory'));
       } else if (phase === 'retry') msg.append('Now from memory, with the answer hidden again.');
       else if (phase === 'done') msg.append('Correct');
       else msg.append(foot);
@@ -5036,15 +5012,14 @@ const Lumen = (() => {
       e.preventDefault();
       if (phase === 'done') return true;
       if (phase === 'wrong') {
-        if (k === 'Enter' && once) { phase = 'done'; leave(() => onDone(false)); }
-        else if (k === 'Enter') { phase = 'retry'; typed = ''; draw(); }
+        if (k === 'Enter') { phase = 'retry'; typed = ''; draw(); }
         return true;
       }
       if (k === 'Backspace') typed = typed.slice(0, -1);
       else if (k === 'Enter') {
-        if (!typed.trim()) return true;
-        const ok = correct(c, typed.trim());
-        if (phase === 'ask' && ok) {
+        if (!typed.trim() && !once) return true;
+        const hit = !!typed.trim() && correct(c, typed.trim());
+        if (phase === 'ask' && hit) {
           phase = 'done';
           sfx('coin');
           draw();
@@ -5052,7 +5027,8 @@ const Lumen = (() => {
           return true;
         }
         sfx('miss');
-        if (phase === 'retry' && ok) {
+        if (once) { missed(); return true; }
+        if (phase === 'retry' && hit) {
           phase = 'done';
           draw();
           setTimeout(() => overlay && leave(() => onDone(false)), 600);
@@ -6143,7 +6119,7 @@ const Lumen = (() => {
     if (!V || overlay || mode !== 'lobby') return;
     const gifts = [
       ['pearls', 'pearl', '+60 banked pearls', 'For gear, kept forever'],
-      ['light', 'shield', 'A hit for free', 'On your next dive'],
+      ['sonar', 'sonar', '+3 sonar pings', 'On your next dive'],
       [rollRelicFree(), 'spark', 'An adaptation to start with', 'On your next dive'],
     ].slice(0, Math.max(1, V.n));
     sheet('vault', (card) => {
@@ -6252,6 +6228,7 @@ const Lumen = (() => {
       const fresh = L().news !== NEWS()[0].v;
       row.append(btn("What's new", openNews, 'lm-ghost lm-news-btn' + (fresh ? ' fresh' : ''), 'spark', 'N'));
     }
+    if (SX) row.append(btn('Stats', openStats, 'lm-ghost lm-stats-btn', 'chart', 'T'));
     if (BN) row.append(btn('Bounties', openBounties, 'lm-ghost', 'crown', 'B'));
     if (IM) row.append(btn('Items  ·  ' + Object.keys(state.items || {}).filter(k => IM.get(k)).length + '/' + IM.LIST.length, openItemLog, 'lm-ghost lm-open-items', 'spark'));
     if ((state.packs || []).length) row.append(btn('Card packs (' + state.packs.length + ')', openPacks, 'lm-ghost lm-open-packs', 'star'));
@@ -6374,6 +6351,34 @@ const Lumen = (() => {
     text.append(pips);
     box.append(el('b', '', String(left)), text);
     return box;
+  }
+  // every number about how you play (64-lumen-stats.js, drawn with 60-viz.js)
+  function openStats() {
+    if (overlay || busy) return;
+    const cards = gmState().intro.map(gmCard).filter(Boolean).map(c => ({ id: c.id, deck: c.deck, name: txt(gmDiveCard(c)) + (c.deck === 'c' ? '   in   ' + c.keys : '') }));
+    const total = Object.fromEntries(GM_DECKS.map(d => [d, gmPath(d).length]));
+    let range = +lsGet('stats.range', 30);
+    sheet('stats', (card, close) => {
+      card.setAttribute('aria-label', 'Your Lumen stats');
+      const top = el('div', 'ls-top'), pick = el('div', 'vz-filter'), page = el('div', 'vz dark'), box = el('div', 'vz dark');
+      const draw = () => {
+        Viz.hideTip();
+        page.replaceChildren();
+        for (const b of pick.children) b.setAttribute('aria-pressed', String(+b.dataset.days === range));
+        LumenStats.page(page, LumenStats.build({ now: Date.now(), range, S: L(), C: gmState(), cards, total, decks: GM_DECKS, label: d => TOPIC[d] }), d => TOPIC[d]);
+      };
+      for (const [name, days] of [['7 days', 7], ['30 days', 30], ['All', 0]]) {
+        const b = el('button', '', name);
+        b.type = 'button';
+        b.dataset.days = days;
+        b.onclick = e => { e.stopPropagation(); range = days; lsSet('stats.range', days); draw(); };
+        pick.append(b);
+      }
+      box.append(pick);
+      top.append(el('h2', '', 'Your stats'), box, btn('Close', close, 'lm-ghost', null, 'Esc'));
+      card.append(top, page);
+      draw();
+    }, () => { Viz.hideTip(); paint(); });
   }
   const endWhy = (g) => g.won ? 'You won  ·  every card in one dive' : g.rec ? 'New record' : g.fatal ? 'Hardcore  ·  one mistake' : g.long ? 'The break was longer than 5 minutes' : g.left ? 'You ended the dive' : g.hearts ? 'No hearts left' : 'Your light went out';
   // the result of the dive that just ended, in one line on the start page
@@ -6543,16 +6548,15 @@ const Lumen = (() => {
       card.append(micro('Field guide'), el('h2', '', 'How Lumen works'));
       const steps = el('div', 'lm-steps');
       for (const [n, h, p] of [
-        ['01', 'Five hearts', 'A right answer hits the creature. A wrong answer, or a reveal, lets it hit you: one heart. Nothing else in a fight hurts you, and there is no clock. A shield next to your hearts takes one hit for you. New hearts are rare. A dive is one go: if you leave, it ends. Answer every card right in one dive and you win.'],
+        ['01', 'Five hearts', 'A right answer hits the creature. A wrong answer, or a reveal, lets it hit you: one heart. Nothing else in a fight hurts you, and there is no clock. Nothing takes the hit for you either, and nothing brings you back. New hearts are rare. A dive is one go: if you leave, it ends. Answer every card right in one dive and you win.'],
         ['02', 'Cover every subject', 'Answer at least six questions per room, eight against guardians. Each active subject gets a turn. Type your answer and press Enter to strike. The bar under your hearts tracks progress.'],
         ['03', 'Recall in stages', 'Copy once to study. Three spaced recalls without hints schedule a later review. Early practice still strikes, but earns no skill XP. A miss costs one learning step.'],
         ['04', 'Get unstuck', 'Tab offers a clue when available. Press Enter twice on an empty answer to reveal it as a miss. Read the correction, press Enter, then try from memory. Shift + Esc pauses.'],
         ['05', 'Hit harder', 'A fast recall surges, a streak and Bloom (↓) add damage. Shift + Enter bets on your answer for extra damage, and a lost bet costs a heart.'],
         ['06', 'Tidebreak', 'Every third clean recall releases Tidebreak and earns one pearl. A winning bet earns two instead. Angler fang shortens the streak to two. Study and hints preserve your streak. A miss resets it.'],
         ['07', 'Swim together', 'Clear a room without a miss or a hint and the creature swims beside you through the next fight. Watch it send light to your Tidebreak.'],
-        ['08', 'Brace or hunt', 'When the arrows appear, ← blocks a bite on a wrong answer and disables betting. → rewards an unaided answer with up to two light, or a pearl if full. Your answer still counts as usual.'],
-        ['09', 'Missions', 'Press M in the lobby or on the map. Solve a multi-step mission unaided or get every second recall right to earn a shield once a day. Practice costs no light and leaves your review schedule alone.'],
-        ['10', 'My cards', 'Open a card to check its memory level and examples. Stars on trading cards show rarity. Copies improve the finish.'],
+        ['08', 'Missions', 'Press M in the lobby or on the map. Solve a mission unaided or get every second recall right to earn a sonar ping once a day. Practice costs no light and leaves your review schedule alone.'],
+        ['09', 'My cards', 'Open a card to check its memory level and examples. Stars on trading cards show rarity. Copies improve the finish.'],
       ]) {
         const s = el('div');
         s.append(el('small', '', n), el('h3', '', h), el('p', '', p));
@@ -7029,7 +7033,7 @@ const Lumen = (() => {
     else {
       const top = el('header', 'lm-top');
       const brand = el('div', 'lm-brand');
-      brand.append(ico('lamp'), el('span', '', 'typeahead'));
+      brand.append(ico('lamp'), el('span', '', 'Lumen'));
       const nav = el('nav', 'lm-nav');
       nav.setAttribute('aria-label', 'Main');
       if (mode === 'lobby') nav.append(btn('How it works', openHelp, 'lm-ghost small', 'book'));
@@ -7138,6 +7142,11 @@ const Lumen = (() => {
       if (e.key.toLowerCase() === 'n' && mode === 'lobby' && NEWS()) {
         e.preventDefault();
         if (!e.repeat) openNews();
+        return;
+      }
+      if (SX && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        if (!e.repeat) openStats();
         return;
       }
       if (NT && e.key.toLowerCase() === 'z' && !run()) {

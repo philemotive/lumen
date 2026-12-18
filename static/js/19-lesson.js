@@ -1,4 +1,4 @@
-// typeahead: lessons. learn a command the way language apps teach a word, but for nvim, the shell and C:
+// Lumen: lessons. learn a command the way language apps teach a word, but for nvim, the shell and C:
 // the idea first (theory), then understand it (what does it do? which one did this?), take it apart
 // (fill the gap), recall it (type it from the task), use it in a real situation (apply), and finally
 // type it fast (speed round). mistakes come back at the end of the lesson until they are right.

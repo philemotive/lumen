@@ -1,4 +1,4 @@
-// typeahead: views, keyboard input, boot
+// Lumen: views, keyboard input, boot
 'use strict';
 
 /* ------------------------------------------------------------------ views + input */

@@ -283,3 +283,11 @@
 .lm-world-head :is(button, .lm-world-room), .lm-world-foot :is(button, a) { pointer-events: auto; }
 .lm-world-foot { margin-top: auto; }
 .lm-world .lm-wdlg { left: max(7%, calc(50% - 560px)); right: max(7%, calc(50% - 560px)); bottom: 64px; }
+
+/* a missed chest: what you typed, the right command big, then OK */
+.lm-s-gate .lm-gate-tried { margin: 0; font: 600 18px/1.4 var(--mono); color: #ff9fb0; text-decoration: line-through; text-decoration-thickness: 1px; }
+.lm-s-gate .lm-gate-right { display: grid; gap: 6px; padding: 14px 18px; border-radius: 12px; background: #ffd36e14; border: 1px solid #ffd36e4d; }
+.lm-s-gate .lm-gate-right small { font-size: 13.5px; color: #d9c89a; }
+.lm-s-gate .lm-gate-right code { font: 700 clamp(19px, 2vw, 26px)/1.35 var(--mono); color: #ffd36e; white-space: pre-wrap; }
+.lm-s-gate .lm-gate-right span { font-size: 15px; line-height: 1.45; color: #dfe9ec; }
+.lm-s-gate .lm-primary { align-self: flex-start; }

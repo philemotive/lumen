@@ -13,13 +13,11 @@ const LumenRelics = (() => {
     lantern: ['Lantern', 'Strikes after a lantern hint deal +2'],
     subject: ['Specialist', 'Specialist and Polyglot bonuses +1'],
     pearl: ['Hoard', '+2 pearls for every room you clear'],
-    guard: ['Guard', 'One more shield on every floor'],
   };
   // the pieces that were already in the game, tagged so they join the builds
   const OLD = {
-    lure: ['guard'], organ: ['combo'], bloom: ['combo', 'guard'], echo: ['lantern'], diver: ['pearl'],
-    remora: ['guard'], slack: ['surge'], scales: ['guard'], ink: ['guard'], shell: ['guard'],
-    rhythm: ['surge'], fang: ['combo'], heart: ['guard'], moon: ['guard'],
+    organ: ['combo'], bloom: ['combo'], echo: ['lantern'], diver: ['pearl'],
+    slack: ['surge'], rhythm: ['surge'], fang: ['combo'],
   };
   // [name, icon, what it does, rarity, tags]
   const NEW = {
@@ -29,7 +27,6 @@ const LumenRelics = (() => {
     riptide: ['Riptide fin', 'riptide', 'Two surges in a row: the second deals +3', 'rare', ['surge']],
     cowrie: ["Gambler's cowrie", 'cowrie', 'Won bets pay +1 pearl', 'common', ['bet', 'pearl']],
     dice: ['Nautilus dice', 'dice', 'Won bets deal +2 more', 'rare', ['bet']],
-    hedge: ['Hermit hedge', 'shield', 'One lost bet per floor costs no heart', 'rare', ['bet', 'guard']],
     wick: ['Glow wick', 'wick', 'Strikes with a lantern hint deal +2', 'common', ['lantern']],
     lesson: ['Lamp eel', 'eel', 'After a lantern hint, your next clean strike deals +3', 'rare', ['lantern']],
     fin: ['Specialist fin', 'target', 'Answers in your attuned subject deal +2 (attuned when found)', 'rare', ['subject']],
@@ -177,7 +174,6 @@ const LumenRelics = (() => {
       foe.charge = foe.chargeMax = Math.max(1, foe.charge - 1);
       if (!r.hearts) fire('codex', 'strikes a turn sooner', 'bad');
     }
-    if (has('ink') && !r.hearts) fire('ink', '+1 turn');
     if (has('siren')) fire('siren', '−20% health');
   }
   function lantern(r) {
@@ -260,14 +256,13 @@ const LumenRelics = (() => {
     return add;
   }
   const firstOf = tag => owned(R()).find(k => tagsOf(k).includes(tag));
-  // a wrong answer: returns the change to the bite. ctx: { foe, sure, bite, scales, block }
+  // a wrong answer: returns the change to the bite. ctx: { foe, sure, bite, block }
   function bite(ctx) {
     const r = R();
     if (!r) return 0;
     rx(r).lastSurge = false;
     delete ctx.foe.rxLesson;
-    if (ctx.scales) fire('scales', 'no bite');
-    if (ctx.scales || ctx.block) return 0;
+    if (ctx.block) return 0;
     let d = 0;
     if (has('kraken')) {
       d += 2;
@@ -277,17 +272,6 @@ const LumenRelics = (() => {
       d += 1;
       fire('hoard', '+1 bite', 'bad');
     }
-    if (ctx.sure && has('hedge')) {
-      d -= 1;
-      fire('hedge', '−1 bite');
-    }
-    const g = setLevel('guard', r);
-    if (g && !ctx.foe.rxGuard) {
-      ctx.foe.rxGuard = true;
-      d -= g;
-      fire(firstOf('guard'), 'set bonus −' + g + ' bite', 'set');
-    }
-    if (has('shell') && ctx.bite + d > 1) fire('shell', '−1 bite');
     return Math.max(1 - ctx.bite, d);
   }
   // a room is cleared

@@ -1,4 +1,4 @@
-// typeahead: packs, the collection, skills and rank of root.
+// Lumen: packs, the collection, skills and rank of root.
 //   packs       bronze, silver, gold, icon. opened like a trading card pack: swipe the top off, the cards
 //               come as a stack and you turn them one by one (epic and legendary wait face down, glowing),
 //               rarer cards shine in holo, the best card comes last. new cards wait to be trained before they join your deck (that is

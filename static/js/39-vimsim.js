@@ -1,4 +1,4 @@
-// typeahead: a small vim, just enough to replay the nvim cards on their examples. an example question
+// Lumen: a small vim, just enough to replay the nvim cards on their examples. an example question
 // ("it did this to your text: which card?") is only fair when exactly one card in the hand turns the
 // "before" into the "after". so every card is run on the before text here:
 //  - a card is only asked as an example when this vim reproduces its own example exactly,

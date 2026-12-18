@@ -93,6 +93,7 @@ const LumenNight = (() => {
     if (!S.night?.seen) N.n++;   // a check in two parts is still one night
     N.kept += kept;
     N.of += ids.length;
+    (S.mornings ||= []).push({ at: Date.now(), kept, of: ids.length });   // the stats page
     if (rest.length) Object.assign(S.night, { ids: rest, seen: true }); else S.night = null;
     return { kept, of: ids.length };
   }

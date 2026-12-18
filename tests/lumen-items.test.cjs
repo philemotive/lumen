@@ -107,9 +107,9 @@ const boss = (g, floor = 3) => {
 };
 const treasureKey = M => Object.keys(M.rooms).find(k => M.rooms[k].t === 'treasure');
 
-test('Every item is valid: id, name, tagline, kind, pool, quality, the five stats, a charge for actives and hook flags', () => {
+test('Every item is valid: id, name, tagline, kind, pool, quality, the four stats, a charge for actives and hook flags', () => {
   const I = fixture().LumenItems;
-  assert.equal(I.LIST.length, 33);
+  assert.equal(I.LIST.length, 24);
   const ids = new Set();
   for (const it of I.LIST) {
     assert.ok(!ids.has(it.id), 'unique ' + it.id);
@@ -118,21 +118,21 @@ test('Every item is valid: id, name, tagline, kind, pool, quality, the five stat
     assert.ok(['passive', 'active'].includes(it.kind), it.id);
     assert.ok(['treasure', 'boss', 'shop', 'secret', 'start'].includes(it.pool), it.id);
     assert.ok(Number.isInteger(it.quality) && it.quality >= 0 && it.quality <= 4, it.id);
-    assert.deepEqual(Object.keys(it.stats), ['damage', 'light', 'tempo', 'luck', 'guard']);
+    assert.deepEqual(Object.keys(it.stats), ['damage', 'light', 'tempo', 'luck']);
     assert.ok(Array.isArray(it.hooks));
     if (it.kind === 'active') assert.ok(it.charge > 0, it.id);
     else assert.equal(it.charge, 0, it.id);
   }
-  assert.equal(I.LIST.filter(i => i.kind === 'active').length, 6);
+  assert.equal(I.LIST.filter(i => i.kind === 'active').length, 3);
   assert.equal(I.get('bloomburst').charge, 10);
   assert.equal(I.get('organ').tagline, 'Zap!');
   // the old adaptation ids are kept and still resolve in the relic table
   const g = fixture();
-  for (const k of ['organ', 'lure', 'shell', 'slack', 'remora', 'diver', 'bloom', 'scales', 'ink', 'fang', 'crown', 'eye', 'heart', 'siren', 'moon', 'rhythm', 'glass'])
+  for (const k of ['organ', 'lure', 'slack', 'remora', 'diver', 'bloom', 'fang', 'crown', 'eye', 'heart', 'siren', 'rhythm', 'glass'])
     assert.ok(g.LumenItems.get(k) && g.LumenRelics, k);
 });
 
-test('Stats apply: damage on a strike, guard on a bite, max light, tempo, luck', () => {
+test('Stats apply: damage on a strike, max light, tempo, luck', () => {
   const base = strike([]).dmg;
   assert.equal(strike(['organ']).dmg - base, 1);
   assert.equal(strike(['lens']).dmg - base, 2);
@@ -140,13 +140,8 @@ test('Stats apply: damage on a strike, guard on a bite, max light, tempo, luck',
   assert.equal(strike(['abyss'], run => { run.floor = 14; }).dmg - strike([], run => { run.floor = 14; }).dmg, 4);
   assert.equal(strike(['combo'], run => { run.combo = 6; }).dmg - strike([], run => { run.combo = 6; }).dmg, 2);
   const g = fixture(), run = g.resume([g.gmNextNew(1)[0].id]);
-  assert.deepEqual(JSON.parse(JSON.stringify(g.LumenItems.stats(run))), { damage: 0, light: 12, tempo: 0, luck: 0, guard: 0 });
-  // a bite takes guard off, never below 1
-  const plain = bite([]);
-  assert.ok(plain >= 1);
-  assert.equal(bite(['shell'], run => { run.foe.dmg = 3; }), bite([], run => { run.foe.dmg = 3; }) - 1);
-  assert.equal(bite(['ballast'], run => { run.foe.dmg = 3; }), bite([], run => { run.foe.dmg = 3; }) - 2);
-  assert.equal(bite(['ballast', 'shell'], run => { run.foe.dmg = 1; }), 1, 'a bite costs at least 1');
+  assert.deepEqual(JSON.parse(JSON.stringify(g.LumenItems.stats(run))), { damage: 0, light: 12, tempo: 0, luck: 0 });
+  assert.ok(bite([]) >= 1);
   assert.equal(bite(['abyss'], run => { run.foe.dmg = 2; }), bite([], run => { run.foe.dmg = 2; }) + 1);
   // max light: lure +3 (and full heal), glass -3
   const lure = g.resume([g.gmNextNew(1)[0].id]);
@@ -195,7 +190,7 @@ test('Picking up an item adds it, and an item is never offered twice in a run', 
   assert.equal(g.Lumen._take(key, 0) && it.kind === 'passive', false, 'a taken passive is gone');
   // roll the whole pool dry: no repeats, nothing owned
   const seen = new Set([...run.relics, run.active, ...run.itemsSeen]);
-  const left = 33 - seen.size;
+  const left = 24 - seen.size;
   let n = 0;
   for (; n < 60; n++) {
     const k = g.LumenItems.roll(['treasure', 'boss', 'shop', 'secret'][n % 4], run);
@@ -215,7 +210,7 @@ test('Quality weights how often an item shows up', () => {
   let s = 5;
   const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   for (let i = 0; i < 4000; i++) { const k = I.roll('treasure', run, rnd, false); count[k] = (count[k] || 0) + 1; }
-  assert.ok(count.organ > count.ink * 1.5, 'quality 2 beats quality 3');
+  assert.ok(count.organ > count.twin * 1.5, 'quality 2 beats quality 3');
   assert.ok(count.slack > 0 && !count.heart, 'only the pool');
 });
 
@@ -284,39 +279,27 @@ test('Active items: Bloom is the start, clean answers charge it, a new active sw
   assert.equal(run.bloom || 0, 0);
   for (let i = 0; i < 3; i++) g.answer();
   assert.equal(run.bloom, 3, 'one charge per clean answer');
-  run.map = { rooms: { a: { t: 'treasure', pedestals: [{ id: 'flare' }] } }, at: 'a', cur: 'a' };
+  run.map = { rooms: { a: { t: 'treasure', pedestals: [{ id: 'pearlbomb' }] } }, at: 'a', cur: 'a' };
   assert.ok(g.Lumen._take('a', 0));
-  assert.equal(run.active, 'flare');
+  assert.equal(run.active, 'pearlbomb');
   assert.equal(run.bloom, 0, 'the charge starts over');
   assert.equal(run.map.rooms.a.pedestals[0].id, 'bloomburst', 'the old one stays on the pedestal');
   assert.ok(!run.map.rooms.a.pedestals[0].got);
-  // flare needs 6 clean answers, then the creature loses its next strike
+  // the bomb needs 6 clean answers, then it hits
   for (let i = 0; i < 6; i++) { run.foe.hp = run.foe.max = 10000; g.answer(); }
   assert.equal(run.bloom, 6);
-  const charge = run.foe.charge;
+  const hp = run.foe.hp;
   g.press('ArrowDown');
   assert.equal(run.bloom, 0);
-  assert.ok(run.foe.charge > charge);
+  assert.ok(run.foe.hp < hp);
   // swapping back
   assert.ok(g.Lumen._take('a', 0));
   assert.equal(run.active, 'bloomburst');
-  assert.equal(run.map.rooms.a.pedestals[0].id, 'flare');
+  assert.equal(run.map.rooms.a.pedestals[0].id, 'pearlbomb');
 });
 
-test('Squid Jet skips the question without grading it, a helped answer never charges an active', () => {
+test('A helped answer never charges an active', () => {
   const g = fixture(), run = g.resume([g.gmNextNew(2)[0].id, g.gmNextNew(2)[1].id]);
-  run.active = 'squidjet';
-  run.bloom = 4;
-  const first = g.state().Q.c.id, missed = run.stats.missed, cards = run.stats.cards, clean = run.stats.clean;
-  const mem = JSON.stringify(g.C.mem[first] || null);
-  g.press('ArrowDown');
-  g.advance(1000);
-  assert.equal(run.bloom, 0);
-  assert.equal(run.stats.missed, missed, 'not a miss');
-  assert.equal(run.stats.cards, cards, 'not graded');
-  assert.equal(run.stats.clean, clean, 'not a pass');
-  assert.equal(JSON.stringify(g.C.mem[first] || null), mem, 'the schedule is untouched');
-  // a guided (lantern) answer is never clean and never charges
   run.bloom = 0;
   g.press('Tab');
   g.type(g.state().Q.text);
@@ -324,49 +307,28 @@ test('Squid Jet skips the question without grading it, a helped answer never cha
   assert.equal(run.bloom, 0);
 });
 
-test('Pearl Bomb, Anchor Drop and Kelp Wrap', () => {
+test('Pearl Bomb and Kelp Wrap', () => {
   const g = fixture(), run = g.resume([g.gmNextNew(1)[0].id]);
   run.active = 'pearlbomb';
   run.bloom = 6;
   const hp = run.foe.hp;
   g.press('ArrowDown');
   assert.equal(hp - run.foe.hp, 6);
-  run.active = 'anchor';
-  run.bloom = 5;
-  const ch = run.foe.charge;
-  g.press('ArrowDown');
-  assert.equal(run.foe.charge, ch + 2);
   run.active = 'kelpwrap';
   run.bloom = 3;
   g.press('ArrowDown');
   assert.equal(run.bloom, 3, 'wild fights only');
 });
 
-test('Leech heals on a critical hit, the Oracle Pearl makes the first bet free', () => {
-  const g = fixture(), I = g.LumenItems;
-  assert.ok(I.get('leech').hooks.includes('crit') && I.get('oracle').hooks.includes('bet'));
-  const lost = relics => {
-    const h = fixture(), run = h.resume([h.gmNextNew(1)[0].id]);
-    run.relics.push(...relics);
-    run.light = 12;
-    run.foe.dmg = 2;
-    h.type('zzzz');
-    h.press('Enter', { shiftKey: true });
-    return 12 - run.light;
-  };
-  assert.equal(lost([]) , 2 * lost(['oracle']), 'a lost bet does not double the bite');
-});
-
 test('Old saves: an adaptation save keeps its build, with its effects and its names', () => {
   const g = fixture(), run = g.resume([g.gmNextNew(1)[0].id]);
   delete run.active;
   delete run.itemsSeen;
-  run.relics.push('organ', 'shell', 'slack', 'moon', 'pulse');
+  run.relics.push('organ', 'shell', 'slack', 'moon', 'pulse');   // shell and moon are gone from the game
   assert.equal(g.LumenItems.stats(run).damage, 1);
-  assert.equal(g.LumenItems.stats(run).guard, 1);
   assert.equal(g.LumenItems.stats(run).tempo, 25);
   assert.equal(strike(['organ']).dmg - strike([]).dmg, 1);
-  assert.equal(bite(['shell'], r => { r.foe.dmg = 4; }), bite([], r => { r.foe.dmg = 4; }) - 1);
+  assert.equal(bite(['shell'], r => { r.foe.dmg = 4; }), bite([], r => { r.foe.dmg = 4; }));
   // a save from before the active slot: Bloom, charged by the old counter
   run.bloom = 10;
   g.press('ArrowDown');

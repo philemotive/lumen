@@ -238,7 +238,7 @@ const Tide = (() => {
   }
   function header() {
     const nav = el('header', 'td-header');
-    const brand = button('typeahead', () => go('home'), 'td-brand', 'crest');
+    const brand = button('Lumen', () => go('home'), 'td-brand', 'crest');
     brand.setAttribute('aria-label', 'Undertone home');
     const menu = el('nav', 'td-nav');
     for (const [name, id, glyph] of [

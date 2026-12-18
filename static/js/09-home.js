@@ -1,4 +1,4 @@
-// typeahead: home, arcade, sudden death and the daily session
+// Lumen: home, arcade, sudden death and the daily session
 'use strict';
 
 /* ------------------------------------------------------------------ home */
@@ -358,7 +358,7 @@ function renderArcade() {
 function deathRun() { return DB.results.find(r => r.mode === 'death' && dn(r) === todayNum()) || null; }
 function deathPlayed() {
   if (deathRun()) return true;
-  try { return localStorage.getItem('typeahead.death') === dayKey(Date.now()); } catch (e) { return false; }
+  try { return localStorage.getItem('lumen.death') === dayKey(Date.now()); } catch (e) { return false; }
 }
 function renderDeathLock() {
   const box = $('#locked');

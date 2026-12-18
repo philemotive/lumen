@@ -1,4 +1,4 @@
-// typeahead: the page of a card. what it does, and above all how to try it yourself in a real terminal:
+// Lumen: the page of a card. what it does, and above all how to try it yourself in a real terminal:
 // the setup it needs (a running job for fg, a branch for git merge, a program around a line of C),
 // the command, what you should see, and how to check it worked. a few commands have hand-written
 // recipes (jobs, processes, servers, conflicts, remotes); every other one gets a recipe built from

@@ -1,4 +1,4 @@
-// typeahead: sound, the chase and the city (night shift)
+// Lumen: sound, the chase and the city (night shift)
 'use strict';
 
 /* ------------------------------------------------------------------ sound: synthesised, no files */

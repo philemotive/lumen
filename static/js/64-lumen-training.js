@@ -27,7 +27,7 @@ const LumenTraining = (() => {
       }
     }
     return { coach, routes, resume, completed, relevant, paid: record.pingDay === day,
-      shieldEarned: record.shieldDay === day, shieldBanked: !!record.shield, best: record.best || {} };
+      best: record.best || {} };
   }
 
   function check(items) {
@@ -68,16 +68,7 @@ const LumenTraining = (() => {
       if (S.run) S.run.sonar = (S.run.sonar || 0) + 1;
       else record.banked = (record.banked || 0) + 1;
     }
-    // Reveal the crown and offer a direct route. The guardian still requires
-    // a full battle. A dive that is already at its guardian gets the next route.
-    const shield = won && total > 1 && record.shieldDay !== day && !record.shield;
-    if (shield) {
-      record.shieldDay = day;
-      const R = S.run;
-      if (R?.hearts) R.cover = (R.cover || 0) + 1;
-      else record.shield = true;
-    }
-    return { clean, won, earned, shield };
+    return { clean, won, earned };
   }
 
   function mount(api) {
@@ -122,11 +113,9 @@ const LumenTraining = (() => {
       heading.append(micro('Practice · no light or grades at stake'), el('h2', '', 'Missions'));
       header.append(heading, btn('Close', close, 'lm-ghost small', null, 'Esc'));
       card.append(header);
-      const bonus = el('p', 'lm-job-bonus', p.shieldBanked ?
-        'A shield is ready for your next dive.' : p.shieldEarned ?
-        'You earned today’s shield and sonar ping. Keep practising for a better score.' :
-        'Earn a shield once a day: it takes one hit for you. Solve a multi-step mission unaided or recall every answer on the second pass.' +
-        (p.paid ? '' : ' Earn a ping, too.'));
+      const bonus = el('p', 'lm-job-bonus', p.paid ?
+        'You earned today’s sonar ping. Keep practising for a better score.' :
+        'Solve a mission unaided or recall every answer on the second pass to earn a sonar ping, once a day.');
       bonus.prepend(ico('crown'));
       card.append(bonus);
       const list = el('div', 'lm-job-list');
@@ -395,7 +384,7 @@ const LumenTraining = (() => {
     }
 
     function recap(r) {
-      const { clean, earned, won, shield } = r.result;
+      const { clean, earned, won } = r.result;
       const box = el('section', 'lm-mission-result');
       box.setAttribute('aria-live', 'polite');
       box.append(micro(r.job ? r.job.title : 'Recall check', 'gold'));
@@ -425,13 +414,9 @@ const LumenTraining = (() => {
         rows.append(row);
       });
       box.append(rows);
-      if (earned || shield) {
-        const rewards = [];
-        if (shield) rewards.push(state().training.shield ? 'One shield for your next dive' : '+1 shield');
-        if (earned) rewards.push('+1 sonar ping');
-        if (!shield) rewards.push(state().run ? 'Ready on the map' : 'Ready for your next dive');
-        const reward = el('strong', 'lm-task-prize', rewards.join(' · '));
-        reward.prepend(ico(shield ? 'shield' : 'sonar'));
+      if (earned) {
+        const reward = el('strong', 'lm-task-prize', '+1 sonar ping · ' + (state().run ? 'Ready on the map' : 'Ready for your next dive'));
+        reward.prepend(ico('sonar'));
         box.append(reward);
       }
       box.append(el('small', '', 'Practice only · Your scheduled reviews are unchanged.'));

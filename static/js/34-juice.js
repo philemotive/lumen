@@ -1,4 +1,4 @@
-// typeahead: the feel of a fight. an announcer for streaks (first blood, double, triple ... godlike),
+// Lumen: the feel of a fight. an announcer for streaks (first blood, double, triple ... godlike),
 // a hitmarker when you were sure and right, monsters that talk back (and laugh at your mistakes),
 // a white flash and a lagging health bar on every hit.
 'use strict';

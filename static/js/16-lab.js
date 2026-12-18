@@ -1,4 +1,4 @@
-// typeahead: the lab. a card with a real task a step past what you know: done, or ask for a hint.
+// Lumen: the lab. a card with a real task a step past what you know: done, or ask for a hint.
 // after done you read how it is done right, then you get the next card.
 'use strict';
 

@@ -1,4 +1,4 @@
-// typeahead: the findings and the daily session plan
+// Lumen: the findings and the daily session plan
 'use strict';
 
 /* ------------------------------------------------------------------ coach: what your data says */

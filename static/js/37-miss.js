@@ -1,4 +1,4 @@
-// typeahead: learning from a miss. the fight waits and shows: your card next to the right one, what
+// Lumen: learning from a miss. the fight waits and shows: your card next to the right one, what
 // each does, the exact difference piece by piece, the question to ask yourself next time, and a hook
 // to remember it (often an analogy). hand-written hooks for the classic mix-ups, the rest is built
 // from the parts of the cards, the versus cards and the idea of the unit.

@@ -1,4 +1,4 @@
-// typeahead: lean back. learning without typing, for the couch or the bed: a mouse, a touchpad or
+// Lumen: lean back. learning without typing, for the couch or the bed: a mouse, a touchpad or
 // four keys are enough. built on what learning research says works best:
 //   guess first (pretesting)       a guess before the answer makes the answer stick, even a wrong one
 //   recall before recognising      think of the answer before the choices appear (the testing effect)

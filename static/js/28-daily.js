@@ -1,4 +1,4 @@
-// typeahead: the short loop of root. made for "just one quick game":
+// Lumen: the short loop of root. made for "just one quick game":
 //   daily reward   a calendar of seven days; come back tomorrow and it goes on (day 7: a gold pack)
 //   quests         three small goals a day (win duels, a combo, open packs ...): coins and pack progress,
 //                  all three a silver pack

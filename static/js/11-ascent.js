@@ -1,4 +1,4 @@
-// typeahead: ascent
+// Lumen: ascent
 'use strict';
 
 /* ------------------------------------------------------------------ ascent: a climb built from what you practise */

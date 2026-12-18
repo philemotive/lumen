@@ -1,4 +1,4 @@
-// typeahead: one page per subject (nvim, linux, C, typing). everything for a subject in one place:
+// Lumen: one page per subject (nvim, linux, C, typing). everything for a subject in one place:
 // a coach that says where you are and builds a session with one click (fix, review, new, a big task),
 // then learn (lessons and units), practise, and the big tasks that use it.
 'use strict';

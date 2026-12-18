@@ -1,4 +1,4 @@
-// typeahead: the night shift. a story in episodes that only moves when you practise.
+// Lumen: the night shift. a story in episodes that only moves when you practise.
 // one episode a day (two on the first day). the episode is typed: the transmission is the test.
 // the signal charges from real practice today; at 100% the next episode decrypts.
 // clean transmissions (96%+) find lore logs. act finales are getaways that unlock colour plates.

@@ -1,4 +1,4 @@
-// typeahead: the numbers under the recap, only once the daily session is done: today run by run, every
+// Lumen: the numbers under the recap, only once the daily session is done: today run by run, every
 // 60 second test with the climb of your record, your keyboard lit by how safe each key is, and the totals.
 'use strict';
 

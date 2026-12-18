@@ -177,9 +177,6 @@ test('Legendary drawbacks: Glass Cannon costs max light, Kraken heart and the ho
   const h = hooked(['kraken', 'hoard'], run => { run.pearls = 20; });
   assert.equal(h.R.bite({ foe: h.foe, sure: false, bite: 1 }), 3);
   assert.equal(h.R.strike({ foe: h.foe, c: {}, helped: true, dmg: 2 }), 2);
-  const e = hooked(['hedge']);
-  assert.equal(e.R.bite({ foe: e.foe, sure: true, bite: 2 }), -1);
-  assert.equal(e.R.bite({ foe: e.foe, sure: true, bite: 1 }), 0, 'never below one light');
 });
 
 test('A real miss with the Kraken heart bites two harder', () => {
@@ -203,10 +200,6 @@ test('Set bonus: two of a tag add the bonus, three double it, and the bonus fire
   const h = hooked(['organ', 'pulse']);
   assert.equal(h.R.setLevel('combo'), 1);
   assert.equal(h.R.sets().map(x => x[0]).join(), 'combo');
-  // guard: the first bite in each room takes 1 less
-  const gd = hooked(['scales', 'shell']);
-  assert.equal(gd.R.bite({ foe: gd.foe, sure: false, bite: 3 }), -1);
-  assert.equal(gd.R.bite({ foe: gd.foe, sure: false, bite: 3 }), 0);
   // pearls: +2 for every room
   const p = hooked(['diver', 'cowrie']);
   const before = p.run.pearls;

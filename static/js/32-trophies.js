@@ -1,4 +1,4 @@
-// typeahead: trophies of the level game. each one is a goal you can see (with how far you are), a pop
+// Lumen: trophies of the level game. each one is a goal you can see (with how far you are), a pop
 // when you get it, and a reward. counters live in the game state (C.cnt), unlocked ones in C.troph.
 'use strict';
 

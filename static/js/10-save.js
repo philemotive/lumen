@@ -1,4 +1,4 @@
-// typeahead: the save. gold, city stars, the base, skills and the lab live in DB.hero
+// Lumen: the save. gold, city stars, the base, skills and the lab live in DB.hero
 // and are written to the server as a whole (POST /api/hero). the name is historical.
 'use strict';
 

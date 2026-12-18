@@ -149,7 +149,8 @@ test('A known card is asked in other words, never the same wording twice in a ro
     if (Q.v) assert.equal(Q.ask, asks[Q.v - 1]);
     g.answer();
   }
-  assert.equal(shown[0], 0, 'the first recall uses the card task');
+  assert.equal(shown[0], 1, 'the first recall uses the direct question');
+  assert.ok(!shown.includes(0), 'the plain task of the card tells too much to be a question');
   for (let i = 1; i < shown.length; i++) assert.notEqual(shown[i], shown[i - 1]);
   assert.ok(new Set(shown).size >= 4, shown.join());
 });
@@ -227,31 +228,28 @@ test('A recall check resumes between attempts and gives no grades or changes to 
   assert.equal(h.LumenCoach.summary(resumed.coach).recovered, 1);
   assert.equal(S.training.checked['n:i'], 7);
   assert.equal(S.training.draft, undefined);
-  assert.equal(S.training.shield, true);
   assert.equal(S.run.sonar, 1);
   assert.equal(h.LumenTraining.finish(S, resumed, 7), undefined);
   assert.equal(schedule(h), before);
   assert.equal(S.run.stats.recovered, undefined);
 });
 
-test('A multi-step mission banks one shield for the next dive, and the guardian stays sealed', () => {
+test('A mission banks one sonar ping for the next dive, and the guardian stays sealed', () => {
   const g = fixture(), { C, LumenTraining: training } = g;
   const cards = g.gmNextNew(6).map(g.gmDiveCard);
   const job = training.plan(cards, C, 33, g.gmReady).routes.find(job => job.id === 'terminals');
   const S = C.lumen ||= {};
   const solve = mark => training.finish(S, { job, history: [mark, 'clean'] }, 33);
   assert.equal(solve('helped').won, false);
-  assert.equal(solve('miss').shield, false);
+  assert.equal(solve('miss').won, false);
   assert.equal(S.training.banked, undefined);
-  assert.equal(solve('clean').shield, true);
+  assert.equal(solve('clean').earned, true);
   assert.equal(solve('clean').earned, false);
   assert.equal(S.training.banked, 1);
   assert.equal(C.intro.length, 0);
   g.press('Enter');
   const R = g.state().run;
   assert.equal(R.sonar, 1);
-  assert.equal(R.cover, 1);
-  assert.equal(S.training.shield, undefined);
   // every diver first: the guardian's room stays shut until then
   const boss = Object.entries(R.map.rooms).find(([, r]) => r.t === 'boss');
   for (const r of Object.values(R.map.rooms)) r.v = true;
@@ -265,7 +263,7 @@ test('A multi-step mission banks one shield for the next dive, and the guardian 
 
 test('A lantern with no additional clue costs no light or recall credit', () => {
   const g = fixture(), run = g.resume(['n::w<CR>']);
-  assert.equal(g.state().Q.clues.length, 0);
+  g.state().Q.clues = [];
   g.press('Tab');
   assert.equal(run.light, 12);
   assert.equal(g.state().Q.lantern, false);

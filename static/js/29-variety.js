@@ -1,4 +1,4 @@
-// typeahead: why no two levels of root feel the same.
+// Lumen: why no two levels of root feel the same.
 //   biomes      every chapter has a biome: its own particles, colours, music style and monsters,
 //               and each monster an element with its own attack look and sound
 //   rules       each duel has a rule of its own (swarm, treasure goblin, subject day, glass cannon,

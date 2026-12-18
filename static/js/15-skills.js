@@ -1,4 +1,4 @@
-// typeahead: skills (one at a time, levels 1 to 50, rules and trials), the base and the ranked panel
+// Lumen: skills (one at a time, levels 1 to 50, rules and trials), the base and the ranked panel
 'use strict';
 
 /* ------------------------------------------------------------------ skills */

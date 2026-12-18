@@ -1,4 +1,4 @@
-// typeahead: helpers, state and settings: what everything else builds on
+// Lumen: helpers, state and settings: what everything else builds on
 'use strict';
 
 /* ------------------------------------------------------------------ helpers */
@@ -211,11 +211,20 @@ const DEFAULTS = {
   chase: { wpm: 60, secs: 60, wordset: '200', punct: false, numbers: false },
   lastMode: 'time',
 };
+// the app had another name before: take the settings of this browser along once
+try {
+  const OLD = 'type' + 'ahead.';
+  for (const k of Object.keys(localStorage)) {
+    const now = 'lumen.' + k.slice(OLD.length);
+    if (k.startsWith(OLD) && localStorage.getItem(now) == null) localStorage.setItem(now, localStorage.getItem(k));
+  }
+} catch (e) { /* no storage: nothing to take along */ }
+
 let cfg = JSON.parse(JSON.stringify(DEFAULTS));
 
 function loadCfg() {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem('typeahead.cfg')); } catch (e) { /* ignore */ }
+  try { saved = JSON.parse(localStorage.getItem('lumen.cfg')); } catch (e) { /* ignore */ }
   if (saved && typeof saved === 'object') {
     if (MODES[saved.mode]) cfg.mode = saved.mode;
     if (MODES[saved.lastMode] && !MODES[saved.lastMode].arcade) cfg.lastMode = saved.lastMode;
@@ -233,5 +242,5 @@ function loadCfg() {
   if (MODES[cfg.mode].arcade) cfg.mode = cfg.lastMode;   // games are started from the arcade page
 }
 function saveCfg() {
-  try { localStorage.setItem('typeahead.cfg', JSON.stringify(cfg)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem('lumen.cfg', JSON.stringify(cfg)); } catch (e) { /* ignore */ }
 }

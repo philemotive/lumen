@@ -1,4 +1,4 @@
-// typeahead: the fakes people really fall for. not typos: the flag that means something else, the flag
+// Lumen: the fakes people really fall for. not typos: the flag that means something else, the flag
 // you forgot, the subcommand or program that sounds right, the nvim operator or motion next to the
 // right one. each fake says why it is wrong, so a miss teaches the difference.
 'use strict';

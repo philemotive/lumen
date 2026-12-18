@@ -1,4 +1,4 @@
-// typeahead: root, the level climb. a game from level 1 to forever with linux, git and C (reading C,
+// Lumen: root, the level climb. a game from level 1 to forever with linux, git and C (reading C,
 // never writing it). no keyboard needed, and no quiz screens: knowledge is the game mechanic.
 //
 //   cards      every command is a collectible card with a rarity and a card level. new commands come

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""typeahead - a local typing trainer.
+"""Lumen - a local typing trainer.
 
 Run:   python3 server.py            (then it opens http://localhost:7878)
 Flags: --port 9000   --no-browser
@@ -133,7 +133,7 @@ def read_custom():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "typeahead/1.0"
+    server_version = "Lumen/1.0"
 
     def log_message(self, fmt, *args):  # keep the terminal quiet
         pass
@@ -263,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="typeahead - local typing trainer")
+    parser = argparse.ArgumentParser(description="Lumen - local typing trainer")
     parser.add_argument("--port", type=int, default=7878, help="port to listen on (default 7878)")
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
     args = parser.parse_args()
@@ -283,7 +283,7 @@ def main():
 
     url = "http://localhost:%d" % port
     print()
-    print("  typeahead is running at  %s" % url)
+    print("  Lumen is running at  %s" % url)
     print("  results are saved in     %s" % DATA_FILE)
     print("  press Ctrl+C to stop")
     print()

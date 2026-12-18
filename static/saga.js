@@ -1,4 +1,4 @@
-// typeahead: the night shift, a story in four acts. one episode a day, typed, not read.
+// Lumen: the night shift, a story in four acts. one episode a day, typed, not read.
 // who: a city character (CHARS in 14-story.js) or 'null'. text: the transmission you type.
 // tokens in intro and replies: {name} {wpm} {target} {weak} {fading} {asg} {gain} {allytop}
 // [[flag|text if set|text if not]] picks a line by an earlier choice.

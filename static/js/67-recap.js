@@ -1,4 +1,4 @@
-// typeahead: the recap of the day. once the daily session is done, the Today page opens with what went
+// Lumen: the recap of the day. once the daily session is done, the Today page opens with what went
 // well, where you are getting better and what to focus on tomorrow. the next morning, until the new
 // session is done, the focus stays as one line on top of the page.
 // everything is computed from the saved results, so nothing extra is stored and past days work too.

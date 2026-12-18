@@ -1,4 +1,4 @@
-// typeahead: THE PRACTICAL TEST. a generated exam from the real scenarios (world.js) of every subject:
+// Lumen: THE PRACTICAL TEST. a generated exam from the real scenarios (world.js) of every subject:
 // each part is a story from another subject (nvim, linux, git, c, tmux), and you write the commands
 // yourself. only cards you know well are asked; the other steps of the story run as narration, with the
 // command, so you see them in context. the test grows with you: its level comes from how many good

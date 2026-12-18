@@ -1,4 +1,4 @@
-// typeahead: the typing test: settings bar, text generators, the engine, timing and the live numbers
+// Lumen: the typing test: settings bar, text generators, the engine, timing and the live numbers
 'use strict';
 
 /* ------------------------------------------------------------------ config bar */
@@ -472,7 +472,7 @@ function noteBigram(pos, now, isErr) {
 function startTest(now) {
   T.started = true;
   T.t0 = now;
-  if (T.death) { try { localStorage.setItem('typeahead.death', dayKey(Date.now())); } catch (e) { /* ignore */ } }
+  if (T.death) { try { localStorage.setItem('lumen.death', dayKey(Date.now())); } catch (e) { /* ignore */ } }
   document.body.classList.add('running');
   $('#live').classList.add('on');
   tickTimer = setInterval(tick, 100);

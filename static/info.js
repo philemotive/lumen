@@ -7,7 +7,7 @@ window.TA_INFO = `
 </nav>
 
 <h2 id="i-start">Start</h2>
-<p>Run <code>python3 server.py</code> in the typeahead folder and open <code>http://localhost:7878</code>. Stop it with Ctrl+C.
+<p>Run <code>python3 server.py</code> in the lumen folder and open <code>http://localhost:7878</code>. Stop it with Ctrl+C.
 <code>--port 9000</code> uses another port, <code>--no-browser</code> does not open the browser.</p>
 <p>Before you use the nvim or linux parts, turn off the <b>Vimium C</b> extension for this page (exclude <code>localhost</code>).
 It catches keys like j, k, f and d before the page sees them. The daily session reminds you.</p>
@@ -379,7 +379,7 @@ appearance menu. The <kbd>x</kbd> at the end of a row deletes a result.</p>
 
 <h2 id="i-data">Your data</h2>
 <p>Everything is stored in <code>data/typing-data.json</code> next to <code>server.py</code>. Nothing leaves your computer and the
-page loads nothing from the internet. To back up, copy that file. To update typeahead, replace every file except the
+page loads nothing from the internet. To back up, copy that file. To update Lumen, replace every file except the
 <code>data</code> folder. Settings such as the display, the caret and the session length are kept by the browser.</p>
 
 <h2 id="i-why">Why it works this way</h2>

@@ -1,4 +1,4 @@
-// typeahead: the moment after a right move. the battle waits: you see the card big, what every
+// Lumen: the moment after a right move. the battle waits: you see the card big, what every
 // piece means, what happens when you run it, what it is used for, what to keep in mind and the
 // mistakes people make with it. then "next" (enter) and the fight goes on.
 // 📌 marks a card: it comes up more often and the marked cards have their own list on the map.

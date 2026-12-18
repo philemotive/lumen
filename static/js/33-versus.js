@@ -1,4 +1,4 @@
-// typeahead: versus cards. the things that get mixed up, as their own cards: git reset vs git restore
+// Lumen: versus cards. the things that get mixed up, as their own cards: git reset vs git restore
 // vs git revert, fetch vs pull, cp vs mv, kill vs kill -9, ciw vs cw ... a versus card unlocks when
 // you own at least two of its commands. in a fight a monster then asks the theory: "which one only
 // downloads?" (you play the command) or "what is the difference?" (you play the right statement).

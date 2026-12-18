@@ -1,4 +1,4 @@
-// typeahead: the chill music, in the mood of expedition 33. five songs of our own for a small orchestra in a
+// Lumen: the chill music, in the mood of expedition 33. five songs of our own for a small orchestra in a
 // large dark hall, all synthesised, no files.
 // a song is six sounds, the base first. the one thing to know from outside is play(song, sounds): it starts
 // the song, or lets a sound join at the next bar while the song runs on. who decides: the dive (music() in

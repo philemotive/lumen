@@ -1,4 +1,4 @@
-// typeahead: THE DESCENT. a roguelike run with your deck, in the spirit of isaac: floor after floor down,
+// Lumen: THE DESCENT. a roguelike run with your deck, in the spirit of isaac: floor after floor down,
 // one life, your health carries over. you choose nothing: after every floor a room is rolled for you
 // (treasure, devil deal, angel, pill, chest, curse, trap, campfire, and once in a blue moon the godseed).
 // items stack and bend the rules, curses stick to you. monsters take several hits (a single hit can only

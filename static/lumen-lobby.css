@@ -543,6 +543,3 @@
 #view-lumen h2.lm-break.soon { color: #ff7d92; }
 
 /* shields: each takes one hit */
-.lm-shields { display: inline-flex; gap: 3px; margin-left: 6px; }
-#view-lumen .lm-light .lm-shields .lm-ico { width: 17px; height: 17px; color: #8fd0ff; fill: #8fd0ff44; filter: drop-shadow(0 0 5px #8fd0ff66); }
-#view-lumen .lm-pk-hp .lm-shields .lm-ico { color: #2f7fb8; fill: #5fb4ea66; filter: none; }

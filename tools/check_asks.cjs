@@ -14,10 +14,25 @@ const DECKS = ['linux', 'nvim', 'tmux', 'net', 'git', 'c'];
 // Exam-style targets (q 110, s 180) are not enforced yet: the current questions were written for these.
 const LIMIT = { q: 170, s: 260, code: 400 };
 const LINES = 8;
+// Real code (a statement, a call with arguments, an assignment, an array access) stands in the code block, never in the sentence.
+const CODE = /\);|["\d];|\w\((?!s\))[^)\s][^)]*\)|\w+ (?:=|==|[-+*|&]=) \S|\w\[[^\]]*\]|#define \w+ \w|<\w+>/;
 // A question never names the tool of its answer: "use dig" is half of the answer.
 const TOOLS = /(?<![\w./-])(dig|curl|wget|nc|lsof|netstat|scp|nmap|openssl|iperf3|tcpdump|mtr|traceroute|nslookup|dscacheutil|networksetup|awk|sed|grep|xargs|cut|uniq|jq|rsync|chmod|chown|systemctl|journalctl|crontab|nohup|pkill|gzip|ssh)(?![\w-])/gi;
 const ARGUMENT = new Set(['history | grep ssh']);   // here the word is what you look for
 const namesTool = (key, a) => (ARGUMENT.has(key) ? null : [...((a.s || '') + ' ' + a.q).matchAll(TOOLS)].map(m => m[0].toLowerCase()).find(t => (key.toLowerCase().match(TOOLS) || []).includes(t)));
+
+// What you have to know yourself never stands in the question, even when it looks like a name or a number.
+const KNOW = {
+  'curl ifconfig.me': /ifconfig/i, 'cat /etc/hosts': /\/etc|hosts\b/i, 'ipconfig getifaddr en0': /\ben0/i, 'ifconfig en0': /\ben0/i,
+  'sudo tcpdump -i en0 port 53': /\ben0|\b53\b/i, 'openssl s_client -connect example.org:443': /\b443\b/, 'nc -zv server 443': /\b443\b/,
+  "curl -H 'Accept: application/json' https://api.example.org": /Accept:|application\//i, "curl -X POST -d 'name=ada' https://example.org/form": /\bPOST\b/,
+  'ssh -D 1080 you@server': /SOCKS/i, 'chmod -R 755 public': /\b755\b/, 'chmod 644 notes.txt': /\b644\b/, 'chmod 600 id_rsa': /\b600\b/,
+  'ssh-keygen -t ed25519': /ed25519/i, 'export EDITOR=nvim': /\bEDITOR\b/, 'source ~/.bashrc': /bashrc/i, "alias ll='ls -la'": /\bls\b/, 'watch -n 2 df -h': /\bdf\b/,
+  'tmux source-file ~/.tmux.conf': /tmux\.conf/, 'bind r source-file ~/.tmux.conf': /tmux\.conf/, "tmux display -p '#S'": /#S/,
+  'echo ".env" >> .gitignore': /gitignore/i, 'git remote add origin git@github.com:you/app.git': /\borigin\b/, 'git push -u origin main': /\borigin\b/,
+  'git push origin v1.0': /\borigin\b/, 'git stash apply stash@{1}': /stash@|\bstash\b/i, 'git update-ref refs/heads/test HEAD': /refs\/|update-ref/, 'cat .git/HEAD': /\.git\/HEAD/,
+  'git log --pretty=format:"%h %an %s"': /%[a-z]/, ':%norm A;<CR>': /\bA;|norm/,
+};
 
 function load() {
   const noop = () => {};
@@ -69,10 +84,15 @@ function check(decks = DECKS) {
       const seen = new Set([String(c.desc).trim().toLowerCase()]);
       for (const a of raw) {
         const q = String(a.q || '').trim();
-        if (seen.has(q.toLowerCase())) problems.push(`${at}: duplicate or same as the card task: ${q}`);
-        seen.add(q.toLowerCase());
+        const full = ((a.s || '') + ' ' + q).trim().toLowerCase();   // the situation makes the difference, not only the last sentence
+        if (seen.has(full) || (!a.s && seen.has(q.toLowerCase()))) problems.push(`${at}: duplicate or same as the card task: ${q}`);
+        seen.add(full);
+        if (a.k === 't') problems.push(`${at}: textbook question, it needs a real situation: ${q}`);
+        else if (!a.s) problems.push(`${at}: no situation: ${q}`);
+        if ((a.code ? /\);|#define \w+ \w/ : CODE).test((a.s || '') + ' ' + a.q)) problems.push(`${at}: code in the sentence, it belongs in the code block: ${q}`);
         for (const f of ['q', 's', 'code']) if (a[f] && a[f].length > LIMIT[f]) problems.push(`${at}: ${f} longer than ${LIMIT[f]}: ${a[f].slice(0, 60)}…`);
         if (deck !== 'c' && namesTool(plain, a)) problems.push(`${at}: names the tool of its answer (${namesTool(plain, a)}): ${q}`);
+        if (KNOW[plain]?.test((a.s || '') + ' ' + a.q)) problems.push(`${at}: tells something you have to know: ${q}`);
         if (a.k === 'p' && !a.s) problems.push(`${at}: practice question without a situation: ${q}`);
         if (a.k === 'c' && !a.code) problems.push(`${at}: code question without code: ${q}`);
         if (a.code && a.code.split('\n').length > LINES) problems.push(`${at}: code longer than ${LINES} lines: ${q}`);

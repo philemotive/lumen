@@ -210,7 +210,7 @@ body.in-sect :is(#skill-chip, #streak-chip, #lvl) { display: none; }
 }
 .sect-copy { margin: 0; max-width: 36em; font-size: clamp(15px, 1.25vw, 18px); color: var(--mid); }
 /* the page's own headline sits under the title now, one size down */
-body.in-sect main section h1:not(.sect-title) { font-size: clamp(26px, 2.5vw, 34px) !important; }
+body.in-sect main section:not(#view-lumen) h1:not(.sect-title) { font-size: clamp(26px, 2.5vw, 34px) !important; }
 
 /* the hub on the dashboard */
 .sect-hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 0 0 30px; }

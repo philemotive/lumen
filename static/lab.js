@@ -350,12 +350,12 @@ window.TA_LAB = [
   ], 'Declare `int max(int a, int b);` above main (a prototype), define it below. Factorial: `long fact(int n) { return n <= 1 ? 1 : n * fact(n - 1); }`.\n13! = 6 227 020 800 does not fit in a 32-bit int (max about 2.1 billion), so with `int` it overflows silently. Use `long` (64-bit) or `unsigned long long`. C will not warn you about overflow at run time: `-fsanitize=undefined` will.'),
   C('c', 'strings', 3, 'Arrays and strings', [
     'Write your own `my_strlen` without using string.h.',
-    'Reverse a string in place, for example "typeahead".',
+    'Reverse a string in place, for example "lumen".',
     'Explain why `char s[5] = "hello";` is a bug.',
   ], [
     'A C string ends with a zero byte.',
     'Two indices, one from each end, walking towards each other.',
-  ], '`size_t my_strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }`\nReverse: `for (size_t i = 0, j = my_strlen(s) - 1; i < j; i++, j--) { char t = s[i]; s[i] = s[j]; s[j] = t; }`: works on `char s[] = "typeahead";` (an array), not on a string literal pointer, which may be read-only.\n"hello" needs 6 bytes: five letters plus the terminating `\\0`. With 5, there is no terminator and every string function reads past the end.'),
+  ], '`size_t my_strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }`\nReverse: `for (size_t i = 0, j = my_strlen(s) - 1; i < j; i++, j--) { char t = s[i]; s[i] = s[j]; s[j] = t; }`: works on `char s[] = "lumen";` (an array), not on a string literal pointer, which may be read-only.\n"hello" needs 6 bytes: five letters plus the terminating `\\0`. With 5, there is no terminator and every string function reads past the end.'),
   C('c', 'pointers', 4, 'Pointers', [
     'Write `void swap(int *a, int *b)` and prove it works from main.',
     'Print the address of a variable and of each element of an int array. What is the step between them?',

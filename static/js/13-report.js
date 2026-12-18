@@ -1,4 +1,4 @@
-// typeahead: the coaching report page
+// Lumen: the coaching report page
 'use strict';
 
 /* ------------------------------------------------------------------ the coaching report */

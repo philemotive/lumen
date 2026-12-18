@@ -1157,10 +1157,36 @@
   .lm-sign small { font-size: 11.5px; }
 }
 /* a question with a text or code block: the sign gets flat and the words smaller, so the whole block is visible */
-@media (min-width: 901px) { .lm-fightpage .lm-q:has(.lm-snippet) { max-height: calc(54vh - 74px); } }
+@media (min-width: 901px) { .lm-fightpage .lm-q:has(.lm-snippet) { max-height: calc(66vh - 74px); } }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign { padding: 4px 16px 4px 10px; gap: 10px; margin: 0; }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign svg { width: 26px; height: 26px; }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign span { display: flex; align-items: baseline; gap: 10px; }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign b { font-size: 21px; }
 .lm-fightpage .lm-q:has(.lm-snippet) h2 { font-size: clamp(16px, 1.45vw, 22px); }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-snippet { font-size: clamp(13px, 1.1vw, 16px); line-height: 1.38; padding-block: 8px; flex: none; }
+
+/* ---------- the question: one font, one size, one colour, from the first word to the last ---------- */
+#view-lumen { --ask: #f2f6f7; }
+#view-lumen .lm-s-night { --ask: #f0d9bf; }
+#view-lumen :is(.lm-qtext, .lm-q h2, .lm-ev-q h2) {
+  margin: 0;
+  max-width: 46ch;
+  font: 500 clamp(19px, min(1.6vw, 2.9vh), 25px) / 1.45 var(--display);
+  letter-spacing: 0;
+  color: var(--ask);
+  text-wrap: balance;
+  text-shadow: 0 1px 8px #000b;
+}
+/* names and quotes in it look like the rest of the sentence */
+#view-lumen :is(.lm-qtext, .lm-q h2, .lm-ev-q h2) :is(.lm-name, .lm-quote) {
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-shadow: inherit;
+}
+/* with a text or code block there is less room; the block keeps its fixed-width letters, in the same colour */
+#view-lumen :is(.lm-q, .lm-ev-q, .lm-card):has(.lm-snippet) .lm-qtext { font-size: clamp(17px, min(1.4vw, 2.5vh), 21px); }
+#view-lumen :is(.lm-q, .lm-ev-q) .lm-snippet { color: var(--ask); }

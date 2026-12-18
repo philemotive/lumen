@@ -1,4 +1,4 @@
-// typeahead: the groove of root. a small step sequencer made with the web audio api, no files.
+// Lumen: the groove of root. a small step sequencer made with the web audio api, no files.
 // like a band that joins you: every right move in a row brings in one more player (beat, hats, bass,
 // keys, lead), a mistake sends them home. the screen pulses on the beat. off with the music switch
 // in the game, or with the sound switch of the app.

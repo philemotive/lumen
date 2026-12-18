@@ -1,0 +1,120 @@
+/* The chart kit (js/60-viz.js). --vz1: the main colour and "right", --vz2: "wrong" and what stands out. Both were
+   checked for colour blindness against this background; text always uses the text colours. */
+.vz {
+  --vz1: #2aa99f; --vz2: #e0784a; --vzq: #7f9db0; --vzs: #071c2f;
+  --vzt: var(--text, #f6faf4); --vzm: var(--mid, #b9d3de); --vzd: #93afbe; --vzl: #c1f3ff24;
+  display: grid; gap: 14px; color: var(--vzt); font-family: var(--sans);
+}
+body:is([data-theme="paper"], [data-theme="w126"]) .vz:not(.dark) { --vz1: #0f8f84; --vz2: #c9541f; --vzq: #8a8577; --vzs: #fbfaf6; --vzd: #6a665c; --vzl: #00000018; }
+.vz-head { margin: 22px 0 0; }
+.vz-head h2 { margin: 0; font: 750 23px/1.2 var(--display); letter-spacing: -.01em; color: var(--vzt); }
+.vz-head p { margin: 4px 0 0; font-size: 14.5px; color: var(--vzm); }
+.vz-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px; align-items: stretch; }
+.vz-card { min-width: 0; padding: 16px 18px 12px; border: 1px solid var(--vzl); border-radius: 14px; background: var(--vzs); display: grid; gap: 10px; align-content: start; }
+.vz-card.wide { grid-column: 1 / -1; }
+.vz-card > header { display: flex; justify-content: space-between; gap: 14px; align-items: start; }
+.vz-card h3 { margin: 0; font: 700 16px/1.3 var(--display); color: var(--vzt); }
+.vz-card header p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--vzm); }
+.vz-flip { flex: none; padding: 4px 10px; font: 600 12.5px var(--sans); color: var(--vzm); background: transparent; border: 1px solid var(--vzl); border-radius: 7px; cursor: pointer; }
+.vz-flip:hover, .vz-flip:focus-visible { color: var(--vzt); border-color: var(--vzm); }
+.vz-plot { width: 100%; outline: none; border-radius: 6px; }
+.vz-plot:focus-visible { box-shadow: 0 0 0 2px var(--vzm); }
+.vz-plot svg { display: block; overflow: visible; }
+.vz-plot text { font: 12px var(--sans); fill: var(--vzd); font-variant-numeric: tabular-nums; }
+.vz-plot .vz-val { font-weight: 700; fill: var(--vzt); }
+.vz-plot .vz-axis { fill: var(--vzm); }
+.vz-plot .vz-reft { fill: var(--vzm); font-weight: 600; }
+.vz-grid { stroke: var(--vzl); stroke-width: 1; }
+.vz-zero { stroke: var(--vzd); stroke-width: 1; }
+.vz-ref { stroke: var(--vzm); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.vz-plot .c1 { fill: var(--vz1); } .vz-plot .c2 { fill: var(--vz2); } .vz-plot .cq { fill: var(--vzq); }
+.vz-plot .vz-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vz-line.c1 { stroke: var(--vz1); } .vz-line.c2 { stroke: var(--vz2); } .vz-line.cq { stroke: var(--vzq); }
+.vz-plot .vz-area { opacity: .12; }
+.vz-dot { stroke: var(--vzs); stroke-width: 1.5; }
+.vz-dot.cq { opacity: .75; }
+.vz-cross { stroke: var(--vzm); stroke-width: 1; opacity: 0; }
+.vz-cross.hot { opacity: .8; }
+.vz-mark { transition: filter .12s; }
+.vz-mark.hot { filter: brightness(1.35); }
+.vz-cell { fill: color-mix(in srgb, var(--vz1) var(--p), var(--vzs)); }
+.vz-cell.none { fill: color-mix(in srgb, var(--vzm) 9%, var(--vzs)); }
+.vz-scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--vzd); }
+.vz-scale i { width: 110px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--vz1) 16%, var(--vzs)), var(--vz1)); }
+.vz-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--vzm); }
+.vz-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.vz-legend i, .vz-partlist i { width: 11px; height: 11px; border-radius: 3px; }
+.vz-legend i.ln { height: 3px; width: 16px; border-radius: 2px; }
+.vz-legend i.dot { border-radius: 50%; }
+:is(.vz-legend, .vz-parts, .vz-partlist, .vz-tip) i.c1 { background: var(--vz1); }
+:is(.vz-legend, .vz-parts, .vz-partlist, .vz-tip) i.c2 { background: var(--vz2); }
+:is(.vz-legend, .vz-parts, .vz-partlist, .vz-tip) i.cq { background: var(--vzq); }
+:is(.vz-parts, .vz-partlist) i.c1b { background: color-mix(in srgb, var(--vz1) 55%, var(--vzs)); }
+:is(.vz-parts, .vz-partlist) i.c2b { background: color-mix(in srgb, var(--vz2) 55%, var(--vzs)); }
+.vz-parts { display: flex; gap: 2px; height: 12px; }
+.vz-parts i { min-width: 3px; border-radius: 2px; }
+.vz-parts i:first-child { border-radius: 6px 2px 2px 6px; } .vz-parts i:last-child { border-radius: 2px 6px 6px 2px; }
+.vz-partlist { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.vz-partlist li { display: grid; grid-template-columns: 11px 1fr auto 46px; gap: 10px; align-items: center; color: var(--vzm); }
+.vz-partlist b { color: var(--vzt); } .vz-partlist small { text-align: right; color: var(--vzd); font-size: 13px; }
+.vz-bars { display: grid; gap: 9px; }
+.vz-bar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 3px 12px; align-items: center; font-size: 14px; }
+.vz-bar .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vzt); }
+.mono .vz-bar .k { font: 600 13px var(--mono); }
+.vz-bar i { height: 10px; border-radius: 2px 5px 5px 2px; background: linear-gradient(90deg, var(--bar, var(--vz1)) var(--w), color-mix(in srgb, var(--bar, var(--vz1)) 16%, var(--vzs)) 0); }
+.vz-bar i.c2 { --bar: var(--vz2); } .vz-bar i.cq { --bar: var(--vzq); }
+.vz-bar b { min-width: 52px; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--vzt); }
+.vz-bar small { grid-column: 2 / -1; font-size: 12.5px; color: var(--vzd); }
+.vz-empty { margin: 8px 0 14px; padding: 22px 14px; border: 1px dashed var(--vzl); border-radius: 10px; text-align: center; font-size: 14px; color: var(--vzm); }
+.vz-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .vz-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vz-tile { display: grid; gap: 3px; align-content: start; padding: 14px 16px 12px; border: 1px solid var(--vzl); border-radius: 14px; background: var(--vzs); }
+.vz-tile > span { font-size: 13.5px; color: var(--vzm); }
+.vz-tile b { font: 750 29px/1.15 var(--display); letter-spacing: -.01em; color: var(--vzt); }
+.vz-tile small { font-size: 13px; color: var(--vzd); }
+.vz-tile small.up::before { content: '▲ '; color: var(--vz1); } .vz-tile small.down::before { content: '▼ '; color: var(--vz2); }
+.vz-tile svg { width: 100%; height: 26px; margin-top: 5px; }
+.vz-tile path { fill: none; stroke: var(--vz1); stroke-width: 2; stroke-linejoin: round; }
+.vz-says { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 10px; }
+.vz-says li { padding: 11px 15px; border-radius: 12px; border: 1px solid var(--vzl); border-left: 3px solid var(--vzq); background: var(--vzs); font-size: 15px; line-height: 1.45; color: var(--vzt); }
+.vz-says li.good { border-left-color: var(--vz1); } .vz-says li.look { border-left-color: var(--vz2); }
+.vz-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vz-filter button { padding: 7px 14px; font: 600 14px var(--sans); color: var(--vzm); background: var(--vzs); border: 1px solid var(--vzl); border-radius: 9px; cursor: pointer; }
+.vz-filter button[aria-pressed="true"] { color: var(--vzt); border-color: var(--vz1); background: color-mix(in srgb, var(--vz1) 22%, var(--vzs)); }
+.vz-filter small { margin-left: 8px; font-size: 13px; color: var(--vzd); }
+.vz-table { max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.vz-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.vz-table :is(th, td) { padding: 6px 10px 6px 0; text-align: right; border-bottom: 1px solid var(--vzl); color: var(--vzt); white-space: nowrap; }
+.vz-table th { position: sticky; top: 0; background: var(--vzs); color: var(--vzm); font-weight: 600; }
+.vz-table :is(th, td):first-child { text-align: left; }
+.vz-keys { display: grid; gap: 5px; justify-items: start; }
+.vz-keys div { display: flex; gap: 5px; }
+.vz-keys div:nth-child(2) { margin-left: 16px; } .vz-keys div:nth-child(3) { margin-left: 34px; }
+.vz-keys span { display: grid; place-items: center; align-content: center; width: clamp(26px, 3.3vw, 42px); height: clamp(34px, 3.4vw, 44px); border-radius: 7px; font: 650 14px var(--mono); color: var(--vzt); background: color-mix(in srgb, var(--vz2) var(--p), var(--vzs)); border: 1px solid var(--vzl); }
+.vz-keys span small { font: 500 10.5px var(--sans); color: var(--vzt); opacity: .85; }
+.vz-keys span.none { color: var(--vzd); }
+.vz-tip { --vz1: #2aa99f; --vz2: #e0784a; --vzq: #7f9db0; position: fixed; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .1s; max-width: 320px; padding: 9px 12px; border-radius: 9px; background: #020d19; border: 1px solid #c1f3ff40; box-shadow: 0 8px 26px #000a; font-family: var(--sans); color: #f6faf4; }
+.vz-tip.on { opacity: 1; }
+.vz-tip > small { display: block; margin-bottom: 4px; font-size: 12.5px; color: #b9d3de; }
+.vz-tip div { display: flex; align-items: baseline; gap: 7px; font-size: 13.5px; line-height: 1.5; }
+.vz-tip i { align-self: center; width: 12px; height: 3px; border-radius: 2px; }
+.vz-tip b { font-weight: 700; } .vz-tip span { color: #b9d3de; }
+@media (prefers-reduced-motion: reduce) { .vz-mark, .vz-tip { transition: none; } }
+
+/* ---------- the Lumen stats page ---------- */
+.lm-s-stats .lm-card { width: min(1280px, 96vw); max-height: 94vh; background: #03131fF7; gap: 14px; }
+.lm-s-stats .ls-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; }
+.lm-s-stats .ls-top h2 { margin: 0; font: 800 34px/1.1 var(--display); font-style: normal; }
+.ls-mix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 8px 30px; font-size: 14px; }
+.ls-mix div { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--vzl); }
+.ls-mix code { font: 600 13.5px/1.4 var(--mono); color: var(--vzt); overflow-wrap: anywhere; }
+.ls-mix code.no::before { content: '✕'; margin-right: 8px; font-weight: 700; color: var(--vz2); }
+.ls-mix span { color: var(--vzd); font-size: 13px; }
+.ls-subj { display: grid; gap: 4px; font-size: 14.5px; overflow-x: auto; }
+.ls-subj > div { display: grid; grid-template-columns: 100px minmax(90px, 1fr) 90px 64px 92px 64px; gap: 14px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--vzl); font-variant-numeric: tabular-nums; }
+.ls-subj .h { font-size: 13px; color: var(--vzd); }
+.ls-subj span { text-align: right; color: var(--vzt); } .ls-subj .h span { color: var(--vzd); }
+.ls-subj i { height: 10px; border-radius: 2px 5px 5px 2px; background: linear-gradient(90deg, var(--vz1) var(--w), color-mix(in srgb, var(--vz1) 16%, var(--vzs)) 0); }
+
+/* ---------- the typing stats page ---------- */
+#stats-body > .vz { margin: 14px 0; }

@@ -1,4 +1,4 @@
-// typeahead: the learn page, the start notice and the seven-segment display
+// Lumen: the learn page, the start notice and the seven-segment display
 'use strict';
 
 /* ------------------------------------------------------------------ learn page */

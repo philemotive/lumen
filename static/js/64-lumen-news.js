@@ -3,6 +3,22 @@
 //   { v: version, title, items: [what you will notice in the game] }
 const LUMEN_NEWS = [
   {
+    v: '3.3', title: 'Your stats and real questions',
+    items: [
+      'Every question is now something that could happen to you: you pressed the wrong key, pushed too early, deleted too much. Code always stands in its own block.',
+      'Press T on the start page: your answers, your dives, your memory and how you play, in 20 charts and lists. Hover a chart for the details, or press Table to see its numbers.',
+      'From now on Lumen writes down how fast you answer, at what time of day, and how a mistake happened. So it can tell you when you are sharp and when you get tired.',
+      'The typing stats are new too (More, then stats): warm-up, best time of the day, fingers, swapped letters and more.',
+    ],
+  },
+  {
+    v: '3.2', title: 'No more shields',
+    items: [
+      'A wrong answer costs a heart. Always. Shields are gone, and so is everything that skipped a question, forgave a mistake or brought you back after the last heart.',
+      'Miss a chest, an urn or a clam and it shows you the correct command. Read it, press OK, then it is gone.',
+    ],
+  },
+  {
     v: '3.1', title: 'Before sleep',
     items: [
       'A short last round for the evening: 10 cards, first what you missed today, then what is new or shaky. No hearts, no points, no clock, warm dark colours.',

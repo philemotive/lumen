@@ -1,4 +1,4 @@
-// typeahead: the puzzles of root. each one simulates the real thing instead of asking about it:
+// Lumen: the puzzles of root. each one simulates the real thing instead of asking about it:
 //   dungeon  a little file system with fog: pick a command (ls, cd, cat, chmod +x, rm, ./), tap its target
 //   git      a real commit graph: play git cards until it looks like the goal
 //   pipe     a text file and a goal output: build the pipe, run it, watch the data flow

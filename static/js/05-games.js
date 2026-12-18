@@ -1,4 +1,4 @@
-// typeahead: cursor chase and missions
+// Lumen: cursor chase and missions
 'use strict';
 
 /* ------------------------------------------------------------------ minigames */

@@ -23,7 +23,7 @@ const SECT = {
   base: ['Base', 'Seabed Camp', -118, '#ffcf8a', 'Buildings from the materials your practice drops. They make skills train faster.'],
   arcade: ['Arcade', 'Lantern Bay', 140, '#ff8fd8', 'Games built from what you practise, with a little pressure on top.'],
   coach: ['Report', 'Survey Station', 28, '#b9d3de', 'The coaching report: priorities, trends and where your mistakes come from.'],
-  stats: ['Stats', 'Sonar Room', 62, '#8fd0ff', 'Speed and accuracy per day, slow pairs, missed keys and slow words.'],
+  stats: ['Stats', 'Sonar Room', 62, '#8fd0ff', 'Your speed, your habits and your hands, in every number there is.'],
   info: ['Info', 'Logbook', 0, '#f6faf4', 'Every rule in detail: scheduling, xp and what unlocks when.'],
   lean: ['Lean back', 'Still Water', 88, '#ffd9a8', 'Learning without typing: read, think, tap.'],
 };
