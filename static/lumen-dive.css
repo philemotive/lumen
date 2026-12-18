@@ -1157,7 +1157,7 @@
   .lm-sign small { font-size: 11.5px; }
 }
 /* a question with a text or code block: the sign gets flat and the words smaller, so the whole block is visible */
-@media (min-width: 901px) { .lm-fightpage .lm-q:has(.lm-snippet) { max-height: calc(66vh - 74px); } }
+@media (min-width: 901px), (min-height: 666px) { .lm-fightpage .lm-q:has(.lm-snippet), .lm-fightpage .lm-q:has(.lm-scene, p.lm-qtext) { max-height: calc(66vh - 74px); } }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign { padding: 4px 16px 4px 10px; gap: 10px; margin: 0; }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign svg { width: 26px; height: 26px; }
 .lm-fightpage .lm-q:has(.lm-snippet) .lm-sign span { display: flex; align-items: baseline; gap: 10px; }

@@ -307,7 +307,9 @@ function buildPlan(min, list) {
   const phase = acc < 95.5 ? 'clean' : acc > 97.5 ? 'push' : 'both';
   const at = Math.round(acc) + '% accuracy lately';
 
-  add(0, 'train', { kind: 'adaptive', count: 30, strict: true }, 'warm-up', 'Slow and clean, with stop on error. The first minutes of a day are the slowest, so nothing here counts.', words(30) * 1.3);
+  // the warm-up: about two and a half minutes of easy words at your own speed (the fingers need 2 to 3 minutes)
+  const warm = Math.max(40, Math.min(200, Math.round((150 / 1.3 - 10) * wpm / 60 / 5) * 5));
+  add(0, 'train', { kind: 'adaptive', count: warm, strict: true }, 'warm-up', 'Two or three minutes, slow and clean, with stop on error. Loose hands, no rush: the first minutes of a day are the slowest, so nothing here counts.', words(warm) * 1.3);
   // as many rounds as the time holds (more than fit are made here; the extra ones are dropped below)
   // longer sessions get longer blocks (fewer stops), not only more of them
   const K = min >= 30 ? 2 : min >= 20 ? 1.6 : 1, n = x => Math.round(x * K / 5) * 5;

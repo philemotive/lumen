@@ -302,7 +302,8 @@ function newTest() {
   const isVim = !!DECKS[mode];
   stage.hidden = isVim;
   $('#vim').hidden = !isVim;
-  $('#live').hidden = isVim || mode === 'ascent';
+  // words, wpm and accuracy while you type pull the eyes off the text: by default they only come after the test
+  $('#live').hidden = isVim || mode === 'ascent' || lsGet('live', 'after') !== 'always';
   $('#cfg-hint').textContent = sent(MODES[mode].hint);
   if (V) { clearTimeout(V.hes); clearTimeout(V.timer); }
   V = null;

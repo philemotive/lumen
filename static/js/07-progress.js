@@ -221,6 +221,7 @@ function renderSettings() {
     box.appendChild(ctl);
   };
   seg('caret', CARETS, document.body.dataset.caret, id => useUnlock({ kind: 'caret', id }));
+  seg('numbers while typing', [['after', 'only after the test'], ['always', 'while typing too']], lsGet('live', 'after'), id => { lsSet('live', id); if (view === 'test') goType(); });
   seg('sound', [['on', 'on'], ['off', 'off']], lsGet('sound', 'on'), id => { lsSet('sound', id); if (id === 'on') sfx('coin'); Belle.refresh(); });
   seg('background music', [['chill', 'chill'], ['classic', 'classic'], ['off', 'off']], Belle.current(), id => Belle.choose(id));
   if (Belle.current() === 'chill') seg('music volume', [['quiet', 'quiet'], ['normal', 'normal'], ['loud', 'loud']], Belle.volume(), id => Belle.setVolume(id));
